@@ -23,6 +23,8 @@ app.include_router(notification_router)
 app.include_router(admin_router)
 from backend.friends import router as friends_router
 app.include_router(friends_router)
+from backend.telegram_bot import router as bot_router
+app.include_router(bot_router)
 
 @app.get("/api/health")
 @app.get("/health")
