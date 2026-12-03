@@ -1,0 +1,6 @@
+# Preview database 2.0.7
+An isolated Neon test branch named yangiyil-preview was created from the newly provisioned Neon resource. Migrations 001–005 executed in one transaction (26 statements, 16 public tables). The separate YANGIYIL_PREVIEW_DATABASE_URL is scoped to Vercel Preview only. Existing integration variables were not changed. On Vercel Preview the backend refuses to use DATABASE_URL as a fallback. Production and local development retain their previous DATABASE_URL behavior.
+
+GET /api/friends/status confirms connectivity and presence of the three required tables without exposing database identity, credentials or user records. A successful response is not a substitute for the two-client gameplay test. Do not run migrations on the default/main branch or enable the Telegram webhook as part of this check.
+
+The test branch was selected based on the newly provisioned Neon resource and verified against its own compute before the preview credential was set; Vercel masks the original integration's project identifier. No production database migration was performed.

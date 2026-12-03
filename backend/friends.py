@@ -26,6 +26,13 @@ def score_answers(expected,actual):
         raise ValueError("Ten answers required")
     return sum(a==b for a,b in zip(expected,actual))
 
+@router.get("/status")
+def friends_status(conn=Depends(connection)):
+    row=conn.execute("SELECT to_regclass('public.friend_trees') IS NOT NULL AND to_regclass('public.friend_results') IS NOT NULL AND to_regclass('public.auth_rate_buckets') IS NOT NULL AS ready").fetchone()
+    if not row or not row["ready"]:
+        raise HTTPException(503,"Friends schema not ready")
+    return {"status":"ready"}
+
 @router.post("/trees",status_code=201)
 def create_tree(data:Quiz,conn=Depends(connection)):
     reserve_auth("friends:create",conn,30)
