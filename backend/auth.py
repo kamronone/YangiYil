@@ -1,0 +1,72 @@
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import time
+from urllib.parse import parse_qsl
+from datetime import datetime, timedelta, timezone
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field
+from backend.db import connection
+
+router = APIRouter(prefix="/api/auth")
+bearer = HTTPBearer(auto_error=False)
+
+def digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+def verify_telegram(raw: str, bot_token: str, now: int | None = None) -> dict:
+    try:
+        items = parse_qsl(raw, keep_blank_values=True, strict_parsing=True, max_num_fields=30)
+        fields = dict(items)
+        if len(items) != len(fields):
+            raise ValueError()
+        signature = fields.pop("hash")
+        secret = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
+        message = "\n".join(f"{k}={v}" for k,v in sorted(fields.items()))
+        expected = hmac.new(secret, message.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, signature):
+            raise ValueError()
+        age = (int(time.time()) if now is None else now) - int(fields["auth_date"])
+        if not 0 <= age <= 300:
+            raise ValueError()
+        user = json.loads(fields["user"])
+        if type(user["id"]) is not int or not 0 < user["id"] < 2**63:
+            raise ValueError()
+        if not isinstance(user["first_name"], str):
+            raise ValueError()
+        return user
+    except (ValueError, KeyError, TypeError, OverflowError):
+        raise HTTPException(401, "Invalid Telegram authorization") from None
+
+class TelegramLogin(BaseModel):
+    init_data: str = Field(min_length=1,max_length=8192)
+
+def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bearer), conn=Depends(connection)):
+    if credentials is None or len(credentials.credentials)>128:
+        raise HTTPException(401,"Authentication required")
+    row = conn.execute("SELECT user_id FROM sessions WHERE token_hash=%s AND expires_at>now()", (digest(credentials.credentials),)).fetchone()
+    if row is None:
+        raise HTTPException(401,"Session expired")
+    return row["user_id"]
+
+@router.post("/telegram")
+def telegram_login(data: TelegramLogin, conn=Depends(connection)):
+    bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
+    if not bot_token:
+        raise HTTPException(503,"Telegram not configured")
+    user = verify_telegram(data.init_data,bot_token)
+    name = user["first_name"].strip()[:100] or "Telegram"
+    row = conn.execute("INSERT INTO users(telegram_id,display_name) VALUES (%s,%s) ON CONFLICT(telegram_id) DO UPDATE SET display_name=EXCLUDED.display_name RETURNING id", (user["id"],name)).fetchone()
+    token = secrets.token_urlsafe(32)
+    expires = datetime.now(timezone.utc)+timedelta(hours=12)
+    conn.execute("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (%s,%s,%s)", (digest(token),row["id"],expires))
+    conn.commit()
+    return {"access_token":token,"token_type":"bearer","expires_at":expires}
+
+@router.post("/logout",status_code=204)
+def logout(user=Depends(current_user),credentials=Depends(bearer),conn=Depends(connection)):
+    conn.execute("DELETE FROM sessions WHERE token_hash=%s AND user_id=%s",(digest(credentials.credentials),user))
+    conn.commit()

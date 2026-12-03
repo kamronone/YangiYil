@@ -1,0 +1,146 @@
+import os
+import secrets
+from datetime import date
+from uuid import UUID
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from backend.auth import current_user,digest
+from backend.db import connection
+from backend.domain import draw_santa,tashkent_date,capsule_can_open,advent_can_open
+
+router=APIRouter(prefix="/api",dependencies=[Depends(current_user)])
+
+class Text(BaseModel):
+    body: str = Field(min_length=1,max_length=200)
+
+class Letter(BaseModel):
+    letter: str = Field(min_length=1,max_length=4000)
+    open_on: date
+
+class Group(BaseModel):
+    name: str = Field(min_length=1,max_length=80)
+    budget: int = Field(ge=0,le=1000000000)
+
+class Invite(BaseModel):
+    token: str = Field(min_length=32,max_length=128)
+
+def clean(value: str) -> str:
+    value=value.strip()
+    if not value:
+        raise HTTPException(422,"Text cannot be empty")
+    return value
+
+def cipher():
+    try:
+        return Fernet(os.environ["CAPSULE_ENCRYPTION_KEY"].encode())
+    except (ValueError,KeyError):
+        raise HTTPException(503,"Capsule encryption not configured") from None
+
+@router.get("/wishes")
+def wishes(user=Depends(current_user),conn=Depends(connection)):
+    return conn.execute("SELECT id,body,created_at FROM wishes WHERE user_id=%s ORDER BY created_at DESC LIMIT 200",(user,)).fetchall()
+
+@router.post("/wishes",status_code=201)
+def add_wish(data:Text,user=Depends(current_user),conn=Depends(connection)):
+    row=conn.execute("INSERT INTO wishes(user_id,body) VALUES (%s,%s) RETURNING id,body,created_at",(user,clean(data.body))).fetchone()
+    conn.commit()
+    return row
+
+@router.delete("/wishes/{wish_id}",status_code=204)
+def delete_wish(wish_id:UUID,user=Depends(current_user),conn=Depends(connection)):
+    if not conn.execute("DELETE FROM wishes WHERE id=%s AND user_id=%s",(wish_id,user)).rowcount:
+        raise HTTPException(404,"Not found")
+    conn.commit()
+
+@router.get("/capsules")
+def capsules(user=Depends(current_user),conn=Depends(connection)):
+    rows=conn.execute("SELECT id,open_on,created_at FROM capsules WHERE user_id=%s ORDER BY created_at DESC LIMIT 200",(user,)).fetchall()
+    return [{**row,"can_open":capsule_can_open(row["open_on"])} for row in rows]
+
+@router.post("/capsules",status_code=201)
+def seal(data:Letter,user=Depends(current_user),conn=Depends(connection)):
+    if data.open_on<=tashkent_date():
+        raise HTTPException(422,"Opening date must be in the future")
+    payload=cipher().encrypt(clean(data.letter).encode())
+    row=conn.execute("INSERT INTO capsules(user_id,open_on,ciphertext) VALUES (%s,%s,%s) RETURNING id,open_on,created_at",(user,data.open_on,payload)).fetchone()
+    conn.commit()
+    return {**row,"can_open":False}
+
+@router.get("/capsules/{capsule_id}")
+def open_capsule(capsule_id:UUID,user=Depends(current_user),conn=Depends(connection)):
+    row=conn.execute("SELECT open_on,ciphertext FROM capsules WHERE id=%s AND user_id=%s",(capsule_id,user)).fetchone()
+    if row is None:
+        raise HTTPException(404,"Not found")
+    if not capsule_can_open(row["open_on"]):
+        raise HTTPException(403,"Capsule is sealed")
+    try:
+        letter=cipher().decrypt(bytes(row["ciphertext"])).decode()
+    except (InvalidToken,UnicodeDecodeError):
+        raise HTTPException(503,"Capsule unavailable") from None
+    return {"letter":letter}
+
+@router.post("/santa/groups",status_code=201)
+def create_group(data:Group,user=Depends(current_user),conn=Depends(connection)):
+    token=secrets.token_urlsafe(32)
+    row=conn.execute("INSERT INTO santa_groups(owner_id,name,budget,invite_hash) VALUES (%s,%s,%s,%s) RETURNING id,name,budget",(user,clean(data.name),data.budget,digest(token))).fetchone()
+    conn.execute("INSERT INTO santa_members(group_id,user_id) VALUES (%s,%s)",(row["id"],user))
+    conn.commit()
+    return {**row,"invite_token":token}
+
+@router.get("/santa/groups")
+def groups(user=Depends(current_user),conn=Depends(connection)):
+    return conn.execute("SELECT g.id,g.name,g.budget,g.drawn_at,(g.owner_id=%s) AS is_owner FROM santa_groups g JOIN santa_members m ON m.group_id=g.id WHERE m.user_id=%s ORDER BY g.created_at DESC",(user,user)).fetchall()
+
+@router.post("/santa/join")
+def join(data:Invite,user=Depends(current_user),conn=Depends(connection)):
+    group=conn.execute("SELECT id,drawn_at FROM santa_groups WHERE invite_hash=%s FOR UPDATE",(digest(data.token),)).fetchone()
+    if group is None:
+        raise HTTPException(404,"Invalid invitation")
+    if group["drawn_at"] is not None:
+        raise HTTPException(409,"Draw already completed")
+    count=conn.execute("SELECT count(*) AS n FROM santa_members WHERE group_id=%s",(group["id"],)).fetchone()["n"]
+    if count>=50:
+        raise HTTPException(409,"Group is full")
+    conn.execute("INSERT INTO santa_members(group_id,user_id) VALUES (%s,%s) ON CONFLICT DO NOTHING",(group["id"],user))
+    conn.commit()
+    return {"id":group["id"]}
+
+@router.post("/santa/groups/{group_id}/draw")
+def draw(group_id:UUID,user=Depends(current_user),conn=Depends(connection)):
+    group=conn.execute("SELECT drawn_at FROM santa_groups WHERE id=%s AND owner_id=%s FOR UPDATE",(group_id,user)).fetchone()
+    if group is None:
+        raise HTTPException(404,"Not found")
+    if group["drawn_at"] is not None:
+        raise HTTPException(409,"Draw already completed")
+    members=conn.execute("SELECT user_id FROM santa_members WHERE group_id=%s",(group_id,)).fetchall()
+    try:
+        pairs=draw_santa([str(m["user_id"]) for m in members])
+    except ValueError:
+        raise HTTPException(422,"Need 2 to 50 participants") from None
+    for giver,recipient in pairs.items():
+        conn.execute("INSERT INTO santa_assignments(group_id,giver_id,recipient_id) VALUES (%s,%s,%s)",(group_id,UUID(giver),UUID(recipient)))
+    conn.execute("UPDATE santa_groups SET drawn_at=now() WHERE id=%s",(group_id,))
+    conn.commit()
+    return {"drawn":True}
+
+@router.get("/santa/groups/{group_id}/recipient")
+def recipient(group_id:UUID,user=Depends(current_user),conn=Depends(connection)):
+    row=conn.execute("SELECT u.display_name,m.wishlist FROM santa_assignments a JOIN users u ON u.id=a.recipient_id JOIN santa_members m ON m.group_id=a.group_id AND m.user_id=a.recipient_id WHERE a.group_id=%s AND a.giver_id=%s",(group_id,user)).fetchone()
+    if row is None:
+        raise HTTPException(404,"Not found")
+    return row
+
+@router.get("/advent")
+def advent(user=Depends(current_user),conn=Depends(connection)):
+    return {"opened":[r["day"] for r in conn.execute("SELECT day FROM advent_openings WHERE user_id=%s ORDER BY day",(user,)).fetchall()]}
+
+@router.post("/advent/{day}")
+def open_day(day:int,user=Depends(current_user),conn=Depends(connection)):
+    if not 1<=day<=31:
+        raise HTTPException(422,"Invalid day")
+    if not advent_can_open(day):
+        raise HTTPException(403,"Day is locked")
+    conn.execute("INSERT INTO advent_openings(user_id,day) VALUES (%s,%s) ON CONFLICT DO NOTHING",(user,day))
+    conn.commit()
+    return {"day":day,"opened":True}
