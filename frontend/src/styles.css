@@ -60,3 +60,17 @@ nav button{gap:3px;min-height:64px}
 
 .holiday-icon.holiday-settings-icon{background-image:url('/settings-cutout.webp');background-size:contain;background-position:center;background-repeat:no-repeat;background-color:transparent;border:0;border-radius:0;box-shadow:none}
 .settings-button .holiday-settings-icon{width:26px;height:26px}
+
+/* iOS WebKit: native date controls must not impose their intrinsic width on the form grid. */
+.stack{grid-template-columns:minmax(0,1fr);min-width:0}
+.stack>*,.stack label{min-width:0;max-width:100%}
+.stack label{grid-template-columns:minmax(0,1fr)}
+.stack input[type="date"]{
+ display:block;box-sizing:border-box;width:100%;inline-size:100%;
+ min-width:0;min-inline-size:0;max-width:100%;max-inline-size:100%;
+ margin:0;padding:10px;min-height:44px;
+ -webkit-appearance:none;appearance:none;text-align:center;
+}
+.stack input[type="date"]::-webkit-date-and-time-value{min-width:0;margin:0;text-align:center}
+.stack input[type="date"]::-webkit-datetime-edit{min-width:0;padding:0}
+.stack input[type="date"]::-webkit-datetime-edit-fields-wrapper{padding:0}
