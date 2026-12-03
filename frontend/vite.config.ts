@@ -1,6 +1,6 @@
 import {defineConfig} from 'vite'
 import react from '@vitejs/plugin-react'
-export default defineConfig({plugins:[react(),{name:'yangiyil-offline-shell',apply:'build',enforce:'post',generateBundle(_options,bundle){
+export default defineConfig({server:{proxy:{'/api':'http://127.0.0.1:8000'}},plugins:[react(),{name:'yangiyil-offline-shell',apply:'build',enforce:'post',generateBundle(_options,bundle){
  const assets=Object.keys(bundle).filter(name=>name.startsWith('assets/')&&/\.(js|css|woff2)$/.test(name)).map(name=>'/'+name)
  const urls=['/index.html','/manifest.webmanifest','/favicon.svg','/icon-192.png','/icon-512.png',...assets]
  const version='yangiyil-shell-'+assets.join('|')

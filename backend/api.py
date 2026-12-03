@@ -22,6 +22,9 @@ class Group(BaseModel):
     name: str = Field(min_length=1,max_length=80)
     budget: int = Field(ge=0,le=1000000000)
 
+class Wishlist(BaseModel):
+    wishlist: str = Field(max_length=500)
+
 class Invite(BaseModel):
     token: str = Field(min_length=32,max_length=128)
 
@@ -90,7 +93,7 @@ def create_group(data:Group,user=Depends(current_user),conn=Depends(connection))
 
 @router.get("/santa/groups")
 def groups(user=Depends(current_user),conn=Depends(connection)):
-    return conn.execute("SELECT g.id,g.name,g.budget,g.drawn_at,(g.owner_id=%s) AS is_owner FROM santa_groups g JOIN santa_members m ON m.group_id=g.id WHERE m.user_id=%s ORDER BY g.created_at DESC",(user,user)).fetchall()
+    return conn.execute("SELECT g.id,g.name,g.budget,g.drawn_at,(g.owner_id=%s) AS is_owner,(SELECT count(*) FROM santa_members sm WHERE sm.group_id=g.id) AS member_count FROM santa_groups g JOIN santa_members m ON m.group_id=g.id WHERE m.user_id=%s ORDER BY g.created_at DESC",(user,user)).fetchall()
 
 @router.post("/santa/join")
 def join(data:Invite,user=Depends(current_user),conn=Depends(connection)):
@@ -144,3 +147,20 @@ def open_day(day:int,user=Depends(current_user),conn=Depends(connection)):
     conn.execute("INSERT INTO advent_openings(user_id,day) VALUES (%s,%s) ON CONFLICT DO NOTHING",(user,day))
     conn.commit()
     return {"day":day,"opened":True}
+
+@router.put("/santa/groups/{group_id}/wishlist")
+def update_wishlist(group_id:UUID,data:Wishlist,user=Depends(current_user),conn=Depends(connection)):
+    row=conn.execute("UPDATE santa_members SET wishlist=%s WHERE group_id=%s AND user_id=%s RETURNING user_id",(data.wishlist.strip(),group_id,user)).fetchone()
+    if row is None:
+        raise HTTPException(404,"Not found")
+    conn.commit()
+    return {"saved":True}
+
+@router.post("/santa/groups/{group_id}/invite")
+def rotate_invite(group_id:UUID,user=Depends(current_user),conn=Depends(connection)):
+    token=secrets.token_urlsafe(32)
+    row=conn.execute("UPDATE santa_groups SET invite_hash=%s WHERE id=%s AND owner_id=%s AND drawn_at IS NULL RETURNING id",(digest(token),group_id,user)).fetchone()
+    if row is None:
+        raise HTTPException(404,"Not found")
+    conn.commit()
+    return {"invite_token":token}

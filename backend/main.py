@@ -2,10 +2,17 @@ from fastapi import FastAPI
 from backend.auth import router as auth_router
 from backend.api import router as api_router
 
-app=FastAPI(title="YangiYil API",version="0.4.0")
+app=FastAPI(title="YangiYil API",version="0.6.0")
+@app.middleware("http")
+async def private_response(request,call_next):
+    response=await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"]="no-store"
+    return response
+
 app.include_router(auth_router)
 app.include_router(api_router)
 
 @app.get("/health")
 def health() -> dict[str,str]:
-    return {"status":"ok","service":"yangi-yil","version":"0.4.0"}
+    return {"status":"ok","service":"yangi-yil","version":"0.6.0"}
