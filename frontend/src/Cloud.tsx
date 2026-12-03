@@ -7,6 +7,7 @@ import {inviteLink} from './invite'
 import {supported,registerPasskey,loginPasskey} from './passkeys'
 import SecurityPanel from './SecurityPanel'
 import NotificationPanel from './NotificationPanel'
+import AdminPanel from './AdminPanel'
 import type {Wish,Capsule,Group,Session} from './api'
 import {tashkentDay,adventDate} from './domain'
 const copy={
@@ -44,6 +45,7 @@ export default function Cloud({lang,incomingInvite=''}:{lang:Lang;incomingInvite
  <div className="row"><button disabled={busy} onClick={()=>void run(()=>refresh(session.access_token))}>{c.refresh}</button><button disabled={busy} onClick={()=>void run(async()=>{try{await api('/api/auth/logout',session.access_token,'POST')}finally{clear()}})}>{c.logout}</button></div>
  <SecurityPanel lang={lang} token={session.access_token} busy={busy} run={run} register={()=>registerPasskey(session.access_token)}/>
  <NotificationPanel lang={lang} token={session.access_token} busy={busy} run={run}/>
+ <AdminPanel lang={lang} token={session.access_token} busy={busy} run={run}/>
  <div className="row cloud-tabs">{(['santa','tree','capsule','advent'] as const).map(k=><button key={k} aria-pressed={section===k} disabled={busy} onClick={()=>{setSection(k);setDetail('');setInvite('')}}>{t[k]}</button>)}</div>
  {section==='santa'&&<><form className="panel stack" onSubmit={e=>submit(e,async(f,k)=>{const g=await api<{invite_token:string}>('/api/santa/groups',k,'POST',{name:String(f.get('name')),budget:Number(f.get('budget'))});setInvite(g.invite_token);await refresh(k)})}><label>{t.group}<input name="name" maxLength={80} required/></label><label>{t.budget}<input name="budget" type="number" min={0} max={1000000000} step={1} defaultValue={0} required/></label><button disabled={busy} className="primary">{c.create}</button></form>
  <form className="panel stack" onSubmit={e=>submit(e,async(f,k)=>{await api('/api/santa/join',k,'POST',{token:String(f.get('code')).trim()});await refresh(k)})}><label>{c.invite}<input name="code" defaultValue={incomingInvite} minLength={32} maxLength={128} required autoComplete="off"/></label><button disabled={busy}>{c.join}</button></form>

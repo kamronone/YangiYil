@@ -1,0 +1,63 @@
+"""Read-only aggregate admin endpoints. No personal content or identifiers."""
+import os
+from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException
+from backend.auth import current_user
+from backend.db import connection
+
+router=APIRouter(prefix="/api/admin")
+
+def admin_ids(raw:str)->set[int]:
+    if not raw.strip():
+        return set()
+    try:
+        values=[int(v.strip()) for v in raw.split(",")]
+        if any(not 0<v<2**63 for v in values):
+            return set()
+        return set(values)
+    except ValueError:
+        return set()
+
+def require_admin(user=Depends(current_user),conn=Depends(connection)):
+    ids=admin_ids(os.environ.get("ADMIN_TELEGRAM_IDS",""))
+    if not ids:
+        raise HTTPException(403,"Admin access denied")
+    row=conn.execute("SELECT telegram_id FROM users WHERE id=%s",(user,)).fetchone()
+    if row is None or row["telegram_id"] not in ids:
+        raise HTTPException(403,"Admin access denied")
+    return user
+
+@router.get("/access")
+def access(user=Depends(require_admin)):
+    return {"allowed":True}
+
+@router.get("/overview")
+def overview(user=Depends(require_admin),conn=Depends(connection)):
+    counts=conn.execute("""SELECT
+      (SELECT count(*) FROM users) AS users,
+      (SELECT count(*) FROM users WHERE created_at>=now()-interval '24 hours') AS registrations_24h,
+      (SELECT count(DISTINCT user_id) FROM sessions WHERE expires_at>now()) AS users_with_sessions,
+      (SELECT count(*) FROM santa_groups) AS groups,
+      (SELECT count(*) FROM santa_groups WHERE drawn_at IS NOT NULL) AS drawn_groups,
+      (SELECT count(*) FROM wishes) AS wishes,
+      (SELECT count(*) FROM capsules) AS capsules,
+      (SELECT count(*) FROM capsules WHERE open_on<=(now() AT TIME ZONE 'Asia/Tashkent')::date) AS available_capsules,
+      (SELECT count(*) FROM advent_openings) AS advent_openings,
+      (SELECT count(*) FROM notification_preferences WHERE enabled) AS opted_in,
+      (SELECT count(*) FROM passkeys) AS passkeys""").fetchone()
+    rows=conn.execute("SELECT status,count(*) AS total FROM notification_outbox GROUP BY status").fetchall()
+    notifications={k:0 for k in ("pending","sending","sent","failed","uncertain","skipped")}
+    notifications.update({r["status"]:r["total"] for r in rows})
+    return {"counts":counts,"notifications":notifications,"database":"ok","notifications_enabled":os.environ.get("NOTIFICATIONS_ENABLED")=="true","generated_at":datetime.now(timezone.utc)}
+
+@router.get("/registrations")
+def registrations(user=Depends(require_admin),conn=Depends(connection)):
+    rows=conn.execute("""WITH days AS (
+      SELECT generate_series((now() AT TIME ZONE 'Asia/Tashkent')::date-6,
+        (now() AT TIME ZONE 'Asia/Tashkent')::date,interval '1 day')::date AS day
+    ), totals AS (
+      SELECT (created_at AT TIME ZONE 'Asia/Tashkent')::date AS day,count(*) AS total
+      FROM users WHERE created_at>=((date_trunc('day',now() AT TIME ZONE 'Asia/Tashkent')-interval '6 days') AT TIME ZONE 'Asia/Tashkent')
+      GROUP BY 1
+    ) SELECT days.day,coalesce(totals.total,0) AS total FROM days LEFT JOIN totals USING(day) ORDER BY days.day""").fetchall()
+    return {"days":rows}

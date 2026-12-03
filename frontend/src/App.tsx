@@ -56,7 +56,7 @@ export default function App(){
  {preferencesError&&<p role="alert" className="error">{labels[state.lang].storage}</p>}
  {error&&<p className="error" role="alert">{error}</p>}
  {page!=='cloud'&&<p className="notice">{t('local')}</p>}{storageError&&<p role="alert" className="error">{labels[state.lang].storage}</p>}
- </main><footer>YangiYil 2027 · 0.9.0</footer></div>
+ </main><footer>YangiYil 2027 · 1.0.0</footer></div>
  <nav aria-label={t('sections')}>{sections.map(s=><button key={s.id} className={page===s.id?'active':''} aria-current={page===s.id?'page':undefined} onClick={()=>navigate(s.id)}><span aria-hidden="true">{s.icon}</span>{t(s.id)}</button>)}</nav>
  <dialog ref={dialog} onClose={()=>setMessage(null)}><h2>{message?.title}</h2><div id="message">{message?.body}</div><div className="dialog-actions"><button onClick={()=>setMessage(null)}>{labels[state.lang].close}</button></div></dialog></>
 }
