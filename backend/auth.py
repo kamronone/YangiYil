@@ -70,3 +70,15 @@ def telegram_login(data: TelegramLogin, conn=Depends(connection)):
 def logout(user=Depends(current_user),credentials=Depends(bearer),conn=Depends(connection)):
     conn.execute("DELETE FROM sessions WHERE token_hash=%s AND user_id=%s",(digest(credentials.credentials),user))
     conn.commit()
+
+@router.get("/sessions")
+def session_summary(user=Depends(current_user),conn=Depends(connection)):
+    count=conn.execute("SELECT count(*) AS n FROM sessions WHERE user_id=%s AND expires_at>now()",(user,)).fetchone()["n"]
+    return {"active":count}
+
+@router.post("/sessions/revoke-others")
+def revoke_others(user=Depends(current_user),credentials=Depends(bearer),conn=Depends(connection)):
+    result=conn.execute("DELETE FROM sessions WHERE user_id=%s AND token_hash<>%s",(user,digest(credentials.credentials)))
+    count=result.rowcount
+    conn.commit()
+    return {"revoked":count}
