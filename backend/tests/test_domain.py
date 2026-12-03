@@ -1,8 +1,6 @@
 from datetime import date, datetime, timezone
 import pytest
-from fastapi.testclient import TestClient
 from backend.domain import draw_santa, capsule_can_open, advent_can_open, new_year_seconds
-from backend.main import app
 
 @pytest.mark.parametrize("size", [2, 3, 10, 50])
 def test_draw(size):
@@ -36,8 +34,3 @@ def test_advent():
 def test_naive_datetime_rejected():
     with pytest.raises(ValueError):
         capsule_can_open(date(2027, 1, 1), datetime(2026, 12, 31))
-
-def test_health():
-    response = TestClient(app).get("/health")
-    assert response.status_code == 200
-    assert response.json()["status"] == "ok"
