@@ -38,3 +38,14 @@ en:[
 export function quizScore(a:readonly number[],b:readonly number[]){if(a.length!==10||b.length!==10)throw Error('Invalid quiz');return a.reduce((n,v,i)=>n+Number(v===b[i]),0)}
 export function friendInvite(hash:string){const m=/^#friends=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(hash);return m?.[1]??''}
 export function rankPosition(score:number,index:number){const y=76-Math.max(0,Math.min(10,score))*4.9;const offset=(index%2?1:-1)*(7+(Math.floor(index/2)%3)*7);return {x:50+offset*Math.max(.35,Math.min(1,(y-15)/45)),y}}
+
+export function friendLaunch(hash:string,search:string,start?:string){
+ const direct=friendInvite(hash)
+ if(direct)return direct
+ const param=start||new URLSearchParams(search).get('tgWebAppStartParam')||''
+ return param.startsWith('friends_')?friendInvite('#friends='+param.slice(8)):''
+}
+export function friendShareLink(id:string,origin:string,bot?:string){
+ if(!friendInvite('#friends='+id))throw Error('Invalid tree')
+ return bot&&/^[A-Za-z0-9_]{5,32}bot$/i.test(bot)&&bot.length<=32?'https://t.me/'+bot+'?startapp=friends_'+id:origin+'/#friends='+id
+}

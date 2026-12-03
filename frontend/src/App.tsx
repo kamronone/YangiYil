@@ -1,7 +1,8 @@
 import {useState,useEffect,useRef} from 'react'
 import Games from './Games'
 import Friends from './Friends'
-import {friendInvite} from './friendQuiz'
+import {friendLaunch} from './friendQuiz'
+import {telegram} from './api'
 import Cloud from './Cloud'
 import Settings, {Awards} from './Settings'
 import {HolidayArt,HolidayIcon,SectionIntro,BrandMark,Mascot,GiftReveal} from './HolidayArt'
@@ -17,14 +18,14 @@ import type {Lang,TextKey} from './i18n'
 import {loadState,STORAGE_KEY,tashkentDay,secondsLeft,adventDate,draw} from './domain'
 import type {State} from './domain'
 type Page='friends'|'home'|'santa'|'tree'|'advent'|'capsule'|'games'|'cloud'|'settings'|'awards'
-const sections:Page[]=['home','santa','tree','advent','capsule']
+const sections=['home','santa','tree','advent','capsule'] as const
 const holidayCards:{id:CardName;sub:TextKey;color:string}[]=[
 {id:'santa',color:'red',sub:'santaSub'},{id:'tree',color:'green',sub:'treeSub'},{id:'advent',color:'blue',sub:'adventSub'},{id:'capsule',color:'brown',sub:'capsuleSub'},{id:'games',color:'red',sub:'gamesSub'},{id:'awards',color:'blue',sub:'awardsSub'}]
 const labels={uz:{storage:'Saqlash imkonsiz. Oʻzgarishlar vaqtinchalik.',language:'Til',close:'Yopish'},ru:{storage:'Хранилище недоступно. Изменения временные.',language:'Язык',close:'Закрыть'},en:{storage:'Storage unavailable. Changes are temporary.',language:'Language',close:'Close'}}
 export default function App(){
  const [state,setState]=useState<State>(loadState)
  const [incomingInvite]=useState(()=>readInvite(window.location.hash))
- const [incomingFriend]=useState(()=>friendInvite(window.location.hash))
+ const [incomingFriend]=useState(()=>friendLaunch(window.location.hash,window.location.search,telegram()?.initDataUnsafe?.start_param))
  const [page,setPage]=useState<Page>(incomingFriend?'friends':incomingInvite?'cloud':'home')
  const [preferences,setPreferences]=useState<Preferences>(loadPreferences)
  const [preferencesError,setPreferencesError]=useState(false)
@@ -69,7 +70,7 @@ export default function App(){
  
  {error&&<p className="error" role="alert">{error}</p>}
  {(storageError||preferencesError)&&<p role="alert" className="error">{labels[state.lang].storage}</p>}
- </main><footer>YangiYil 2027 · 2.0.0</footer></div>
+ </main><footer>YangiYil 2027 · 2.0.1</footer></div>
  <nav aria-label={t('sections')}>{sections.map(id=><button key={id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>navigate(id)}><HolidayIcon name={id}/><span className="nav-label">{t(id)}</span></button>)}</nav>
  <dialog ref={dialog} className={message?.wishIndex!==undefined?'wish-dialog':'message-dialog'} aria-labelledby="message-title" aria-describedby="message" onClose={()=>setMessage(null)}>{page==='advent'&&<GiftReveal name="advent"/>}{message?.wishIndex!==undefined&&<img className="wish-dialog-art" src="/wish-ornament.webp" alt="" width={68} height={86}/>}<h2 id="message-title" tabIndex={-1}>{message?.title}</h2><div id="message">{message?.body}</div><div className="dialog-actions">{message?.wishIndex!==undefined&&<button className="wish-delete" onClick={()=>{const index=message.wishIndex;if(index===undefined)return;if(!window.confirm(t('confirmWishDelete')))return;setNewWish(null);setState(s=>({...s,wishes:s.wishes.filter((_,i)=>i!==index)}));setMessage(null)}}>{t('remove')}</button>}<button className="message-close" autoFocus onClick={()=>setMessage(null)}>{labels[state.lang].close}</button></div></dialog></>
 }
