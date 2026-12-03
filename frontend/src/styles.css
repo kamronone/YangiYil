@@ -84,3 +84,13 @@ nav button{gap:3px;min-height:64px}
 
 /* Distinct transparent PNG artwork for section introductions, separate from nav icons. */
 .section-intro .section-artwork{display:block;width:100%;height:auto;aspect-ratio:1;align-self:center;justify-self:center;background:url('/section-illustrations.png') no-repeat;background-size:300% 200%;filter:drop-shadow(0 3px 5px #0002);pointer-events:none}
+
+/* Realistic wish tree, with accessible wish controls layered on its branches. */
+.wish-tree-scene{width:100%;max-width:340px;aspect-ratio:420/388;position:relative;margin:0 auto 14px;background:radial-gradient(ellipse at 50% 53%,#d7ab5220,transparent 68%)}
+.wish-tree-image{width:100%;height:auto;display:block;object-fit:contain;filter:drop-shadow(0 5px 9px #0003);pointer-events:none;user-select:none}
+.wish-tree-scene .wish{width:27px;height:27px;display:grid;place-items:center;padding:0;background:radial-gradient(circle at 34% 24%,#fff5ce 0%,#ffda84 32%,#dba64f 66%,#926023 100%);border:1px solid #fff0b6;color:#62400e;box-shadow:0 2px 5px #0006,0 0 8px #ffdb6d66;z-index:1}
+.wish-tree-scene .wish:nth-of-type(3n+2){background:radial-gradient(circle at 34% 24%,#ffccc5,#d63839 48%,#7f151d);border-color:#ffd48d;color:#fff6cf}
+.wish-tree-scene .wish:nth-of-type(3n+3){background:radial-gradient(circle at 34% 24%,#d8f1bb,#498b53 48%,#225e3a);border-color:#e9d797;color:#fff3c4}
+.wish-tree-scene .wish:focus-visible{outline-offset:3px}
+@media(min-width:600px){.wish-tree-scene{max-width:380px}}
+@media(max-width:360px){.wish-tree-scene .wish{width:24px;height:24px}}
