@@ -1,0 +1,78 @@
+"""Explicitly enabled, single-run notification worker. No automatic retries of ambiguous deliveries."""
+import os
+import httpx
+from backend.db import connection
+from backend.notifications import allowed,message
+
+ENQUEUE=[
+"""INSERT INTO notification_outbox(user_id,kind,event_key)
+ SELECT m.user_id,'santa',g.id::text FROM santa_groups g JOIN santa_members m ON m.group_id=g.id
+ JOIN notification_preferences p ON p.user_id=m.user_id
+ WHERE g.drawn_at IS NOT NULL AND p.enabled AND p.santa AND g.drawn_at>=p.updated_at
+ ON CONFLICT DO NOTHING""",
+"""INSERT INTO notification_outbox(user_id,kind,event_key)
+ SELECT DISTINCT m.user_id,'gift','2026-12-29' FROM santa_members m JOIN santa_groups g ON g.id=m.group_id
+ JOIN notification_preferences p ON p.user_id=m.user_id
+ WHERE g.drawn_at IS NOT NULL AND p.enabled AND p.santa
+ AND (now() AT TIME ZONE 'Asia/Tashkent')::date BETWEEN DATE '2026-12-29' AND DATE '2026-12-31'
+ ON CONFLICT DO NOTHING""",
+"""INSERT INTO notification_outbox(user_id,kind,event_key)
+ SELECT c.user_id,'capsule',c.id::text FROM capsules c JOIN notification_preferences p ON p.user_id=c.user_id
+ WHERE p.enabled AND p.capsule AND c.open_on=(now() AT TIME ZONE 'Asia/Tashkent')::date
+ ON CONFLICT DO NOTHING""",
+"""INSERT INTO notification_outbox(user_id,kind,event_key)
+ SELECT p.user_id,'advent',(now() AT TIME ZONE 'Asia/Tashkent')::date::text FROM notification_preferences p
+ WHERE p.enabled AND p.advent AND (now() AT TIME ZONE 'Asia/Tashkent')::date BETWEEN DATE '2026-12-01' AND DATE '2026-12-31'
+ AND NOT EXISTS(SELECT 1 FROM advent_openings a WHERE a.user_id=p.user_id AND a.day=extract(day FROM now() AT TIME ZONE 'Asia/Tashkent'))
+ ON CONFLICT DO NOTHING"""
+]
+def enqueue(conn):
+    for sql in ENQUEUE:
+        conn.execute(sql)
+    conn.commit()
+
+def claim(conn):
+    row=conn.execute("""UPDATE notification_outbox SET status='sending' WHERE id=(
+      SELECT id FROM notification_outbox WHERE status='pending' AND due_at<=now()
+      ORDER BY due_at,id FOR UPDATE SKIP LOCKED LIMIT 1)
+      RETURNING id,user_id,kind""").fetchone()
+    conn.commit()
+    return row
+
+def finish(conn,row,status):
+    conn.execute("UPDATE notification_outbox SET status=%s,finished_at=now() WHERE id=%s AND status='sending'",(status,row["id"]))
+    conn.commit()
+
+def deliver(client,token,chat_id,text):
+    try:
+        response=client.post("https://api.telegram.org/bot"+token+"/sendMessage",json={"chat_id":chat_id,"text":text,"disable_web_page_preview":True})
+        if response.status_code>=500 or response.status_code==429:
+            return "uncertain"
+        if response.status_code!=200:
+            return "failed"
+        return "sent" if response.json().get("ok") is True else "failed"
+    except (httpx.HTTPError,ValueError):
+        return "uncertain"
+
+def run_once():
+    if os.environ.get("NOTIFICATIONS_ENABLED")!="true":
+        return {"enabled":False,"processed":0}
+    token=os.environ.get("TELEGRAM_BOT_TOKEN")
+    if not token:
+        raise RuntimeError("Telegram bot not configured")
+    processed=0
+    for conn in connection():
+        enqueue(conn)
+        with httpx.Client(timeout=10,follow_redirects=False) as client:
+            for _ in range(20):
+                row=claim(conn)
+                if row is None: break
+                p=conn.execute("""SELECT p.enabled,p.santa,p.capsule,p.advent,p.lang,u.telegram_id
+                    FROM notification_preferences p JOIN users u ON u.id=p.user_id WHERE p.user_id=%s""",(row["user_id"],)).fetchone()
+                status=deliver(client,token,p["telegram_id"],message(p["lang"],row["kind"])) if allowed(p,row["kind"]) else "skipped"
+                finish(conn,row,status)
+                processed+=1
+    return {"enabled":True,"processed":processed}
+
+if __name__=="__main__":
+    print(run_once())
