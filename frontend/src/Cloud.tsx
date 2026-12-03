@@ -28,7 +28,7 @@ export default function Cloud({lang,incomingInvite=''}:{lang:Lang;incomingInvite
  const active=useRef(true),pending=useRef(false)
  useEffect(()=>{active.current=true;try{telegram()?.ready()}catch{}return()=>{active.current=false}},[])
  function clear(){setSession(null);setWishes([]);setCapsules([]);setGroups([]);setOpened([]);setInvite('');setDetail('');setNotice('')}
- function fail(e:unknown){if(e instanceof ApiError){if(e.status===401){clear();setError(c.expired);return}if(e.status===403||e.status===404){setError(c.denied);return}if(e.status===409){setError(c.conflict);return}if(e.status===422){setError(c.invalid);return}}setError(c.failed)}
+ function fail(e:unknown){if(e instanceof ApiError){if(e.status===401){clear();setError(c.expired+' '+({ru:'Для нового входа Telegram откройте Mini App заново.',uz:'Telegram orqali qayta kirish uchun Mini Appʼni qayta oching.',en:'Reopen the Telegram Mini App for a fresh login.'}[lang]));return}if(e.status===429){setError({ru:'Слишком много запросов. Повторите через минуту.',uz:'Soʻrovlar juda koʻp. Bir daqiqadan keyin urinib koʻring.',en:'Too many requests. Try again in a minute.'}[lang]);return}if(e.status===403||e.status===404){setError(c.denied);return}if(e.status===409){setError(c.conflict);return}if(e.status===422){setError(c.invalid);return}}setError(c.failed)}
  async function refresh(token:string){
  const [w,cap,g,a]=await Promise.all([api<Wish[]>('/api/wishes',token),api<Capsule[]>('/api/capsules',token),api<Group[]>('/api/santa/groups',token),api<{opened:number[]}>('/api/advent',token)])
  if(active.current){setWishes(w);setCapsules(cap);setGroups(g);setOpened(a.opened)}

@@ -9,7 +9,8 @@ from pydantic import BaseModel
 from webauthn import generate_registration_options,generate_authentication_options,verify_registration_response,verify_authentication_response,options_to_json,base64url_to_bytes
 from webauthn.helpers.structs import AuthenticatorSelectionCriteria,ResidentKeyRequirement,UserVerificationRequirement,PublicKeyCredentialDescriptor
 from webauthn.helpers.exceptions import WebAuthnException
-from backend.auth import current_user,bearer,digest
+from backend.auth import current_user,recent_user,bearer,digest
+from backend.security import auth_budget
 from backend.db import connection
 
 router=APIRouter(prefix="/api/auth/passkeys")
@@ -38,8 +39,8 @@ def consume(conn,proof,purpose,user=None,session_hash=None):
         raise HTTPException(400,"Challenge expired or used")
     return bytes(row["challenge"])
 
-@router.post("/register/options")
-def register_options(user=Depends(current_user),credentials=Depends(bearer),conn=Depends(connection)):
+@router.post("/register/options",dependencies=[Depends(auth_budget)])
+def register_options(user=Depends(recent_user),credentials=Depends(bearer),conn=Depends(connection)):
     rp,_=config()
     rows=conn.execute("SELECT credential_id FROM passkeys WHERE user_id=%s",(user,)).fetchall()
     if len(rows)>=10:
@@ -47,8 +48,8 @@ def register_options(user=Depends(current_user),credentials=Depends(bearer),conn
     options=generate_registration_options(rp_id=rp,rp_name="YangiYil",user_id=user.bytes,user_name=str(user),user_display_name="YangiYil",timeout=120000,authenticator_selection=AuthenticatorSelectionCriteria(resident_key=ResidentKeyRequirement.REQUIRED,user_verification=UserVerificationRequirement.REQUIRED),exclude_credentials=[PublicKeyCredentialDescriptor(id=bytes(r["credential_id"])) for r in rows])
     return issue(conn,options,"register",user,digest(credentials.credentials))
 
-@router.post("/register/verify")
-def register_verify(proof:Proof,user=Depends(current_user),credentials=Depends(bearer),conn=Depends(connection)):
+@router.post("/register/verify",dependencies=[Depends(auth_budget)])
+def register_verify(proof:Proof,user=Depends(recent_user),credentials=Depends(bearer),conn=Depends(connection)):
     rp,origin=config()
     challenge=consume(conn,proof,"register",user,digest(credentials.credentials))
     try:
@@ -65,13 +66,13 @@ def register_verify(proof:Proof,user=Depends(current_user),credentials=Depends(b
     conn.commit()
     return {"registered":True}
 
-@router.post("/login/options")
+@router.post("/login/options",dependencies=[Depends(auth_budget)])
 def login_options(conn=Depends(connection)):
     rp,_=config()
     options=generate_authentication_options(rp_id=rp,timeout=120000,user_verification=UserVerificationRequirement.REQUIRED)
     return issue(conn,options,"login")
 
-@router.post("/login/verify")
+@router.post("/login/verify",dependencies=[Depends(auth_budget)])
 def login_verify(proof:Proof,conn=Depends(connection)):
     rp,origin=config()
     challenge=consume(conn,proof,"login")
@@ -101,7 +102,7 @@ def list_keys(user=Depends(current_user),conn=Depends(connection)):
     return conn.execute("SELECT encode(credential_id,'hex') AS id,created_at,last_used_at FROM passkeys WHERE user_id=%s ORDER BY created_at DESC",(user,)).fetchall()
 
 @router.delete("/{key_id}",status_code=204)
-def revoke_key(key_id:str,user=Depends(current_user),conn=Depends(connection)):
+def revoke_key(key_id:str,user=Depends(recent_user),conn=Depends(connection)):
     try:
         if not 2<=len(key_id)<=2048: raise ValueError()
         key=bytes.fromhex(key_id)

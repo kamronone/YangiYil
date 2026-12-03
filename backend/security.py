@@ -1,0 +1,64 @@
+"""Shared API limits and privacy protections."""
+import os
+from fastapi import Depends, HTTPException, Request
+from starlette.responses import JSONResponse
+from backend.db import connection
+
+AUTH_LIMITS={
+ "/api/auth/telegram":60,
+ "/api/auth/passkeys/login/options":120,
+ "/api/auth/passkeys/login/verify":60,
+ "/api/auth/passkeys/register/options":60,
+ "/api/auth/passkeys/register/verify":60,
+}
+
+def reserve_auth(scope,conn,limit):
+    row=conn.execute("""INSERT INTO auth_rate_buckets(scope,bucket,hits)
+       VALUES (%s,date_trunc('minute',now()),1)
+       ON CONFLICT(scope,bucket) DO UPDATE SET hits=auth_rate_buckets.hits+1
+       WHERE auth_rate_buckets.hits<%s RETURNING hits""",(scope,limit)).fetchone()
+    conn.commit()
+    if row is None:
+        raise HTTPException(429,"Too many requests",headers={"Retry-After":"60"})
+
+def auth_budget(request:Request,conn=Depends(connection)):
+    scope=request.url.path
+    if scope in AUTH_LIMITS:
+        reserve_auth(scope,conn,AUTH_LIMITS[scope])
+
+class ApiPrivacyMiddleware:
+    """Limit actual received API body, including chunked requests."""
+    def __init__(self,app,max_body=32768):
+        self.app=app
+        self.max_body=max_body
+    async def __call__(self,scope,receive,send):
+        if scope["type"]!="http" or not scope["path"].startswith("/api/"):
+            await self.app(scope,receive,send)
+            return
+        async def private_send(event):
+            if event["type"]=="http.response.start":
+                headers=[(k,v) for k,v in event.get("headers",[]) if k.lower()!=b"cache-control"]
+                event={**event,"headers":headers+[(b"cache-control",b"no-store"),(b"x-content-type-options",b"nosniff")]}
+            await send(event)
+        if scope["method"] in ("POST","PUT","PATCH","DELETE"):
+            body=bytearray()
+            while True:
+                event=await receive()
+                if event["type"]=="http.disconnect":
+                    return
+                body.extend(event.get("body",b""))
+                if len(body)>self.max_body:
+                    await JSONResponse({"detail":"Request too large"},status_code=413)(scope,receive,private_send)
+                    return
+                if not event.get("more_body",False):
+                    break
+            consumed=False
+            async def replay():
+                nonlocal consumed
+                if not consumed:
+                    consumed=True
+                    return {"type":"http.request","body":bytes(body),"more_body":False}
+                return await receive()
+            await self.app(scope,replay,private_send)
+        else:
+            await self.app(scope,receive,private_send)

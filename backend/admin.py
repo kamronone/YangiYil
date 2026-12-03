@@ -2,7 +2,7 @@
 import os
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
-from backend.auth import current_user
+from backend.auth import current_user,recent_user
 from backend.db import connection
 
 router=APIRouter(prefix="/api/admin")
@@ -18,7 +18,7 @@ def admin_ids(raw:str)->set[int]:
     except ValueError:
         return set()
 
-def require_admin(user=Depends(current_user),conn=Depends(connection)):
+def require_admin(user=Depends(recent_user),conn=Depends(connection)):
     ids=admin_ids(os.environ.get("ADMIN_TELEGRAM_IDS",""))
     if not ids:
         raise HTTPException(403,"Admin access denied")

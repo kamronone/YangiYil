@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from backend.db import connection
+from backend.security import auth_budget
 
 router = APIRouter(prefix="/api/auth")
 bearer = HTTPBearer(auto_error=False)
@@ -52,12 +53,17 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
         raise HTTPException(401,"Session expired")
     return row["user_id"]
 
-@router.post("/telegram")
+@router.post("/telegram",dependencies=[Depends(auth_budget)])
 def telegram_login(data: TelegramLogin, conn=Depends(connection)):
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     if not bot_token:
         raise HTTPException(503,"Telegram not configured")
     user = verify_telegram(data.init_data,bot_token)
+    # The verified signature, not raw URL encoding, identifies the signed login.
+    fields=dict(parse_qsl(data.init_data,keep_blank_values=True,strict_parsing=True,max_num_fields=30))
+    replay=conn.execute("INSERT INTO telegram_login_replays(signature_hash,expires_at) VALUES (%s,now()+interval '6 minutes') ON CONFLICT DO NOTHING RETURNING signature_hash",(digest(fields["hash"]),)).fetchone()
+    if replay is None:
+        raise HTTPException(401,"Authorization already used; reopen Telegram")
     name = user["first_name"].strip()[:100] or "Telegram"
     row = conn.execute("INSERT INTO users(telegram_id,display_name) VALUES (%s,%s) ON CONFLICT(telegram_id) DO UPDATE SET display_name=EXCLUDED.display_name RETURNING id", (user["id"],name)).fetchone()
     token = secrets.token_urlsafe(32)
@@ -65,6 +71,12 @@ def telegram_login(data: TelegramLogin, conn=Depends(connection)):
     conn.execute("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (%s,%s,%s)", (digest(token),row["id"],expires))
     conn.commit()
     return {"access_token":token,"token_type":"bearer","expires_at":expires}
+
+def recent_user(user=Depends(current_user),credentials=Depends(bearer),conn=Depends(connection)):
+    row=conn.execute("SELECT 1 FROM sessions WHERE token_hash=%s AND user_id=%s AND expires_at>now() AND authenticated_at>now()-interval '15 minutes'",(digest(credentials.credentials),user)).fetchone()
+    if row is None:
+        raise HTTPException(403,"Recent authentication required")
+    return user
 
 @router.post("/logout",status_code=204)
 def logout(user=Depends(current_user),credentials=Depends(bearer),conn=Depends(connection)):
@@ -77,7 +89,7 @@ def session_summary(user=Depends(current_user),conn=Depends(connection)):
     return {"active":count}
 
 @router.post("/sessions/revoke-others")
-def revoke_others(user=Depends(current_user),credentials=Depends(bearer),conn=Depends(connection)):
+def revoke_others(user=Depends(recent_user),credentials=Depends(bearer),conn=Depends(connection)):
     result=conn.execute("DELETE FROM sessions WHERE user_id=%s AND token_hash<>%s",(user,digest(credentials.credentials)))
     count=result.rowcount
     conn.commit()
