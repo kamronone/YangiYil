@@ -14,7 +14,7 @@ export function HolidayArt({name}:{name:CardName}){
 }
 
 export function SectionIntro({name,title,description}:{name:CardName;title:string;description?:string}){
- return <section className="section-intro"><div className="section-intro-copy"><h1>{title}</h1>{description&&<p>{description}</p>}</div><HolidayArt name={name}/></section>
+ return <section className="section-intro"><div className="section-intro-copy"><h1>{title}</h1>{description&&<p>{description}</p>}</div><HolidayIcon name={name} className="section-cutout"/></section>
 }
 export function BrandMark(){return <img src="/brand.svg" width="40" height="40" className="brand-mark" alt=""/>}
 

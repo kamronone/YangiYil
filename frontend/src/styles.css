@@ -74,3 +74,10 @@ nav button{gap:3px;min-height:64px}
 .stack input[type="date"]::-webkit-date-and-time-value{min-width:0;margin:0;text-align:center}
 .stack input[type="date"]::-webkit-datetime-edit{min-width:0;padding:0}
 .stack input[type="date"]::-webkit-datetime-edit-fields-wrapper{padding:0}
+
+/* Transparent illustrations in compact feature headers. */
+.section-intro{grid-template-columns:minmax(0,1fr) clamp(76px,23vw,104px);gap:10px;align-items:center}
+.section-intro-copy{min-width:0}
+.section-intro .section-cutout{width:100%;height:auto;aspect-ratio:1;align-self:center;justify-self:center;background-color:transparent;border:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 4px 6px #0002)}
+@media(min-width:600px){.section-intro{grid-template-columns:minmax(0,1fr) 110px;gap:16px}}
+@media(max-width:360px){.section-intro{grid-template-columns:minmax(0,1fr) 70px;gap:8px}}
