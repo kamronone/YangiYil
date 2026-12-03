@@ -94,3 +94,12 @@ nav button{gap:3px;min-height:64px}
 .wish-tree-scene .wish:focus-visible{outline-offset:3px}
 @media(min-width:600px){.wish-tree-scene{max-width:380px}}
 @media(max-width:360px){.wish-tree-scene .wish{width:24px;height:24px}}
+
+.wish-tree-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px;margin-bottom:6px}
+.wish-tree-toolbar strong{font-variant-numeric:tabular-nums;color:var(--gold);border:1px solid var(--line);border-radius:20px;padding:3px 9px}
+.wish-tree-hint{text-align:center;font-size:12px;margin:0 0 12px;line-height:1.45}
+.wish-tree-scene .wish span{display:block;line-height:1;pointer-events:none}
+.wish-tree-scene .wish-new{animation:wish-hang .65s cubic-bezier(.2,.8,.3,1) both}
+@keyframes wish-hang{0%{transform:translate(-50%,-75%) scale(.4);opacity:.2}65%{transform:translate(-50%,-50%) scale(1.18)}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
+:root[data-motion=off] .wish-new{animation:none!important}
+@media(prefers-reduced-motion:reduce){.wish-new{animation:none!important}}
