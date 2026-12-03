@@ -11,3 +11,8 @@ export function HolidayArt({name}:{name:CardName}){
  const n=cards[name]
  return <span className="holiday-art" aria-hidden="true" style={{backgroundPosition:(n%2)*100+'% '+Math.floor(n/2)*50+'%'}}/>
 }
+
+export function SectionIntro({name,title,description}:{name:CardName;title:string;description?:string}){
+ return <section className="section-intro"><div className="section-intro-copy"><h1>{title}</h1>{description&&<p>{description}</p>}</div><HolidayArt name={name}/></section>
+}
+export function BrandMark(){return <img src="/brand.svg" width="40" height="40" className="brand-mark" alt=""/>}
