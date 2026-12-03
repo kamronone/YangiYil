@@ -1,0 +1,2 @@
+# Section artwork 1.4.5
+Six original transparent PNG illustrations in a 576x384 sprite, with 192px cells. Order: gift sack, full decorated tree, advent house, scroll and hourglass, snowman with toys, star medal. Header artwork no longer reuses bottom navigation icons. Home card photos and menu artwork are unchanged. PNG sprite is 98,343 bytes, cached with the offline shell. Actual device layout verification remains required.

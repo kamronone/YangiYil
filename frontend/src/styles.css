@@ -81,3 +81,6 @@ nav button{gap:3px;min-height:64px}
 .section-intro .section-cutout{width:100%;height:auto;aspect-ratio:1;align-self:center;justify-self:center;background-color:transparent;border:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 4px 6px #0002)}
 @media(min-width:600px){.section-intro{grid-template-columns:minmax(0,1fr) 110px;gap:16px}}
 @media(max-width:360px){.section-intro{grid-template-columns:minmax(0,1fr) 70px;gap:8px}}
+
+/* Distinct transparent PNG artwork for section introductions, separate from nav icons. */
+.section-intro .section-artwork{display:block;width:100%;height:auto;aspect-ratio:1;align-self:center;justify-self:center;background:url('/section-illustrations.png') no-repeat;background-size:300% 200%;filter:drop-shadow(0 3px 5px #0002);pointer-events:none}
