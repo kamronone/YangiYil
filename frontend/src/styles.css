@@ -128,3 +128,5 @@ dialog #message-title:focus{outline:none}
 .wish-dialog .message-close{background:var(--gold);color:#182b24;border-color:transparent}
 [data-theme=light] .wish-dialog #message{background:#fff8}
 [data-theme=light] .wish-dialog .wish-delete{color:#a12736}
+
+.awards-total{font-variant-numeric:tabular-nums;color:var(--gold);text-align:right;margin-bottom:8px}.festive-tabs button{min-height:44px}.login-card{gap:12px}

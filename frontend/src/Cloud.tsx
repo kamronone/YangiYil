@@ -8,7 +8,7 @@ import {supported,registerPasskey,loginPasskey} from './passkeys'
 import SecurityPanel from './SecurityPanel'
 import NotificationPanel from './NotificationPanel'
 import AdminPanel from './AdminPanel'
-import {HolidayIcon,BrandMark} from './HolidayArt'
+import {HolidayIcon} from './HolidayArt'
 import type {Wish,Capsule,Group,Session} from './api'
 import {tashkentDay,adventDate} from './domain'
 const copy={
@@ -42,12 +42,12 @@ export default function Cloud({lang,incomingInvite=''}:{lang:Lang;incomingInvite
  const copyText={ru:'Скопировать ссылку',uz:'Havolani nusxalash',en:'Copy link'}[lang]
  async function shareInvite(){const url=inviteLink(location.origin,invite);if(navigator.share){try{await navigator.share({title:'YangiYil',url});return}catch(e){if(e instanceof DOMException&&e.name==='AbortError')return}}await navigator.clipboard.writeText(url);setNotice(t.saved)}
 
- return <><h1 className="section-heading"><HolidayIcon name="cloud"/> {c.cloud}</h1><p>{c.private}</p>{!session?<section className="panel login-card stack"><div className="login-brand"><BrandMark/><strong>YangiYil</strong></div><p>{c.hint}</p><button className="primary" disabled={busy} onClick={login}>{c.login}</button>{supported()&&<button className="mt-3" disabled={busy} onClick={()=>void run(async()=>{const s=await loginPasskey();await refresh(s.access_token);if(active.current)setSession(s)})}>{({ru:'Войти с Passkey',uz:'Passkey orqali kirish',en:'Sign in with passkey'})[lang]}</button>}</section>:<>
+ return <><h1 className="section-heading"><HolidayIcon name="cloud"/> {c.cloud}</h1><p>{c.private}</p>{!session?<section className="panel login-card stack"><p>{c.hint}</p><button className="primary" disabled={busy} onClick={login}>{c.login}</button>{supported()&&<button className="mt-3" disabled={busy} onClick={()=>void run(async()=>{const s=await loginPasskey();await refresh(s.access_token);if(active.current)setSession(s)})}>{({ru:'Войти с Passkey',uz:'Passkey orqali kirish',en:'Sign in with passkey'})[lang]}</button>}</section>:<>
  <div className="row"><button disabled={busy} onClick={()=>void run(()=>refresh(session.access_token))}>{c.refresh}</button><button disabled={busy} onClick={()=>void run(async()=>{try{await api('/api/auth/logout',session.access_token,'POST')}finally{clear()}})}>{c.logout}</button></div>
  <SecurityPanel lang={lang} token={session.access_token} busy={busy} run={run} register={()=>registerPasskey(session.access_token)}/>
  <NotificationPanel lang={lang} token={session.access_token} busy={busy} run={run}/>
  <AdminPanel lang={lang} token={session.access_token} busy={busy} run={run}/>
- <div className="row cloud-tabs festive-tabs">{(['santa','tree','capsule','advent'] as const).map(k=><button key={k} aria-pressed={section===k} disabled={busy} onClick={()=>{setSection(k);setDetail('');setInvite('')}}><HolidayIcon name={k}/><span>{t[k]}</span></button>)}</div>
+ <div className="row cloud-tabs festive-tabs">{(['santa','tree','capsule','advent'] as const).map(k=><button key={k} aria-pressed={section===k} disabled={busy} onClick={()=>{setSection(k);setDetail('');setInvite('')}}><span>{t[k]}</span></button>)}</div>
  {section==='santa'&&<><form className="panel stack" onSubmit={e=>submit(e,async(f,k)=>{const g=await api<{invite_token:string}>('/api/santa/groups',k,'POST',{name:String(f.get('name')),budget:Number(f.get('budget'))});setInvite(g.invite_token);await refresh(k)})}><label>{t.group}<input name="name" maxLength={80} required/></label><label>{t.budget}<input name="budget" type="number" min={0} max={1000000000} step={1} defaultValue={0} required/></label><button disabled={busy} className="primary">{c.create}</button></form>
  <form className="panel stack" onSubmit={e=>submit(e,async(f,k)=>{await api('/api/santa/join',k,'POST',{token:String(f.get('code')).trim()});await refresh(k)})}><label>{c.invite}<input name="code" defaultValue={incomingInvite} minLength={32} maxLength={128} required autoComplete="off"/></label><button disabled={busy}>{c.join}</button></form>
  {invite&&<section className="panel"><label>{c.invite}<input readOnly value={invite} onFocus={e=>e.target.select()}/></label><p>{c.inviteHint}</p><div className="row"><button disabled={busy} onClick={()=>void run(shareInvite)}>{shareText}</button><button disabled={busy} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(inviteLink(location.origin,invite));setNotice(t.saved)})}>{copyText}</button></div></section>}
