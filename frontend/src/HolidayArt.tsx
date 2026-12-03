@@ -16,3 +16,10 @@ export function SectionIntro({name,title,description}:{name:CardName;title:strin
  return <section className="section-intro"><div className="section-intro-copy"><h1>{title}</h1>{description&&<p>{description}</p>}</div><HolidayArt name={name}/></section>
 }
 export function BrandMark(){return <img src="/brand.svg" width="40" height="40" className="brand-mark" alt=""/>}
+
+export function Mascot({name,className=''}:{name:'santa'|'snowman';className?:string}){
+ return <span aria-hidden="true" className={'mascot mascot-'+name+' '+className}/>
+}
+export function GiftReveal({name='santa'}:{name?:'santa'|'advent'|'awards'}){
+ return <div className="gift-reveal" aria-hidden="true"><HolidayIcon name={name}/>{Array.from({length:6},(_,i)=><i key={i} style={{left:(12+i*15)+'%',top:(i%2?15:65)+'%',animationDelay:i*45+'ms'}}/>)}</div>
+}
