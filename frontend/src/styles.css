@@ -103,3 +103,5 @@ nav button{gap:3px;min-height:64px}
 @keyframes wish-hang{0%{transform:translate(-50%,-75%) scale(.4);opacity:.2}65%{transform:translate(-50%,-50%) scale(1.18)}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
 :root[data-motion=off] .wish-new{animation:none!important}
 @media(prefers-reduced-motion:reduce){.wish-new{animation:none!important}}
+
+.section-intro .wish-header-art{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;align-self:center;justify-self:center;filter:drop-shadow(0 3px 5px #0002);pointer-events:none}

@@ -26,6 +26,7 @@ export function GiftReveal({name='santa'}:{name?:'santa'|'advent'|'awards'}){
 }
 
 export function SectionArtwork({name}:{name:CardName}){
+ if(name==='tree')return <img className="wish-header-art" src="/wish-header.webp" alt="" width={224} height={224} aria-hidden="true"/>
  const n=cards[name]
  return <span className="section-artwork" aria-hidden="true" style={{backgroundPosition:(n%3)*50+'% '+Math.floor(n/3)*100+'%'}}/>
 }
