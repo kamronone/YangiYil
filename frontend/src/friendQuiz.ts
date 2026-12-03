@@ -53,6 +53,7 @@ export function friendShareLink(id:string,origin:string,bot?:string){
 export function answerArtwork(question:number,choice:number){
  if(!Number.isInteger(question)||!Number.isInteger(choice)||choice<0||choice>3)return null
  if(question>=0&&question<=2)return {kind:'set-a',position:(choice/3*100)+'% '+(question*50)+'%'}
+ if(question>=3&&question<=5)return {kind:'set-b',position:(choice/3*100)+'% '+((question-3)*50)+'%'}
  if(question===6)return {kind:'time',position:(choice%2)*100+'% '+Math.floor(choice/2)*100+'%'}
  return null
 }
