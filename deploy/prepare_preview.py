@@ -5,7 +5,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 FRONT_FILES=("index.html","package.json","package-lock.json","postcss.config.cjs","tailwind.config.cjs","tsconfig.json","vite.config.ts")
-BACK_FILES=("__init__.py","main.py","db.py","auth.py","api.py","domain.py","passkeys.py","security.py","notifications.py","admin.py")
+BACK_FILES=("__init__.py","main.py","db.py","auth.py","api.py","domain.py","passkeys.py","security.py","notifications.py","admin.py","friends.py")
 
 def prepare(destination:Path):
     destination.mkdir(parents=True,exist_ok=False)

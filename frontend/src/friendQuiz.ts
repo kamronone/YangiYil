@@ -1,0 +1,40 @@
+import type {Lang} from './i18n'
+type Question=[string,string,string,string,string]
+export const questions:Record<Lang,Question[]>={
+ru:[
+['Идеальный вечер?','Дома','С друзьями','В кино','На прогулке'],
+['Любимый сезон?','Зима','Весна','Лето','Осень'],
+['Что выберу пить?','Чай','Кофе','Сок','Воду'],
+['Какой подарок больше понравится?','Книга','Впечатление','Сладости','Сюрприз'],
+['В поездке важнее всего?','Природа','Еда','История','Компания'],
+['Как обычно отвечаю на сообщения?','Сразу','Через час','Вечером','Когда вспомню'],
+['Когда говорю «через 5 минут»?','Ровно 5 минут','15 минут','Полчаса','Ещё собираюсь'],
+['Что люблю на Новый год?','Подарки','Огоньки','Семейный ужин','Снег'],
+['Что поднимает настроение?','Музыка','Юмор','Вкусная еда','Разговор'],
+['Моя мечта на 2027?','Путешествие','Успех в учёбе или работе','Здоровье','Больше времени с близкими']],
+uz:[
+['Eng yaxshi oqshom?','Uyda','Doʻstlar bilan','Kinoda','Sayrda'],
+['Sevimli faslim?','Qish','Bahor','Yoz','Kuz'],
+['Qaysi ichimlikni tanlayman?','Choy','Qahva','Sharbat','Suv'],
+['Qaysi sovgʻa yoqadi?','Kitob','Taassurot','Shirinlik','Syurpriz'],
+['Sayohatda eng muhimi?','Tabiat','Taom','Tarix','Hamrohlar'],
+['Xabarlarga qachon javob beraman?','Darhol','Bir soatda','Kechqurun','Eslasam'],
+['«5 daqiqada chiqaman» desam?','Rostdan 5 daqiqa','15 daqiqa','Yarim soat','Hali tayyorlanyapman'],
+['Yangi yilda nimani yoqtiraman?','Sovgʻalar','Chiroqlar','Oilaviy kechki ovqat','Qor'],
+['Kayfiyatimni nima koʻtaradi?','Musiqa','Hazil','Mazali taom','Suhbat'],
+['2027 yilgi orzum?','Sayohat','Oʻqish yoki ishda muvaffaqiyat','Salomatlik','Yaqinlar bilan koʻproq vaqt']],
+en:[
+['Ideal evening?','At home','With friends','At the movies','A walk'],
+['Favorite season?','Winter','Spring','Summer','Autumn'],
+['Which drink would I choose?','Tea','Coffee','Juice','Water'],
+['Favorite kind of gift?','A book','An experience','Sweets','A surprise'],
+['Most important on a trip?','Nature','Food','History','Company'],
+['When do I answer messages?','Immediately','In an hour','In the evening','When I remember'],
+['When I say “5 minutes”?','Exactly 5 minutes','15 minutes','Half an hour','Still getting ready'],
+['Favorite part of New Year?','Gifts','Lights','Family dinner','Snow'],
+['What cheers me up?','Music','Humor','Good food','A conversation'],
+['My dream for 2027?','Travel','Success at work or school','Health','More time with loved ones']]
+}
+export function quizScore(a:readonly number[],b:readonly number[]){if(a.length!==10||b.length!==10)throw Error('Invalid quiz');return a.reduce((n,v,i)=>n+Number(v===b[i]),0)}
+export function friendInvite(hash:string){const m=/^#friends=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(hash);return m?.[1]??''}
+export function rankPosition(score:number,index:number){const y=76-Math.max(0,Math.min(10,score))*4.9;const offset=(index%2?1:-1)*(7+(Math.floor(index/2)%3)*7);return {x:50+offset*Math.max(.35,Math.min(1,(y-15)/45)),y}}

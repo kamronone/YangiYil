@@ -21,6 +21,8 @@ app.include_router(api_router)
 app.include_router(passkey_router)
 app.include_router(notification_router)
 app.include_router(admin_router)
+from backend.friends import router as friends_router
+app.include_router(friends_router)
 
 @app.get("/api/health")
 @app.get("/health")
