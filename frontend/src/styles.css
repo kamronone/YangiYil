@@ -130,3 +130,7 @@ dialog #message-title:focus{outline:none}
 [data-theme=light] .wish-dialog .wish-delete{color:#a12736}
 
 .awards-total{font-variant-numeric:tabular-nums;color:var(--gold);text-align:right;margin-bottom:8px}.festive-tabs button{min-height:44px}.login-card{gap:12px}
+
+/* Original golden ribbon-tree brand, shared with the PWA launcher. */
+.brand-mark{width:44px;height:44px;object-fit:contain;border-radius:10px;box-shadow:none}.brand.brand-button{gap:8px}.brand .brand-word{color:var(--text)}.brand .brand-word span{color:var(--gold)}
+@media(max-width:360px){.brand-mark{width:39px;height:39px}.brand.brand-button{gap:6px}}
