@@ -8,6 +8,7 @@ import {supported,registerPasskey,loginPasskey} from './passkeys'
 import SecurityPanel from './SecurityPanel'
 import NotificationPanel from './NotificationPanel'
 import AdminPanel from './AdminPanel'
+import {HolidayIcon} from './HolidayArt'
 import type {Wish,Capsule,Group,Session} from './api'
 import {tashkentDay,adventDate} from './domain'
 const copy={
@@ -41,7 +42,7 @@ export default function Cloud({lang,incomingInvite=''}:{lang:Lang;incomingInvite
  const copyText={ru:'Скопировать ссылку',uz:'Havolani nusxalash',en:'Copy link'}[lang]
  async function shareInvite(){const url=inviteLink(location.origin,invite);if(navigator.share){try{await navigator.share({title:'YangiYil',url});return}catch(e){if(e instanceof DOMException&&e.name==='AbortError')return}}await navigator.clipboard.writeText(url);setNotice(t.saved)}
 
- return <><h1>☁️ {c.cloud}</h1><p>{c.private}</p>{!session?<section className="panel"><p>{c.hint}</p><button className="primary" disabled={busy} onClick={login}>{c.login}</button>{supported()&&<button className="mt-3" disabled={busy} onClick={()=>void run(async()=>{const s=await loginPasskey();await refresh(s.access_token);if(active.current)setSession(s)})}>{({ru:'Войти с Passkey',uz:'Passkey orqali kirish',en:'Sign in with passkey'})[lang]}</button>}</section>:<>
+ return <><h1 className="section-heading"><HolidayIcon name="cloud"/> {c.cloud}</h1><p>{c.private}</p>{!session?<section className="panel"><p>{c.hint}</p><button className="primary" disabled={busy} onClick={login}>{c.login}</button>{supported()&&<button className="mt-3" disabled={busy} onClick={()=>void run(async()=>{const s=await loginPasskey();await refresh(s.access_token);if(active.current)setSession(s)})}>{({ru:'Войти с Passkey',uz:'Passkey orqali kirish',en:'Sign in with passkey'})[lang]}</button>}</section>:<>
  <div className="row"><button disabled={busy} onClick={()=>void run(()=>refresh(session.access_token))}>{c.refresh}</button><button disabled={busy} onClick={()=>void run(async()=>{try{await api('/api/auth/logout',session.access_token,'POST')}finally{clear()}})}>{c.logout}</button></div>
  <SecurityPanel lang={lang} token={session.access_token} busy={busy} run={run} register={()=>registerPasskey(session.access_token)}/>
  <NotificationPanel lang={lang} token={session.access_token} busy={busy} run={run}/>

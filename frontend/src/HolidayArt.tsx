@@ -1,0 +1,13 @@
+export const iconNames=['home','santa','tree','advent','capsule','settings','games','cloud','awards'] as const
+export type IconName=typeof iconNames[number]
+export type CardName='santa'|'tree'|'advent'|'capsule'|'games'|'awards'
+const icons:Record<IconName,number>={home:0,santa:1,tree:2,advent:3,capsule:4,settings:5,games:6,cloud:7,awards:8}
+const cards:Record<CardName,number>={santa:0,tree:1,advent:2,capsule:3,games:4,awards:5}
+export function HolidayIcon({name,className=''}:{name:IconName;className?:string}){
+ const n=icons[name]
+ return <span className={'holiday-icon '+className} aria-hidden="true" style={{backgroundPosition:(n%3)*50+'% '+Math.floor(n/3)*50+'%'}}/>
+}
+export function HolidayArt({name}:{name:CardName}){
+ const n=cards[name]
+ return <span className="holiday-art" aria-hidden="true" style={{backgroundPosition:(n%2)*100+'% '+Math.floor(n/2)*50+'%'}}/>
+}
