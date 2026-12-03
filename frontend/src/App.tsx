@@ -60,8 +60,8 @@ export default function App(){
  {page==='settings'&&<Settings lang={state.lang} state={state} preferences={preferences} onChange={setPreferences} onLanguage={lang=>change({lang})} onCloud={()=>navigate('cloud')}/>}
  {preferencesError&&<p role="alert" className="error">{labels[state.lang].storage}</p>}
  {error&&<p className="error" role="alert">{error}</p>}
- {page!=='cloud'&&<p className="notice">{t('local')}</p>}{storageError&&<p role="alert" className="error">{labels[state.lang].storage}</p>}
- </main><footer>YangiYil 2027 · 1.4.5</footer></div>
+ {storageError&&<p role="alert" className="error">{labels[state.lang].storage}</p>}
+ </main><footer>YangiYil 2027 · 1.4.6</footer></div>
  <nav aria-label={t('sections')}>{sections.map(id=><button key={id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>navigate(id)}><HolidayIcon name={id}/><span className="nav-label">{t(id)}</span></button>)}</nav>
  <dialog ref={dialog} onClose={()=>setMessage(null)}>{page==='advent'&&<GiftReveal name="advent"/>}<h2>{message?.title}</h2><div id="message">{message?.body}</div><div className="dialog-actions"><button onClick={()=>setMessage(null)}>{labels[state.lang].close}</button></div></dialog></>
 }
