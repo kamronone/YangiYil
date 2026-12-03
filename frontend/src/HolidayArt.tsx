@@ -4,6 +4,7 @@ export type CardName='santa'|'tree'|'advent'|'capsule'|'games'|'awards'
 const icons:Record<IconName,number>={home:0,santa:1,tree:2,advent:3,capsule:4,settings:5,games:6,cloud:7,awards:8}
 const cards:Record<CardName,number>={santa:0,tree:1,advent:2,capsule:3,games:4,awards:5}
 export function HolidayIcon({name,className=''}:{name:IconName;className?:string}){
+ if(name==='settings')return <span className={'holiday-icon holiday-settings-icon '+className} aria-hidden="true"/>
  const n=icons[name]
  return <span className={'holiday-icon '+className} aria-hidden="true" style={{backgroundPosition:(n%3)*50+'% '+Math.floor(n/3)*50+'%'}}/>
 }

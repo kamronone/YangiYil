@@ -57,3 +57,6 @@ nav button{gap:3px;min-height:64px}
 .game-board button .holiday-icon{width:88%;height:88%;border-radius:0}
 .settings-button .holiday-icon,.section-heading .holiday-icon,.festive-tabs .holiday-icon,.festive-admin .holiday-icon,.inline-art,.gift-reveal .holiday-icon{border-radius:0}
 @media(max-width:370px){nav button .holiday-icon,nav button.active .holiday-icon,nav button:not(.active) .holiday-icon{width:35px;height:35px}.achievement .holiday-icon{width:57px;height:57px}.achievement{grid-template-rows:57px minmax(36px,auto) auto}.achievement strong{font-size:11px}}
+
+.holiday-icon.holiday-settings-icon{background-image:url('/settings-cutout.webp');background-size:contain;background-position:center;background-repeat:no-repeat;background-color:transparent;border:0;border-radius:0;box-shadow:none}
+.settings-button .holiday-settings-icon{width:26px;height:26px}
