@@ -139,3 +139,10 @@ dialog #message-title:focus{outline:none}
 
 .friends-time-art{display:block;width:58px;height:58px;background:url('/friends-time-options.png') no-repeat;background-size:200% 200%;filter:drop-shadow(0 2px 3px #0003)}
 .friend-card-tool{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.friend-card-preview{display:block;width:100%;max-width:300px;height:auto;aspect-ratio:3/4;object-fit:contain;margin:auto;border-radius:12px}.friend-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.friend-card-actions>*{min-width:0;min-height:44px;font-size:13px;overflow-wrap:anywhere}.friends-bauble{animation:friends-ornament-in .45s ease-out both}@keyframes friends-ornament-in{from{opacity:0;transform:translate(-50%,-75%) scale(.65)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}:root[data-motion=off] .friends-bauble{animation:none!important}
+
+.friends-answer-art{display:block;width:60px;height:60px;flex:none;background-repeat:no-repeat;filter:drop-shadow(0 2px 3px #0003)}
+.friends-answer-set-a{background-image:url('/friends-options-set-a.png');background-size:400% 300%}
+.friends-answer-time{background-image:url('/friends-time-options.png');background-size:200% 200%}
+.friends-answer-label{text-align:center;line-height:1.35;overflow-wrap:anywhere}
+.friends-options button:has(.friends-answer-art){min-height:112px}
+@media(max-width:360px){.friends-answer-art{width:52px;height:52px}.friends-options button:has(.friends-answer-art){min-height:100px}}

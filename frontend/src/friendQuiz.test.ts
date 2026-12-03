@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {questions,quizScore,friendInvite,rankPosition,friendLaunch,friendShareLink} from './friendQuiz'
+import {questions,quizScore,friendInvite,rankPosition,friendLaunch,friendShareLink,answerArtwork} from './friendQuiz'
 describe('friend quiz',()=>{
  it('keeps ten questions with four choices in each language',()=>{for(const q of Object.values(questions)){expect(q).toHaveLength(10);expect(q.every(x=>x.length===5)).toBe(true)}})
  it('scores matches',()=>expect(quizScore(Array(10).fill(0),[0,0,0,0,0,1,1,1,1,1])).toBe(5))
@@ -8,3 +8,5 @@ describe('friend quiz',()=>{
 })
 
 it('supports Telegram launch and preserves ordinary web links',()=>{const id='12345678-1234-1234-1234-123456789abc';expect(friendLaunch('','?tgWebAppStartParam=friends_'+id)).toBe(id);expect(friendLaunch('','','friends_'+id)).toBe(id);expect(friendLaunch('','','friends_bad')).toBe('');expect(friendShareLink(id,'https://example.org','YangiYilTestBot')).toBe('https://t.me/YangiYilTestBot?startapp=friends_'+id);expect(friendShareLink(id,'https://example.org','bad/path')).toBe('https://example.org/#friends='+id)})
+
+it('maps twelve illustrations and the four time options without repeating cells',()=>{const a=Array.from({length:3},(_,q)=>Array.from({length:4},(_,i)=>answerArtwork(q,i)?.position)).flat();expect(new Set(a).size).toBe(12);expect(answerArtwork(2,3)).toEqual({kind:'set-a',position:'100% 100%'});expect(answerArtwork(6,3)).toEqual({kind:'time',position:'100% 100%'});expect(answerArtwork(3,0)).toBeNull();expect(answerArtwork(0,4)).toBeNull()})

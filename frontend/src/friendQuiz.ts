@@ -49,3 +49,10 @@ export function friendShareLink(id:string,origin:string,bot?:string){
  if(!friendInvite('#friends='+id))throw Error('Invalid tree')
  return bot&&/^[A-Za-z0-9_]{5,32}bot$/i.test(bot)&&bot.length<=32?'https://t.me/'+bot+'?startapp=friends_'+id:origin+'/#friends='+id
 }
+
+export function answerArtwork(question:number,choice:number){
+ if(!Number.isInteger(question)||!Number.isInteger(choice)||choice<0||choice>3)return null
+ if(question>=0&&question<=2)return {kind:'set-a',position:(choice/3*100)+'% '+(question*50)+'%'}
+ if(question===6)return {kind:'time',position:(choice%2)*100+'% '+Math.floor(choice/2)*100+'%'}
+ return null
+}
