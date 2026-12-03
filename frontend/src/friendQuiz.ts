@@ -55,5 +55,6 @@ export function answerArtwork(question:number,choice:number){
  if(question>=0&&question<=2)return {kind:'set-a',position:(choice/3*100)+'% '+(question*50)+'%'}
  if(question>=3&&question<=5)return {kind:'set-b',position:(choice/3*100)+'% '+((question-3)*50)+'%'}
  if(question===6)return {kind:'time',position:(choice%2)*100+'% '+Math.floor(choice/2)*100+'%'}
+ if(question>=7&&question<=9)return {kind:'set-c',position:(choice/3*100)+'% '+((question-7)*50)+'%'}
  return null
 }

@@ -148,3 +148,5 @@ dialog #message-title:focus{outline:none}
 @media(max-width:360px){.friends-answer-art{width:52px;height:52px}.friends-options button:has(.friends-answer-art){min-height:100px}}
 
 .friends-answer-set-b{background-image:url('/friends-options-set-b.png');background-size:400% 300%}
+
+.friends-answer-set-c{background-image:url('/friends-options-set-c.png');background-size:400% 300%}

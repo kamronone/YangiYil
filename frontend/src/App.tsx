@@ -70,7 +70,7 @@ export default function App(){
  
  {error&&<p className="error" role="alert">{error}</p>}
  {(storageError||preferencesError)&&<p role="alert" className="error">{labels[state.lang].storage}</p>}
- </main><footer>YangiYil 2027 · 2.0.4</footer></div>
+ </main><footer>YangiYil 2027 · 2.0.5</footer></div>
  <nav aria-label={t('sections')}>{sections.map(id=><button key={id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>navigate(id)}><HolidayIcon name={id}/><span className="nav-label">{t(id)}</span></button>)}</nav>
  <dialog ref={dialog} className={message?.wishIndex!==undefined?'wish-dialog':'message-dialog'} aria-labelledby="message-title" aria-describedby="message" onClose={()=>setMessage(null)}>{page==='advent'&&<GiftReveal name="advent"/>}{message?.wishIndex!==undefined&&<img className="wish-dialog-art" src="/wish-ornament.webp" alt="" width={68} height={86}/>}<h2 id="message-title" tabIndex={-1}>{message?.title}</h2><div id="message">{message?.body}</div><div className="dialog-actions">{message?.wishIndex!==undefined&&<button className="wish-delete" onClick={()=>{const index=message.wishIndex;if(index===undefined)return;if(!window.confirm(t('confirmWishDelete')))return;setNewWish(null);setState(s=>({...s,wishes:s.wishes.filter((_,i)=>i!==index)}));setMessage(null)}}>{t('remove')}</button>}<button className="message-close" autoFocus onClick={()=>setMessage(null)}>{labels[state.lang].close}</button></div></dialog></>
 }
