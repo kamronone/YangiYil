@@ -149,3 +149,19 @@
 @media(max-height:700px){.guest-shell .climb-tree{width:min(100%,235px,29dvh)}.guest-shell .climb-scene{padding:8px 10px}.guest-shell .climb-sheet{padding:10px}.guest-shell .climb-choices button{min-height:45px;gap:8px}.guest-shell .climb-choices .friends-answer-art{width:32px;height:32px}}
 @media(prefers-reduced-motion:reduce){.guest-shell .climb-stars{animation:none}.guest-shell .climb-player{transition:none}}
 :root[data-motion=off] .guest-shell .climb-stars{animation:none}
+
+/* Tree theme selection and gift voting share the existing emerald design. */
+.theme-picker{border:0;padding:0;margin:0;display:grid;gap:7px;min-width:0}
+.theme-picker legend{padding:0;margin-bottom:6px;font-size:14px;color:var(--muted);font-weight:650}
+.app-page .theme-picker button,.app-page .gift-choices button{display:grid;grid-template-columns:30px minmax(0,1fr) 22px;align-items:center;gap:8px;width:100%;text-align:left;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);min-height:46px}
+.theme-picker button[aria-pressed=true],.gift-choices button[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.theme-picker strong,.theme-picker small{display:block;overflow-wrap:anywhere}
+.theme-picker strong{font-size:14px}.theme-picker small{font-size:12px;color:var(--muted);margin-top:3px}
+.gift-choices,.gift-options-summary{display:grid;gap:7px}
+.gift-vote-count,.gift-friend-choice{display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}
+.gift-vote-count{padding:9px 10px;border:1px solid var(--line);border-radius:10px}
+.gift-vote-count strong,.gift-friend-choice strong{color:var(--gold)}
+.gift-saved{text-align:center;border:1px solid var(--line);border-radius:14px;padding:14px;overflow-wrap:anywhere}
+.gift-saved strong{font-size:20px;color:var(--gold)}
+.guest-shell .gift-tree{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.guest-shell .gift-tree .friends-scene{width:min(100%,310px,36dvh);margin:auto}
