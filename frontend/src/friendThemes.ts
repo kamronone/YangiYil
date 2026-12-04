@@ -71,6 +71,8 @@ const festiveAnswerArt=[
 export function themeAnswerArtwork(theme:TreeTheme,question:number,choice:number){
  if(theme==='classic')return answerArtwork(question,choice)
  if(theme!=='newyear'||!Number.isInteger(question)||!Number.isInteger(choice)||choice<0||choice>3)return null
+ const premium=question===0?['olivier','plov','mandarins','cake']:question===7?['wish','hug','call','fireworks']:null
+ if(premium)return {kind:'premium-'+premium[choice],position:'50% 50%'}
  const tile=festiveAnswerArt[question]?.[choice]
  if(tile===undefined)return null
  if(typeof tile==='number')return {kind:'winter',position:((tile%4)/3*100)+'% '+(Math.floor(tile/4)/5*100)+'%'}

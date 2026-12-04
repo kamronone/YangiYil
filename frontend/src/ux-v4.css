@@ -220,3 +220,14 @@
 @keyframes quiz-star-appear{from{opacity:0;transform:translate(-50%,-88%) scale(.5)}to{opacity:1;transform:translate(-50%,-88%) scale(1)}}
 @media(prefers-reduced-motion:reduce){.quiz-apex-star,.quiz-hanging-ornament{animation:none}}
 :root[data-motion=off] .quiz-apex-star,:root[data-motion=off] .quiz-hanging-ornament{animation:none}
+
+/* Original generated raster stickers for festive food and midnight activities. */
+.friends-answer-art[class*="friends-answer-premium-"]{background-size:contain;background-repeat:no-repeat}
+.friends-answer-premium-olivier{background-image:url('/quiz-premium/olivier.webp')}
+.friends-answer-premium-plov{background-image:url('/quiz-premium/plov.webp')}
+.friends-answer-premium-mandarins{background-image:url('/quiz-premium/mandarins.webp')}
+.friends-answer-premium-cake{background-image:url('/quiz-premium/cake.webp')}
+.friends-answer-premium-wish{background-image:url('/quiz-premium/wish.webp')}
+.friends-answer-premium-hug{background-image:url('/quiz-premium/hug.webp')}
+.friends-answer-premium-call{background-image:url('/quiz-premium/call.webp')}
+.friends-answer-premium-fireworks{background-image:url('/quiz-premium/fireworks.webp')}

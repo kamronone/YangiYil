@@ -9,9 +9,13 @@ it('shows distinct illustrations for all four answers in every winter and classi
   expect(arts.every(Boolean)).toBe(true)
   expect(new Set(arts.map(a=>a?.kind+':'+a?.position)).size).toBe(4)
  }
- expect(themeAnswerArtwork('newyear',7,0)?.kind).toBe('winter')
- expect(themeAnswerArtwork('newyear',7,1)?.kind).toBe('set-c')
+ expect(themeAnswerArtwork('newyear',7,0)?.kind).toBe('premium-wish')
+ expect(themeAnswerArtwork('newyear',7,1)?.kind).toBe('premium-hug')
  expect(themeAnswerArtwork('newyear',10,0)).toBeNull()
  expect(themeAnswerArtwork('newyear',0,4)).toBeNull()
  expect(themeAnswerArtwork('gifts',0,0)).toBeNull()
+})
+
+it('maps all eight premium raster illustrations to their correct answer indices',()=>{
+ for(const [q,names] of [[0,['olivier','plov','mandarins','cake']],[7,['wish','hug','call','fireworks']]] as const)names.forEach((n,i)=>expect(themeAnswerArtwork('newyear',q,i)).toEqual({kind:'premium-'+n,position:'50% 50%'}))
 })
