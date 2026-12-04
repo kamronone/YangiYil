@@ -1,0 +1,2 @@
+# Guided journeys 3.1.2
+Friends: question progress reflects committed answers, explicit selection, previous answer and review correction, separate completion screen, score before tree, optional share card, management disclosure. Santa: three-step introduction, guided status, group stats, invitation controls, recipient action, collapsed wishlist. Existing API, confirmation for rotating invitations and deletion, privacy consent and artwork retained. No live data changes. Preview only. Real device and browser visual validation remain pending.
