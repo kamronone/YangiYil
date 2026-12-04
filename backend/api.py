@@ -134,13 +134,15 @@ def create_group(data:Group,user=Depends(current_user),conn=Depends(connection))
 
 @router.get("/santa/groups")
 def groups(user=Depends(current_user),conn=Depends(connection)):
-    return conn.execute("SELECT g.id,g.name,g.budget,g.drawn_at,(g.owner_id=%s) AS is_owner,(SELECT count(*) FROM santa_members sm WHERE sm.group_id=g.id) AS member_count FROM santa_groups g JOIN santa_members m ON m.group_id=g.id WHERE m.user_id=%s ORDER BY g.created_at DESC",(user,user)).fetchall()
+    return conn.execute("SELECT g.id,g.name,g.budget,g.drawn_at,m.wishlist,(g.owner_id=%s) AS is_owner,(SELECT count(*) FROM santa_members sm WHERE sm.group_id=g.id) AS member_count FROM santa_groups g JOIN santa_members m ON m.group_id=g.id WHERE m.user_id=%s ORDER BY g.created_at DESC",(user,user)).fetchall()
 
 @router.post("/santa/join")
 def join(data:Invite,user=Depends(current_user),conn=Depends(connection)):
     group=conn.execute("SELECT id,drawn_at FROM santa_groups WHERE invite_hash=%s FOR UPDATE",(digest(data.token),)).fetchone()
     if group is None:
         raise HTTPException(404,"Invalid invitation")
+    if conn.execute("SELECT 1 FROM santa_members WHERE group_id=%s AND user_id=%s",(group["id"],user)).fetchone():
+        return {"id":group["id"]}
     if group["drawn_at"] is not None:
         raise HTTPException(409,"Draw already completed")
     count=conn.execute("SELECT count(*) AS n FROM santa_members WHERE group_id=%s",(group["id"],)).fetchone()["n"]
@@ -156,7 +158,7 @@ def draw(group_id:UUID,user=Depends(current_user),conn=Depends(connection)):
     if group is None:
         raise HTTPException(404,"Not found")
     if group["drawn_at"] is not None:
-        raise HTTPException(409,"Draw already completed")
+        return {"drawn":True}
     members=conn.execute("SELECT user_id FROM santa_members WHERE group_id=%s",(group_id,)).fetchall()
     try:
         pairs=draw_santa([str(m["user_id"]) for m in members])
