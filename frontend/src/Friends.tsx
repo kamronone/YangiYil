@@ -25,7 +25,6 @@ export default function Friends({lang,invite,session,onOwnTree,guestOnly=false}:
  const [sharing,setSharing]=useState(false),[shareError,setShareError]=useState(false)
  const sharePending=useRef(false)
  const guest={ru:{title:'Насколько хорошо вы знаете друга?',hint:'Угадайте ответы на 10 вопросов о',start:'Угадать ответы',once:'Одна попытка на каждого друга. Ответы владельца остаются скрытыми.',about:'Угадайте ответ:',correct:'Правильных ответов',wrong:'Не угадано',rank:'Место на ёлке',own:'Создать свою ёлку',my:'Моя ёлка',ornament:'Ваша игрушка',done:'Вы прошли тест!',perfect:'Вы знаете друга на отлично!',good:'Хорошо знаете друга!',try:'Теперь вы знаете друга немного лучше!',saved:'Результат сохранён в рейтинге.'},uz:{title:'Doʻstingizni qançalik yaxşi bilasiz?',hint:'10 ta savolga javoblarni toping:',start:'Javoblarni topiş',once:'Har bir doʻst uçun bitta uriniş. Egasi javoblari sir saqlanadi.',about:'Javobini toping:',correct:'Toʻğri javoblar',wrong:'Xato javoblar',rank:'Arçadagi oʻrin',own:'Oʻz arçamni yaratiş',my:'Mening arçam',ornament:'Sizning bezagingiz',done:'Test yakunlandi!',perfect:'Doʻstingizni juda yaxşi bilasiz!',good:'Doʻstingizni yaxşi bilasiz!',try:'Endi doʻstingizni yaxşiroq bilasiz!',saved:'Natija reytingda saqlandi.'},en:{title:'How well do you know your friend?',hint:'Guess the answers to 10 questions about',start:'Guess the answers',once:'One attempt per friend. The owner’s answers are kept secret.',about:'Guess their answer:',correct:'Correct answers',wrong:'Incorrect answers',rank:'Place on the tree',own:'Create my own tree',my:'My tree',ornament:'Your ornament',done:'Quiz complete!',perfect:'You know your friend perfectly!',good:'You know your friend well!',try:'Now you know your friend a little better!',saved:'Your result is saved in the ranking.'}}[lang]
- const [replayLegacy,setReplayLegacy]=useState(false)
  const [tree,setTree]=useState<Tree|null>(null)
  const [phase,setPhase]=useState<'intro'|'guest'|'quiz'|'review'|'board'>('intro')
  const [mode,setMode]=useState<'owner'|'guest'>('owner')
@@ -58,7 +57,7 @@ export default function Friends({lang,invite,session,onOwnTree,guestOnly=false}:
   setSelected(old=>old?tree.results.find(r=>r.id===old.id)??null:null)
  },[tree])
  useEffect(()=>{
-  if(phase!=='board'||!treeId||busy)return
+  if(phase!=='board'||!treeId||busy||(guestOnly&&tree?.legacy_result))return
   let active=true,inFlight=false,stopped=false,failures=0
   let timer:number|undefined
   let nextAllowed=0
@@ -99,7 +98,7 @@ export default function Friends({lang,invite,session,onOwnTree,guestOnly=false}:
   window.addEventListener('online',resume)
   window.addEventListener('offline',resume)
   return()=>{active=false;clear();document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);window.removeEventListener('offline',resume)}
- },[phase,treeId,busy,token])
+ },[phase,treeId,busy,token,guestOnly,tree?.legacy_result])
  const board=friendOrnaments(tree?.results??[],boardPage)
  const boardLabels={ru:{prev:'Предыдущие друзья',next:'Следующие друзья',count:'Друзей',hint:'Нажмите на игрушку, чтобы увидеть результат.'},uz:{prev:'Oldingi doʻstlar',next:'Keyingi doʻstlar',count:'Doʻstlar',hint:'Natijani koʻriş uçun oʻyinçoqni bosing.'},en:{prev:'Previous friends',next:'Next friends',count:'Friends',hint:'Tap an ornament to see the result.'}}[lang]
  useEffect(()=>{setBoardPage(0);setSelected(null)},[tree?.id])
@@ -131,8 +130,8 @@ export default function Friends({lang,invite,session,onOwnTree,guestOnly=false}:
  if(guestOnly){
   const closeCopy={ru:{done:'Вы уже прошли этот тест',owner:'Это ваша ёлка',retry:'Повторить'},uz:{done:'Bu testni avval oʻtgansiz',owner:'Bu sizning arçangiz',retry:'Qayta uriniş'},en:{done:'You have already taken this quiz',owner:'This is your tree',retry:'Retry'}}[lang]
   if(tree?.is_owner)return <section className="panel stack"><h1>{closeCopy.owner}</h1><button className="primary" onClick={onOwnTree}>{flow.myTree}</button></section>
-  if(tree&&(phase==='guest'||(tree.legacy_result&&replayLegacy)))return <FriendClimb key={tree.id} lang={lang} tree={tree} token={token} nickname={name} autoStart replayLegacy={replayLegacy} onComplete={async()=>{await refresh(tree.id);setReplayLegacy(false);window.scrollTo({top:0,behavior:'auto'})}}/>
-  if(tree&&summary&&phase==='board')return <section className="panel guest-finished"><div className="ux-board-title"><span>{flow.guestTree}</span><h1>{tree.nickname}</h1></div><div className="tree wish-tree-scene friends-scene"><img className="wish-tree-image" src="/wish-tree-empty.webp" alt={t.title} width={420} height={388}/>{board.items.filter(v=>v.result.id===tree.my_result_id).map(({result:r,rank,x,y})=><div className="friends-bauble friends-unique ux-my-ornament" key={r.id} style={{left:x+'%',top:y+'%'}}><img src={ornamentSrc(r.id)} alt="" width={80} height={96}/><small>{rank}</small></div>)}</div>{tree.legacy_result?<div className="stack"><p className="guest-completed-note">{{ru:"Вы проходили старую версию. Новый результат заменит прежний только после десяти ответов.",uz:"Siz eski testni oʻtgansiz. Yangi natija faqat 10 ta javobdan keyin saqlanadi.",en:"You took the old quiz. Your score changes only after all ten new answers."}[lang]}</p><button className="primary" onClick={()=>{setReplayLegacy(true);window.scrollTo({top:0,behavior:"auto"})}}>{{ru:"Начать новый тест",uz:"Yangi testni boşlaş",en:"Start new quiz"}[lang]}</button></div>:<p className="guest-completed-note">{closeCopy.done}</p>}<FriendFinish lang={lang} score={summary.correct} rank={myRank}/></section>
+  if(tree&&(phase==='guest'||tree.legacy_result))return <FriendClimb key={tree.id} lang={lang} tree={tree} token={token} nickname={name} autoStart={!tree.legacy_result} replayLegacy={!!tree.legacy_result} onComplete={async()=>{await refresh(tree.id);window.scrollTo({top:0,behavior:'auto'})}}/>
+  if(tree&&summary&&phase==='board')return <section className="panel guest-finished"><div className="ux-board-title"><span>{flow.guestTree}</span><h1>{tree.nickname}</h1></div><div className="tree wish-tree-scene friends-scene"><img className="wish-tree-image" src="/wish-tree-empty.webp" alt={t.title} width={420} height={388}/>{board.items.filter(v=>v.result.id===tree.my_result_id).map(({result:r,rank,x,y})=><div className="friends-bauble friends-unique ux-my-ornament" key={r.id} style={{left:x+'%',top:y+'%'}}><img src={ornamentSrc(r.id)} alt="" width={80} height={96}/><small>{rank}</small></div>)}</div><p className="guest-completed-note">{closeCopy.done}</p><FriendFinish lang={lang} score={summary.correct} rank={myRank}/></section>
   return <section className="panel stack">{error?<><p role="alert" className="error">{error}</p><button disabled={busy} onClick={()=>void run(()=>refresh())}>{closeCopy.retry}</button></>:<p role="status">{flow.loading}</p>}</section>
  }
  const nicknameInput=<label>{t.name}<input value={name} maxLength={40} onChange={e=>setName(e.target.value)} autoComplete="off"/></label>
