@@ -1,5 +1,5 @@
 import type {Lang} from './i18n'
-import {questions,guestQuestions} from './friendQuiz'
+import {questions,guestQuestions,answerArtwork} from './friendQuiz'
 export type TreeTheme='classic'|'newyear'|'gifts'
 export const themes:TreeTheme[]=['classic','newyear','gifts']
 export const themeCopy={
@@ -53,3 +53,28 @@ export function themeGuestQuestion(theme:TreeTheme,lang:Lang,index:number){
 }
 export function normalizeGifts(values:string[]){return values.map(v=>v.trim()).filter(Boolean)}
 export function validGifts(values:string[]){const a=normalizeGifts(values);return a.length>=2&&a.length<=4&&a.every(v=>v.length<=60)&&new Set(a.map(v=>v.toLocaleLowerCase())).size===a.length}
+
+// These positions are keyed by the stable answer order, not by translated text.
+// Reuse the matching original raster stickers; the remaining 24 have their own art.
+const festiveAnswerArt=[
+ [0, 'b:5',1,'c:6'],
+ ['a:0','a:1','c:8',2],
+ [3,4,5,6],
+ [7,8,9,10],
+ ['a:4','a:6',11,12],
+ ['c:5',13,14,15],
+ [16,17,18,19],
+ [20,'c:11',21,22],
+ [23,'b:4','a:8','a:3'],
+ ['c:10','c:9','c:8','c:11']
+] as const
+export function themeAnswerArtwork(theme:TreeTheme,question:number,choice:number){
+ if(theme==='classic')return answerArtwork(question,choice)
+ if(theme!=='newyear'||!Number.isInteger(question)||!Number.isInteger(choice)||choice<0||choice>3)return null
+ const tile=festiveAnswerArt[question]?.[choice]
+ if(tile===undefined)return null
+ if(typeof tile==='number')return {kind:'winter',position:((tile%4)/3*100)+'% '+(Math.floor(tile/4)/5*100)+'%'}
+ const [set,index]=tile.split(':')
+ const n=Number(index)
+ return {kind:'set-'+set,position:((n%4)/3*100)+'% '+(Math.floor(n/4)*50)+'%'}
+}
