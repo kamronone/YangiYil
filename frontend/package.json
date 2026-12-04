@@ -1,13 +1,15 @@
 {
   "name": "yangiyil-web",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/optimize-images.mjs dist",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:images": "node --test scripts/optimize-images.test.mjs",
+    "audit:images": "node scripts/optimize-images.mjs public --audit"
   },
   "dependencies": {
     "react": "^19.0.0",
