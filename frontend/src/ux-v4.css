@@ -60,3 +60,11 @@
 @keyframes climb-feedback-in{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}
 @keyframes finale-confetti{0%{transform:rotate(var(--angle)) translateY(0) rotate(0deg);opacity:0}20%{opacity:1}100%{transform:rotate(var(--angle)) translateY(-100px) rotate(140deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){.climb-player{transition:none}.climb-player img,.climb-feedback,.finale-celebration strong{animation:none!important}.finale-celebration i{display:none}}
+
+/* A shared quiz is a standalone Telegram experience, not a regular app tab. */
+.wrap.guest-shell{padding:12px 12px max(16px,env(safe-area-inset-bottom));min-height:100dvh;max-width:520px;margin-inline:auto}
+.guest-shell .guest-page{padding:0;margin:0;min-height:0;display:grid;gap:10px}
+.guest-shell .climb-game{margin:0}.guest-shell .climb-tree{width:min(100%,270px,35dvh)}
+.guest-shell .climb-choices button{min-height:76px;min-width:0;overflow-wrap:anywhere}.guest-shell .climb-sheet{gap:8px}
+.guest-shell .guest-finished{padding:12px}.guest-shell .guest-finished .friends-scene{max-width:260px;margin:0 auto}.guest-shell .guest-finished .wish-tree-image{width:100%;height:auto}.guest-completed-note{text-align:center;font-size:12px;opacity:.8;margin:6px 0}
+@media(max-height:650px){.guest-shell .climb-tree{width:min(100%,220px,31dvh)}.guest-shell .climb-choices button{min-height:62px}}
