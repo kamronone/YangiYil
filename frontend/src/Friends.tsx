@@ -3,7 +3,7 @@ import type {Lang} from './i18n'
 import {previousAnswer} from './journeyModel'
 import {api,ApiError,telegram,miniAppLink} from './api'
 import type {TelegramSession} from './api'
-import {questions,friendOrnaments,answerArtwork,guestQuestions,friendView,scoreSummary} from './friendQuiz'
+import {questions,friendOrnaments,answerArtwork,guestQuestions,friendView,scoreSummary,guestOrnamentPosition} from './friendQuiz'
 import {Mascot} from './HolidayArt'
 import FriendCard from './FriendCard'
 import FriendClimb from './FriendClimb'
@@ -131,7 +131,7 @@ export default function Friends({lang,invite,session,onOwnTree,guestOnly=false}:
   const closeCopy={ru:{done:'Вы уже прошли этот тест',owner:'Это ваша ёлка',retry:'Повторить'},uz:{done:'Bu testni avval oʻtgansiz',owner:'Bu sizning arçangiz',retry:'Qayta uriniş'},en:{done:'You have already taken this quiz',owner:'This is your tree',retry:'Retry'}}[lang]
   if(tree?.is_owner)return <section className="panel stack"><h1>{closeCopy.owner}</h1><button className="primary" onClick={onOwnTree}>{flow.myTree}</button></section>
   if(tree&&(phase==='guest'||tree.legacy_result))return <FriendClimb key={tree.id} lang={lang} tree={tree} token={token} nickname={name} autoStart={!tree.legacy_result} replayLegacy={!!tree.legacy_result} onComplete={async()=>{await refresh(tree.id);window.scrollTo({top:0,behavior:'auto'})}}/>
-  if(tree&&summary&&phase==='board')return <section className="panel guest-finished"><div className="ux-board-title"><span>{flow.guestTree}</span><h1>{tree.nickname}</h1></div><div className="tree wish-tree-scene friends-scene"><img className="wish-tree-image" src="/wish-tree-empty.webp" alt={t.title} width={420} height={388}/>{board.items.filter(v=>v.result.id===tree.my_result_id).map(({result:r,x,y})=><div className="friends-bauble friends-unique ux-my-ornament" key={r.id} style={{left:x+'%',top:y+'%'}}><img src={ornamentSrc(r.id)} alt="" width={80} height={96}/></div>)}</div><p className="guest-completed-note">{closeCopy.done}</p><FriendFinish lang={lang} score={summary.correct} rank={myRank}/></section>
+  if(tree&&summary&&phase==='board')return <section className="panel guest-finished"><div className="ux-board-title"><span>{flow.guestTree}</span><h1>{tree.nickname}</h1></div><div className="tree wish-tree-scene friends-scene"><img className="wish-tree-image" src="/wish-tree-empty.webp" alt={t.title} width={420} height={388}/>{tree.my_result_id&&<div className="guest-result-bauble" style={{left:guestOrnamentPosition(summary.correct).x+'%',top:guestOrnamentPosition(summary.correct).y+'%'}}><img src="/ornaments/bauble.svg" alt="" width={80} height={96}/></div>}</div><p className="guest-completed-note">{closeCopy.done}</p><FriendFinish lang={lang} score={summary.correct} rank={myRank}/></section>
   return <section className="panel stack">{error?<><p role="alert" className="error">{error}</p><button disabled={busy} onClick={()=>void run(()=>refresh())}>{closeCopy.retry}</button></>:<p role="status">{flow.loading}</p>}</section>
  }
  const nicknameInput=<label>{t.name}<input value={name} maxLength={40} onChange={e=>setName(e.target.value)} autoComplete="off"/></label>
