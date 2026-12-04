@@ -187,3 +187,6 @@
 /* Keep tree art integrated with the parent panel; no hard colored rectangle behind it. */
 .themed-tree[data-tree-theme="newyear"] .friends-scene,.themed-tree[data-tree-theme="newyear"] .climb-scene{background:radial-gradient(ellipse at 50% 58%,#91b9d321,transparent 69%);border-radius:0}
 .themed-tree[data-tree-theme="gifts"] .friends-scene{background:radial-gradient(ellipse at 50% 60%,#e1ad6522,transparent 67%);border-radius:0}
+
+/* Separate festive quiz artwork, same sizing and selection behavior as classic. */
+.friends-answer-winter{background-image:url('/friends-winter-art.svg');background-size:400% 600%}
