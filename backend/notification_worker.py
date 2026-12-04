@@ -1,5 +1,6 @@
 """Explicitly enabled, single-run notification worker. No automatic retries of ambiguous deliveries."""
 import os
+import time
 import httpx
 from backend.db import connection
 from backend.notifications import allowed,message
@@ -38,7 +39,7 @@ def enqueue(conn):
     conn.commit()
 
 def claim(conn):
-    row=conn.execute("""UPDATE notification_outbox SET status='sending' WHERE id=(
+    row=conn.execute("""UPDATE notification_outbox SET status='sending',due_at=now() WHERE id=(
       SELECT id FROM notification_outbox WHERE status='pending' AND due_at<=now()
       ORDER BY due_at,id FOR UPDATE SKIP LOCKED LIMIT 1)
       RETURNING id,user_id,kind,event_key""").fetchone()
@@ -57,10 +58,16 @@ def deliver(client,token,chat_id,text):
         if response.status_code!=200:
             return "failed"
         return "sent" if response.json().get("ok") is True else "failed"
-    except (httpx.HTTPError,ValueError):
+    except (httpx.HTTPError,ValueError,AttributeError):
         return "uncertain"
 
-def run_once():
+def recover_stalled(conn):
+    # An interrupted send may have reached Telegram. Never resend automatically.
+    conn.execute("""UPDATE notification_outbox SET status='uncertain',finished_at=now()
+        WHERE status='sending' AND due_at<now()-interval '10 minutes'""")
+    conn.commit()
+
+def run_once(max_jobs=20,seconds=40):
     if os.environ.get("NOTIFICATIONS_ENABLED")!="true":
         return {"enabled":False,"processed":0}
     # Preview never scans/enqueues/sends notifications to copied or real accounts.
@@ -70,10 +77,14 @@ def run_once():
     if not token:
         raise RuntimeError("Telegram bot not configured")
     processed=0
+    deadline=time.monotonic()+seconds
     for conn in connection():
+        # Transaction-level queue claims already prevent duplicate sends. Recover abandoned claims.
+        recover_stalled(conn)
         enqueue(conn)
-        with httpx.Client(timeout=10,follow_redirects=False) as client:
-            for _ in range(20):
+        with httpx.Client(timeout=8,follow_redirects=False) as client:
+            for _ in range(max_jobs):
+                if time.monotonic()>=deadline: break
                 row=claim(conn)
                 if row is None: break
                 p=conn.execute("""SELECT p.enabled,p.santa,p.capsule,p.advent,p.friends,p.lang,u.telegram_id
@@ -85,6 +96,24 @@ def run_once():
                         WHERE r.id::text=%s AND t.owner_user_id=%s AND r.participant_user_id IS NOT NULL
                         AND p.enabled AND p.friends AND r.created_at>=p.updated_at AND r.created_at>=now()-interval '24 hours'""",
                         (row["event_key"],row["user_id"])).fetchone())
+                if eligible and row["kind"]=="advent":
+                    eligible=bool(conn.execute("""SELECT 1 WHERE %s=(now() AT TIME ZONE 'Asia/Tashkent')::date::text
+                        AND NOT EXISTS(SELECT 1 FROM advent_openings WHERE user_id=%s
+                        AND day=extract(day FROM now() AT TIME ZONE 'Asia/Tashkent'))""",
+                        (row["event_key"],row["user_id"])).fetchone())
+                if eligible and row["kind"]=="capsule":
+                    eligible=bool(conn.execute("""SELECT 1 FROM capsules WHERE id::text=%s AND user_id=%s
+                        AND open_on<=(now() AT TIME ZONE 'Asia/Tashkent')::date""",
+                        (row["event_key"],row["user_id"])).fetchone())
+                if eligible and row["kind"]=="santa":
+                    eligible=bool(conn.execute("""SELECT 1 FROM santa_groups g JOIN santa_members m ON m.group_id=g.id
+                        WHERE g.id::text=%s AND m.user_id=%s AND g.drawn_at IS NOT NULL""",
+                        (row["event_key"],row["user_id"])).fetchone())
+                if eligible and row["kind"]=="gift":
+                    eligible=bool(conn.execute("""SELECT 1 FROM santa_groups g JOIN santa_members m ON m.group_id=g.id
+                        WHERE m.user_id=%s AND g.drawn_at IS NOT NULL
+                        AND (now() AT TIME ZONE 'Asia/Tashkent')::date BETWEEN DATE '2026-12-29' AND DATE '2026-12-31'
+                        LIMIT 1""",(row["user_id"],)).fetchone())
                 status=deliver(client,token,p["telegram_id"],message(p["lang"],row["kind"])) if eligible and p["telegram_id"] else "skipped"
                 finish(conn,row,status)
                 processed+=1

@@ -7,7 +7,7 @@ from backend.api import router as api_router
 from backend.notifications import router as notification_router
 from backend.admin import router as admin_router
 
-app=FastAPI(title="YangiYil API",version="3.0.7",docs_url=None,redoc_url=None,openapi_url=None)
+app=FastAPI(title="YangiYil API",version="3.0.8",docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(ApiPrivacyMiddleware)
 
 @app.exception_handler(RequestValidationError)
@@ -24,8 +24,10 @@ from backend.friends import router as friends_router
 app.include_router(friends_router)
 from backend.telegram_bot import router as bot_router
 app.include_router(bot_router)
+from backend.cron import router as cron_router
+app.include_router(cron_router)
 
 @app.get("/api/health")
 @app.get("/health")
 def health() -> dict[str,str]:
-    return {"status":"ok","service":"yangi-yil","version":"3.0.7"}
+    return {"status":"ok","service":"yangi-yil","version":"3.0.8"}
