@@ -55,48 +55,61 @@ def card_font(size):
 
 def render_card(name,lang,count):
     w,h=900,1125
+    count=max(0,min(100,int(count)))
     img=Image.new("RGB",(w,h))
     d=ImageDraw.Draw(img)
+    # A midnight-blue invitation with a warm, restrained gold frame.
     for y in range(h):
         t=y/h
-        d.line((0,y,w,y),fill=(int(8+11*t),int(23+30*t),int(53+36*t)))
-    for i in range(96):
-        x=30+(i*137)%840; y=28+(i*193)%1060; r=1+i%4
-        d.ellipse((x-r,y-r,x+r,y+r),fill=(111+i%5*23,145+i%5*18,179+i%5*13))
-    d.rounded_rectangle((236,42,664,108),radius=33,fill="#153459",outline="#dfbb70",width=2)
-    def text(value,y,size,color,max_width=820):
-        f,unicode_ok=card_font(size)
-        while d.textlength(value,font=f)>max_width and size>18:
+        d.line((0,y,w,y),fill=(int(8+10*t),int(23+27*t),int(43+29*t)))
+    d.rounded_rectangle((26,26,874,1099),radius=42,outline="#b99a5f",width=2)
+    d.rounded_rectangle((38,38,862,1087),radius=32,outline="#43516a",width=1)
+    for i in range(84):
+        x=52+(i*137)%796; y=48+(i*193)%1029; r=1+i%3
+        d.ellipse((x-r,y-r,x+r,y+r),fill=(95+i%5*23,125+i%5*18,156+i%5*13))
+    for x,y in ((90,116),(809,126),(110,382),(792,452),(102,756),(806,800)):
+        d.polygon([(x,y-12),(x+3,y-3),(x+12,y),(x+3,y+3),
+                   (x,y+12),(x-3,y+3),(x-12,y),(x-3,y-3)],fill="#eed39a")
+    def text(value,y,size,color,max_width=760):
+        f,_=card_font(size)
+        while d.textlength(value,font=f)>max_width and size>16:
             size-=2; f,_=card_font(size)
         d.text((450,y),value,font=f,fill=color,anchor="mm")
-    text("YangiYil 2027",75,36,"#fff3d2")
-    # The caption always carries the full name, even when the runtime lacks Unicode fonts.
+    d.rounded_rectangle((276,57,624,116),radius=29,fill="#17344e",outline="#dbbb79",width=2)
+    text("YangiYil 2027",86,32,"#fff1cf")
     _,unicode_ok=card_font(40)
     heading,question,challenge,button,people=COPY[lang]
+    detail={"uz":"10 ta savol","ru":"10 вопросов","en":"10 questions"}[lang]
     if unicode_ok:
-        text(clean_name(name),160,50,"#ffffff")
-        text(heading,218,38,"#ffe3a0")
-        text(question,275,28,"#dcecff")
+        text(clean_name(name),165,46,"#fffaf0")
+        text(question,232,42,"#ffe1a0")
+        text(detail,281,28,"#c8dded")
     else:
-        text(clean_name(name) if clean_name(name).isascii() else "YangiYil",160,48,"#ffffff")
-        text("2027",218,42,"#ffe3a0")
+        text(clean_name(name) if clean_name(name).isascii() else "YangiYil",165,46,"#fffaf0")
+        text("2027",232,42,"#ffe1a0")
+        text("10",281,28,"#c8dded")
     art_path=Path(__file__).parent/"share_assets"/"tree.webp"
     with Image.open(art_path) as source:
         art=source.convert("RGBA")
-        scale=min(720/art.width,720/art.height)
-        art=art.resize((round(art.width*scale),round(art.height*scale)),Image.Resampling.LANCZOS)
-    x=(w-art.width)//2;y=300+(720-art.height)//2
+        scale=min(690/art.width,650/art.height)
+        art=art.resize((max(1,round(art.width*scale)),max(1,round(art.height*scale))),Image.Resampling.LANCZOS)
+    x=(w-art.width)//2;y=300+(650-art.height)//2
     img.paste(art,(x,y),art)
-    # The actual result count determines the number of decorative ornaments.
+    # Only real participants add ornaments; no fake activity or inflated counts.
     slots=((.50,.24),(.41,.36),(.59,.36),(.34,.49),(.50,.49),(.66,.49),(.27,.64),(.42,.64),(.58,.64),(.73,.64))
     colors=("#f6c35d","#e56a75","#55bca3","#87c7ff")
-    for i,(sx,sy) in enumerate(slots[:min(10,max(0,count))]):
+    for i,(sx,sy) in enumerate(slots[:min(10,count)]):
         px=int(x+sx*art.width);py=int(y+sy*art.height);r=17
-        d.line((px,py-28,px,py-r),fill="#f5d58b",width=3)
+        d.line((px,py-26,px,py-r),fill="#f5d58b",width=3)
         d.ellipse((px-r,py-r,px+r,py+r),fill=colors[i%4],outline="#ffe9b3",width=2)
         d.ellipse((px-8,py-10,px-2,py-4),fill="#fff7df")
-    d.rounded_rectangle((95,1012,805,1090),radius=30,fill="#102d49",outline="#dfbb70",width=2)
-    text((people+" · " if unicode_ok else "")+str(count),1051,32,"#ffe3a0")
+    d.rounded_rectangle((72,963,828,1065),radius=24,fill="#132f49",outline="#d5b476",width=2)
+    if unicode_ok:
+        text(challenge,995,32,"#fff1cf",700)
+        text(people+" · "+str(count),1035,26,"#c8dded")
+    else:
+        text("YangiYil 2027",995,32,"#fff1cf")
+        text(str(count),1035,26,"#c8dded")
     out=io.BytesIO();img.save(out,"JPEG",quality=88,optimize=True)
     return out.getvalue()
 
