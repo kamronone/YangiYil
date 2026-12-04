@@ -64,8 +64,8 @@ def friends_status(conn=Depends(connection)):
 def read_tree(conn,tree_id,user):
     row=conn.execute("SELECT id,nickname,owner_user_id=%s AS is_owner,theme,gift_options FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL",(user,tree_id)).fetchone()
     if row is None: raise HTTPException(404,"Tree not found")
-    results=conn.execute("SELECT id,nickname,score,gift_choice FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL ORDER BY score DESC,created_at,id LIMIT 100",(tree_id,)).fetchall()
-    mine=conn.execute("""SELECT id,score,gift_choice,EXISTS(SELECT 1 FROM friend_game_progress p WHERE p.tree_id=r.tree_id AND p.user_id=r.participant_user_id AND cardinality(p.guesses)=10) AS completed_game FROM friend_results r WHERE tree_id=%s AND participant_user_id=%s""",(tree_id,user)).fetchone()
+    results=conn.execute("SELECT id,nickname,score,gift_choice,(SELECT score FROM friend_quiz_retries q WHERE q.result_id=friend_results.id) AS retry_score FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL ORDER BY GREATEST(score,COALESCE((SELECT score FROM friend_quiz_retries q WHERE q.result_id=friend_results.id),score)) DESC,created_at,id LIMIT 100",(tree_id,)).fetchall()
+    mine=conn.execute("""SELECT id,score,gift_choice,(SELECT score FROM friend_quiz_retries q WHERE q.result_id=r.id) AS retry_score,EXISTS(SELECT 1 FROM friend_quiz_retries q WHERE q.result_id=r.id AND q.score IS NULL) AS retry_in_progress,EXISTS(SELECT 1 FROM friend_game_progress p WHERE p.tree_id=r.tree_id AND p.user_id=r.participant_user_id AND cardinality(p.guesses)=10) AS completed_game FROM friend_results r WHERE tree_id=%s AND participant_user_id=%s""",(tree_id,user)).fetchone()
     enabled=avatars_enabled()
     mine_share=False
     can_share=False
@@ -78,8 +78,19 @@ def read_tree(conn,tree_id,user):
         can_share=bool(profile and safe_photo_url(profile["telegram_photo_url"]))
         consent=conn.execute("SELECT share_avatar FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
         mine_share=bool(consent and consent["share_avatar"])
+    for r in results:
+        first=r["score"]
+        second=r.pop("retry_score",None)
+        if second is not None:
+            r["score"]=max(first,second)
+        if row.get("theme")!="gifts" and (row["is_owner"] or (mine and r["id"]==mine["id"])):
+            r["attempt_scores"]=[first]+([second] if second is not None else [])
+    first=mine["score"] if mine else None
+    second=mine.get("retry_score") if mine else None
+    is_quiz=row.get("theme")!="gifts"
+    my_attempts=[first]+([second] if second is not None else []) if mine and is_quiz else []
     my_rank=next((i+1 for i,r in enumerate(results) if mine and r["id"]==mine["id"]),None)
-    return {**row,"results":results,"my_gift_choice":mine.get("gift_choice") if mine else None,"my_score":mine["score"] if mine and row.get("theme")!="gifts" else None,"my_rank":my_rank if row.get("theme")!="gifts" else None,"my_result_id":mine["id"] if mine else None,"legacy_result":bool(mine and row.get("theme")!="gifts" and not mine.get("completed_game",True)),"avatars_enabled":enabled,"can_share_avatar":can_share,"my_avatar_shared":mine_share}
+    return {**row,"results":results,"my_gift_choice":mine.get("gift_choice") if mine else None,"my_score":max(my_attempts) if my_attempts else None,"my_attempt_scores":my_attempts,"my_can_retry":bool(is_quiz and mine and first<10 and second is None),"my_retry_in_progress":bool(is_quiz and mine and mine.get("retry_in_progress")),"my_rank":my_rank if row.get("theme")!="gifts" else None,"my_result_id":mine["id"] if mine else None,"legacy_result":bool(mine and row.get("theme")!="gifts" and not mine.get("completed_game",True)),"avatars_enabled":enabled,"can_share_avatar":can_share,"my_avatar_shared":mine_share}
 
 @router.get("/me")
 def my_tree(user=Depends(current_user),conn=Depends(connection)):
@@ -176,11 +187,8 @@ def game_start(tree_id:UUID,data:GameStart,user=Depends(current_user),conn=Depen
     tree=locked_game_tree(conn,tree_id,user)
     existing=conn.execute("SELECT score FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
     if existing:
-        if not data.replay_legacy:
-            return {"answered":10,"correct":existing["score"],"feedback":[],"complete":True}
-        saved=conn.execute("SELECT guesses FROM friend_game_progress WHERE tree_id=%s AND user_id=%s",(tree_id,user)).fetchone()
-        if saved and len(saved["guesses"])==10:
-            return game_snapshot(tree["answers"],saved["guesses"])
+        # Completed first scores never change, including legacy results.
+        return {"answered":10,"correct":existing["score"],"feedback":[],"complete":True}
     else:
         count=conn.execute("SELECT count(*) AS n FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL",(tree_id,)).fetchone()["n"]
         if count>=100: raise HTTPException(409,"Tree is full")
@@ -205,13 +213,45 @@ def game_answer(tree_id:UUID,data:GameAnswer,user=Depends(current_user),conn=Dep
     result=game_snapshot(tree["answers"],guesses)
     if result["complete"]:
         if existing:
-            # An explicitly restarted legacy result keeps its row and original score
-            # until all ten new answers have been committed.
-            conn.execute("UPDATE friend_results SET score=%s WHERE tree_id=%s AND participant_user_id=%s",(result["correct"],tree_id,user))
+            raise HTTPException(409,"First attempt already completed")
         else:
             count=conn.execute("SELECT count(*) AS n FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL",(tree_id,)).fetchone()["n"]
             if count>=100: raise HTTPException(409,"Tree is full")
             conn.execute("INSERT INTO friend_results(tree_id,attempt_id,nickname,score,participant_user_id) VALUES (%s,%s,%s,%s,%s)",(tree_id,progress["attempt_id"],progress["nickname"],result["correct"],user))
     conn.execute("UPDATE friend_game_progress SET guesses=%s::smallint[] WHERE tree_id=%s AND user_id=%s",(guesses,tree_id,user))
+    conn.commit()
+    return result
+
+def retry_result(conn,tree_id,user):
+    row=conn.execute("SELECT id,score FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
+    if not row or row["score"]==10:
+        raise HTTPException(409,"Retry unavailable")
+    return row
+
+@router.post("/trees/{tree_id}/retry/start")
+def retry_start(tree_id:UUID,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("friend-game:"+str(user),conn,30)
+    tree=locked_game_tree(conn,tree_id,user)
+    first=retry_result(conn,tree_id,user)
+    conn.execute("INSERT INTO friend_quiz_retries(result_id) VALUES (%s) ON CONFLICT(result_id) DO NOTHING",(first["id"],))
+    progress=conn.execute("SELECT guesses,score FROM friend_quiz_retries WHERE result_id=%s",(first["id"],)).fetchone()
+    conn.commit()
+    return game_snapshot(tree["answers"],progress["guesses"])
+
+@router.post("/trees/{tree_id}/retry/answer")
+def retry_answer(tree_id:UUID,data:GameAnswer,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("friend-game:"+str(user),conn,30)
+    tree=locked_game_tree(conn,tree_id,user)
+    first=retry_result(conn,tree_id,user)
+    progress=conn.execute("SELECT guesses,score FROM friend_quiz_retries WHERE result_id=%s",(first["id"],)).fetchone()
+    if not progress: raise HTTPException(409,"Start the retry first")
+    guesses=list(progress["guesses"])
+    if data.question<len(guesses):
+        if guesses[data.question]!=data.choice: raise HTTPException(409,"Answer already submitted")
+        return game_snapshot(tree["answers"],guesses)
+    if data.question!=len(guesses) or len(guesses)>=10: raise HTTPException(409,"Unexpected question")
+    guesses.append(data.choice)
+    result=game_snapshot(tree["answers"],guesses)
+    conn.execute("UPDATE friend_quiz_retries SET guesses=%s::smallint[],score=%s WHERE result_id=%s",(guesses,result["correct"] if result["complete"] else None,first["id"]))
     conn.commit()
     return result
