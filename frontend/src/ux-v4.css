@@ -42,3 +42,21 @@
 
 /* A single live tree above the finale, with the actual saved ornament. */
 .app-page .friends-bauble.ux-my-ornament{animation:finale-arrive .7s cubic-bezier(.2,.8,.3,1) both}.app-page .friend-finale.perfect .finale-meter span{background:#c99b32}.app-page .friend-finale{margin:10px 0 4px}.finale-sheet{border-radius:14px}@media(prefers-reduced-motion:reduce){.app-page .friends-bauble.ux-my-ornament{animation:none}}
+
+/* Friend game: celebrate confirmed answers, without moving on a miss. */
+.climb-player{transition:top .56s cubic-bezier(.2,.85,.25,1),left .56s cubic-bezier(.2,.85,.25,1)}
+.climb-player.is-correct img{animation:climb-spark .72s ease-out both}
+.climb-player.is-wrong img{animation:climb-wiggle .38s ease-in-out both}
+.climb-feedback{top:auto;bottom:4%;max-width:calc(100% - 12px);padding:6px 12px;font-size:13px;animation:climb-feedback-in .2s ease-out both;pointer-events:none}
+.climb-tree.is-perfect .climb-player img{filter:drop-shadow(0 0 10px #ffe498)}
+.climb-score{font-variant-numeric:tabular-nums}
+.finale-celebration{display:grid;place-items:center;position:relative;isolation:isolate;overflow:hidden;min-height:76px;border-radius:12px;background:radial-gradient(ellipse,#ffe6a0,#f6db99 48%,#fff3dc 78%)}
+.finale-celebration strong{position:relative;z-index:1;display:grid;place-items:center;width:62px;height:62px;border:2px solid #c28a24;border-radius:50%;background:#fffaf0;color:#8b5b10;font-size:24px;font-variant-numeric:tabular-nums;box-shadow:0 2px 10px #d19b3e44;animation:climb-spark .72s ease-out both}
+.finale-celebration i{position:absolute;left:50%;top:50%;width:5px;height:10px;border-radius:2px;background:#be8b25;animation:finale-confetti .95s ease-out both;pointer-events:none}
+.finale-celebration i:nth-of-type(2n){background:#239b71}
+.finale-celebration i:nth-of-type(3n){background:#c84f52}
+@keyframes climb-spark{0%,100%{scale:1}45%{scale:1.22;filter:brightness(1.25)}}
+@keyframes climb-wiggle{0%,100%{rotate:0deg}25%{rotate:-12deg}75%{rotate:12deg}}
+@keyframes climb-feedback-in{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}
+@keyframes finale-confetti{0%{transform:rotate(var(--angle)) translateY(0) rotate(0deg);opacity:0}20%{opacity:1}100%{transform:rotate(var(--angle)) translateY(-100px) rotate(140deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.climb-player{transition:none}.climb-player img,.climb-feedback,.finale-celebration strong{animation:none!important}.finale-celebration i{display:none}}
