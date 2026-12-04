@@ -14,9 +14,11 @@ function fitted(ctx:CanvasRenderingContext2D,text:string,y:number,max:number,siz
  while(ctx.measureText(text).width>max&&size>20){size--;ctx.font='700 '+size+'px system-ui,sans-serif'}
  ctx.fillText(text,540,y,max)
 }
-export default function FriendCard({lang,nickname,count,link,score,owner}:{lang:Lang;nickname:string;count:number;link:string;score?:number;owner?:string}){
+export default function FriendCard({lang,nickname,count,link,score,owner,onShareInvitation,sharingInvitation=false}:{lang:Lang;nickname:string;count:number;link:string;score?:number;owner?:string;onShareInvitation?:()=>void;sharingInvitation?:boolean}){
  const t=copy[lang],text=friendCardText(lang,owner??nickname,score)
  const resultMode=score!==undefined
+ const nativeLabel={ru:'Отправить открытку в Telegram',uz:'Tabriknomani Telegram orqali yuboriş',en:'Send card in Telegram'}[lang]
+ const preparing={ru:'Готовим открытку…',uz:'Tabriknoma tayyorlanmoqda…',en:'Preparing card…'}[lang]
  const action={ru:{create:'Создать открытку результата',send:'Отправить ссылку в Telegram'},uz:{create:'Natija tabriknomasini yaratiş',send:'Havolani Telegram orqali yuboriş'},en:{create:'Create result card',send:'Send link in Telegram'}}[lang]
  const [card,setCard]=useState<{url:string;file:File}|null>(null)
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
@@ -53,5 +55,5 @@ export default function FriendCard({lang,nickname,count,link,score,owner}:{lang:
   try{const data={files:[card.file],text:link?text.share+'\n'+link:t.local};if(navigator.canShare?.(data)&&navigator.share)await navigator.share(data);else setError(t.fail)}
   catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setError(t.fail)}
  }
- return <div className="friend-card-tool stack">{!card?<button type="button" disabled={busy} onClick={()=>void create()}>{resultMode?action.create:t.create}</button>:<><img className="friend-card-preview" src={card.url} alt={nickname+' · YangiYil 2027'}/><div className="friend-card-actions"><a className="friends-share" href={card.url} download={card.file.name}>{t.save}</a>{navigator.canShare?.({files:[card.file]})&&<button type="button" onClick={()=>void share()}>{t.share}</button>}{link&&<a className="friend-card-link" href={friendTelegramShare(link,text.share)} target="_blank" rel="noopener noreferrer" onClick={e=>{const tg=telegram();if(tg?.openTelegramLink){e.preventDefault();tg.openTelegramLink(friendTelegramShare(link,text.share))}}}>{action.send}</a>}<button type="button" onClick={()=>setCard(null)}>{t.close}</button></div></>}{error&&<p role="alert" className="error">{error}</p>}</div>
+ return <div className="friend-card-tool stack">{!card?<button type="button" disabled={busy} onClick={()=>void create()}>{resultMode?action.create:t.create}</button>:<><img className="friend-card-preview" src={card.url} alt={nickname+' · YangiYil 2027'}/><div className="friend-card-actions"><a className="friends-share" href={card.url} download={card.file.name}>{t.save}</a>{onShareInvitation?<button className="primary" type="button" disabled={sharingInvitation} onClick={onShareInvitation}>{sharingInvitation?preparing:nativeLabel}</button>:navigator.canShare?.({files:[card.file]})&&<button type="button" onClick={()=>void share()}>{t.share}</button>}{!onShareInvitation&&link&&<a className="friend-card-link" href={friendTelegramShare(link,text.share)} target="_blank" rel="noopener noreferrer" onClick={e=>{const tg=telegram();if(tg?.openTelegramLink){e.preventDefault();tg.openTelegramLink(friendTelegramShare(link,text.share))}}}>{action.send}</a>}<button type="button" onClick={()=>setCard(null)}>{t.close}</button></div></>}{error&&<p role="alert" className="error">{error}</p>}</div>
 }
