@@ -1,9 +1,9 @@
-import {useState,useEffect,lazy,Suspense} from 'react'
+import {useState,useEffect,useRef,lazy,Suspense} from 'react'
 import ScreenBoundary from './ScreenBoundary'
 import {ScreenLoading} from './ScreenBoundary'
 import {friendLaunch} from './friendLaunch'
 import {commandPage} from './commandPage'
-import {telegram} from './api'
+import {telegram,openGuestFullscreen} from './api'
 import type {TelegramSession} from './api'
 import {BrandMark} from './HolidayArt'
 import {HomeGuide,MoreMenu,NavIcon,uxCopy,primaryTab,backDestination} from './SimpleHome'
@@ -50,6 +50,8 @@ export default function App({session}:{session:TelegramSession}){
  const backPage=backDestination(page,trail) as Page
  const nativeBack=Boolean(telegram()?.BackButton)
  const guestOnly=Boolean(incomingFriend&&page==='friends')
+ const fullscreenRequested=useRef(false)
+ useEffect(()=>{if(guestOnly){if(!fullscreenRequested.current)fullscreenRequested.current=openGuestFullscreen(telegram())}else if(fullscreenRequested.current){fullscreenRequested.current=false;try{telegram()?.exitFullscreen?.()}catch{}}},[guestOnly])
  function clearInvites(){setIncomingFriend('');setIncomingInvite('')}
  function goBack(){clearInvites();setTrail(old=>old.slice(0,-1));setPage(backPage);window.scrollTo({top:0,behavior:'auto'})}
  useEffect(()=>{try{localStorage.setItem(accountStorage,JSON.stringify(state));setStorageError(false)}catch{setStorageError(true)}},[state])
