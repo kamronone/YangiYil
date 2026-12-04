@@ -14,6 +14,8 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from PIL import Image, ImageDraw, ImageFont
+from backend.share_assets.generate_theme_trees import tree_art
+from functools import lru_cache
 from backend.auth import current_user, account_budget, configured_bot_username
 from backend.db import connection
 from backend.security import reserve_auth
@@ -32,8 +34,58 @@ GIFT_COPY={
  "ru":("Ёлка подарков","Что мне подаришь?","Выбери подарок и укрась ёлку!","🎁 Выбрать подарок","Друзья"),
  "en":("Gift tree","What would you give me?","Choose a gift and decorate the tree!","🎁 Choose a gift","Friends"),
 }
+WINTER_COPY={
+ "uz":("Qorli arça","Yangi yilni qanday kutaman?","Bayram testidan oʻting!","❄️ Bayram testi","Doʻstlar"),
+ "ru":("Зимняя ёлка","Как я встречаю Новый год?","Пройди праздничную викторину!","❄️ Праздничный тест","Друзья"),
+ "en":("Winter tree","How do I celebrate New Year?","Take the festive quiz!","❄️ Holiday quiz","Friends"),
+}
 def invitation_copy(lang,theme):
-    return GIFT_COPY[lang] if theme=="gifts" else COPY[lang]
+    return {"gifts":GIFT_COPY,"newyear":WINTER_COPY}.get(theme,COPY)[lang]
+
+PALETTES={
+ "classic":((10,39,31),(33,77,53),"#c6a365","#214936","#f9e3ad","#b9d3b6"),
+ "newyear":((13,32,61),(49,84,111),"#a8c9df","#254666","#edf7ff","#c6deee"),
+ "gifts":((63,19,31),(111,43,43),"#e5b56e","#752e39","#ffe3aa","#f3c9b8"),
+}
+
+@lru_cache(maxsize=2)
+def public_theme_art(theme):
+    out=io.BytesIO()
+    tree_art(theme).save(out,"WEBP",quality=86,method=6)
+    return out.getvalue()
+
+@router.get("/theme-art/{theme}")
+def theme_art_image(theme:Literal["newyear","gifts"]):
+    # Public deterministic artwork; no account data or database access.
+    return Response(public_theme_art(theme),media_type="image/webp")
+
+def draw_ornament(d,px,py,i,theme):
+    d.line((px,py-26,px,py-13),fill="#e5c98a",width=3)
+    if theme=="gifts":
+        color=("#c65a59","#d8a64c","#b46b8c")[i%3]
+        d.rounded_rectangle((px-17,py-11,px+17,py+22),radius=3,fill=color,outline="#ffe0a2",width=2)
+        d.rectangle((px-3,py-11,px+3,py+22),fill="#ffe0a2")
+        d.rectangle((px-17,py+1,px+17,py+6),fill="#ffe0a2")
+        d.ellipse((px-12,py-24,px,py-10),outline="#ffe0a2",width=3)
+        d.ellipse((px,py-24,px+12,py-10),outline="#ffe0a2",width=3)
+    elif theme=="newyear":
+        if i%2==0:
+            import math
+            for j in range(6):
+                a=j*math.pi/3
+                ex=px+math.cos(a)*17;ey=py+math.sin(a)*17
+                d.line((px,py,ex,ey),fill="#f4fbff",width=3)
+                for side in (-1,1):
+                    b=a+side*.7
+                    d.line((px+math.cos(a)*10,py+math.sin(a)*10,ex-math.cos(b)*6,ey-math.sin(b)*6),fill="#d7edf9",width=2)
+        else:
+            d.polygon([(px-7,py-12),(px+7,py-12),(px+14,py+11),(px-14,py+11)],fill="#d8e7f0",outline="#ffffff")
+            d.ellipse((px-14,py+8,px+14,py+15),fill="#a6c8df")
+            d.ellipse((px-4,py+13,px+4,py+20),fill="#e4bf72")
+    else:
+        colors=("#e6bb63","#d47380","#8cb899")
+        d.ellipse((px-17,py-17,px+17,py+17),fill=colors[i%3],outline="#ffe9b3",width=2)
+        d.ellipse((px-8,py-10,px-2,py-4),fill="#fff7df")
 
 class Prepare(BaseModel):
     lang:Literal["uz","ru","en"]="uz"
@@ -68,15 +120,15 @@ def render_card(name,lang,count,theme='classic'):
     count=max(0,min(100,int(count)))
     img=Image.new("RGB",(w,h))
     d=ImageDraw.Draw(img)
-    # A midnight-blue invitation with a warm, restrained gold frame.
+    start,end,frame,panel,accent,muted=PALETTES.get(theme,PALETTES["classic"])
     for y in range(h):
         t=y/h
-        d.line((0,y,w,y),fill=(int(8+10*t),int(23+27*t),int(43+29*t)))
-    d.rounded_rectangle((26,26,874,1099),radius=42,outline="#b99a5f",width=2)
-    d.rounded_rectangle((38,38,862,1087),radius=32,outline="#43516a",width=1)
+        d.line((0,y,w,y),fill=tuple(round(a+(b-a)*t) for a,b in zip(start,end)))
+    d.rounded_rectangle((26,26,874,1099),radius=42,outline=frame,width=2)
+    d.rounded_rectangle((38,38,862,1087),radius=32,outline=panel,width=1)
     for i in range(84):
         x=52+(i*137)%796; y=48+(i*193)%1029; r=1+i%3
-        d.ellipse((x-r,y-r,x+r,y+r),fill=(95+i%5*23,125+i%5*18,156+i%5*13))
+        d.ellipse((x-r,y-r,x+r,y+r),fill=tuple((v*2+180)//3 for v in start))
     for x,y in ((90,116),(809,126),(110,382),(792,452),(102,756),(806,800)):
         d.polygon([(x,y-12),(x+3,y-3),(x+12,y),(x+3,y+3),
                    (x,y+12),(x-3,y+3),(x-12,y),(x-3,y-3)],fill="#eed39a")
@@ -85,41 +137,37 @@ def render_card(name,lang,count,theme='classic'):
         while d.textlength(value,font=f)>max_width and size>16:
             size-=2; f,_=card_font(size)
         d.text((450,y),value,font=f,fill=color,anchor="mm")
-    d.rounded_rectangle((276,57,624,116),radius=29,fill="#17344e",outline="#dbbb79",width=2)
+    d.rounded_rectangle((276,57,624,116),radius=29,fill=panel,outline=frame,width=2)
     text("YangiYil 2027",86,32,"#fff1cf")
     _,unicode_ok=card_font(40)
     heading,question,challenge,button,people=invitation_copy(lang,theme)
     detail=({"uz":"1 ta sovğa","ru":"Один подарок","en":"One gift"} if theme=="gifts" else {"uz":"10 ta savol","ru":"10 вопросов","en":"10 questions"})[lang]
     if unicode_ok:
         text(clean_name(name),165,46,"#fffaf0")
-        text(question,232,42,"#ffe1a0")
-        text(detail,281,28,"#c8dded")
+        text(question,232,42,accent)
+        text(detail,281,28,muted)
     else:
         text(clean_name(name) if clean_name(name).isascii() else "YangiYil",165,46,"#fffaf0")
-        text("2027",232,42,"#ffe1a0")
-        text("1" if theme=="gifts" else "10",281,28,"#c8dded")
+        text("2027",232,42,accent)
+        text("1" if theme=="gifts" else "10",281,28,muted)
     art_path=Path(__file__).parent/"share_assets"/"tree.webp"
-    with Image.open(art_path) as source:
+    with Image.open(art_path if theme not in ("newyear","gifts") else io.BytesIO(public_theme_art(theme))) as source:
         art=source.convert("RGBA")
-        scale=min(690/art.width,650/art.height)
-        art=art.resize((max(1,round(art.width*scale)),max(1,round(art.height*scale))),Image.Resampling.LANCZOS)
+    scale=min(690/art.width,650/art.height)
+    art=art.resize((max(1,round(art.width*scale)),max(1,round(art.height*scale))),Image.Resampling.LANCZOS)
     x=(w-art.width)//2;y=300+(650-art.height)//2
     img.paste(art,(x,y),art)
     # Only real participants add ornaments; no fake activity or inflated counts.
     slots=((.50,.24),(.41,.36),(.59,.36),(.34,.49),(.50,.49),(.66,.49),(.27,.64),(.42,.64),(.58,.64),(.73,.64))
-    colors=("#f6c35d","#e56a75","#55bca3","#87c7ff")
     for i,(sx,sy) in enumerate(slots[:min(10,count)]):
-        px=int(x+sx*art.width);py=int(y+sy*art.height);r=17
-        d.line((px,py-26,px,py-r),fill="#f5d58b",width=3)
-        d.ellipse((px-r,py-r,px+r,py+r),fill=colors[i%4],outline="#ffe9b3",width=2)
-        d.ellipse((px-8,py-10,px-2,py-4),fill="#fff7df")
-    d.rounded_rectangle((72,963,828,1065),radius=24,fill="#132f49",outline="#d5b476",width=2)
+        draw_ornament(d,int(x+sx*art.width),int(y+sy*art.height),i,theme)
+    d.rounded_rectangle((72,963,828,1065),radius=24,fill=panel,outline=frame,width=2)
     if unicode_ok:
         text(challenge,995,32,"#fff1cf",700)
-        text(people+" · "+str(count),1035,26,"#c8dded")
+        text(people+" · "+str(count),1035,26,muted)
     else:
         text("YangiYil 2027",995,32,"#fff1cf")
-        text(str(count),1035,26,"#c8dded")
+        text(str(count),1035,26,muted)
     out=io.BytesIO();img.save(out,"JPEG",quality=88,optimize=True)
     return out.getvalue()
 
