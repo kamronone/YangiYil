@@ -71,7 +71,7 @@ def run_once(max_jobs=20,seconds=40):
     if os.environ.get("NOTIFICATIONS_ENABLED")!="true":
         return {"enabled":False,"processed":0}
     # Preview never scans/enqueues/sends notifications to copied or real accounts.
-    if os.environ.get("VERCEL_ENV")=="preview":
+    if os.environ.get("VERCEL_ENV")!="production":
         return {"enabled":True,"processed":0,"mode":"test_only"}
     token=os.environ.get("TELEGRAM_BOT_TOKEN")
     if not token:
