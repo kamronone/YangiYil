@@ -44,7 +44,9 @@ def overview(user=Depends(require_admin),conn=Depends(connection)):
       (SELECT count(*) FROM capsules WHERE open_on<=(now() AT TIME ZONE 'Asia/Tashkent')::date) AS available_capsules,
       (SELECT count(*) FROM advent_openings) AS advent_openings,
       (SELECT count(*) FROM notification_preferences WHERE enabled) AS opted_in,
-      (SELECT count(*) FROM passkeys) AS passkeys""").fetchone()
+      (SELECT count(*) FROM passkeys) AS passkeys,
+      (SELECT count(*) FROM friend_trees WHERE owner_user_id IS NOT NULL) AS friend_trees,
+      (SELECT count(*) FROM friend_results WHERE participant_user_id IS NOT NULL) AS friend_results""").fetchone()
     rows=conn.execute("SELECT status,count(*) AS total FROM notification_outbox GROUP BY status").fetchall()
     notifications={k:0 for k in ("pending","sending","sent","failed","uncertain","skipped")}
     notifications.update({r["status"]:r["total"] for r in rows})

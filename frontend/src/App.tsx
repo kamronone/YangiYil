@@ -5,6 +5,7 @@ import {friendLaunch} from './friendQuiz'
 import {telegram} from './api'
 import type {TelegramSession} from './api'
 import Cloud from './Cloud'
+import AdminPanel from './AdminPanel'
 import Settings, {Awards} from './Settings'
 import {HolidayArt,HolidayIcon,BrandMark,Mascot} from './HolidayArt'
 import type {CardName} from './HolidayArt'
@@ -22,7 +23,7 @@ import {translations} from './i18n'
 import type {TextKey} from './i18n'
 import {loadState,STORAGE_KEY,secondsLeft} from './domain'
 import type {State} from './domain'
-type Page='friends'|'home'|'santa'|'tree'|'advent'|'capsule'|'games'|'cloud'|'settings'|'awards'
+type Page='friends'|'home'|'santa'|'tree'|'advent'|'capsule'|'games'|'cloud'|'settings'|'awards'|'admin'
 const sections=['home','santa','tree','advent','capsule'] as const
 const holidayCards:{id:CardName;sub:TextKey;color:string}[]=[
 {id:'santa',color:'red',sub:'santaSub'},{id:'tree',color:'green',sub:'treeSub'},{id:'advent',color:'blue',sub:'adventSub'},{id:'capsule',color:'brown',sub:'capsuleSub'},{id:'games',color:'red',sub:'gamesSub'},{id:'awards',color:'blue',sub:'awardsSub'}]
@@ -61,7 +62,8 @@ export default function App({session}:{session:TelegramSession}){
  {page==='capsule'&&<CloudCapsule key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} legacy={state.capsules} onCount={setCloudCapsuleCount} onImported={values=>setState(old=>old.capsules.length===values.length&&old.capsules.every((v,i)=>v.date===values[i].date&&v.letter===values[i].letter)?{...old,capsules:[]}:old)}/>}
  {page==='games'&&<Games lang={state.lang}/>}
  {page==='friends'&&<Friends lang={state.lang} invite={incomingFriend} session={session}/>}
- {page==='cloud'&&<Cloud lang={state.lang} session={session}/>} 
+ {page==='cloud'&&<Cloud lang={state.lang} session={session} onAdmin={()=>navigate('admin')}/>} 
+ {page==='admin'&&<AdminPanel key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} onBack={()=>navigate('cloud')}/>}
  {page==='awards'&&<Awards lang={state.lang} state={{...state,capsules:Array.from({length:cloudCapsuleCount},()=>({date:'',letter:''})),opened:cloudOpened,group:cloudSantaCount?{name:'',budget:0,names:[],pairs:[]}:null,wishes:Array.from({length:cloudWishCount},()=> '')}} standalone/>}
  {page==='settings'&&<Settings lang={state.lang} preferences={preferences} onChange={setPreferences} onLanguage={lang=>change({lang})} onCloud={()=>navigate('cloud')}/>}
  
