@@ -190,3 +190,14 @@
 
 /* Separate festive quiz artwork, same sizing and selection behavior as classic. */
 .friends-answer-winter{background-image:url('/friends-winter-art.svg');background-size:400% 600%}
+
+/* Perfect-score celebration and preserved attempt history. */
+.finale-sheet{position:relative;isolation:isolate;overflow:hidden}
+.quiz-confetti{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.quiz-confetti i{position:absolute;top:-14px;width:7px;height:12px;border-radius:2px;opacity:0;animation:quiz-confetti-fall 1.9s ease-out both}
+@keyframes quiz-confetti-fall{0%{transform:translate(0,-15px) rotate(0);opacity:1}80%{opacity:1}100%{transform:translate(var(--drift),360px) rotate(540deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.quiz-confetti{display:none}}
+.quiz-attempt-history{display:grid;gap:5px;text-align:left;padding:10px;border:1px solid currentColor;border-radius:12px;font-size:13px}
+.quiz-attempt-history>div{display:flex;justify-content:space-between;gap:10px}.quiz-attempt-history small{opacity:.8}
+.quiz-attempt-label{display:block;font-size:11px;font-weight:500;white-space:normal;line-height:1.4;opacity:.85}
+.guest-result-bauble:has(img[src="/ornaments/star.svg"]),.climb-player:has(img[src="/ornaments/star.svg"]){z-index:2;filter:drop-shadow(0 0 9px #ffe197)}
