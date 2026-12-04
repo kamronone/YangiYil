@@ -2,6 +2,7 @@ import {StrictMode} from 'react'
 import {createRoot} from 'react-dom/client'
 import TelegramGate from './TelegramGate'
 import './styles.css'
+import './ui-v3.css'
 import {telegram} from './api'
 try{const tg=telegram();tg?.ready();if(tg?.initData)tg.expand?.()}catch{}
 createRoot(document.getElementById('root')!).render(<StrictMode><TelegramGate/></StrictMode>)

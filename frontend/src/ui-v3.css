@@ -1,0 +1,113 @@
+/* UI 3.0: shared component tokens layered after feature-specific artwork. */
+:root{
+ --ui-space:12px;--ui-radius:16px;--ui-control:44px;--ui-small-radius:10px;
+ --ui-control-bg:#214239;--ui-field-bg:#102b25;--ui-primary:#f6d691;--ui-primary-text:#233328;
+ --ui-nav:#102b25f7;--ui-shadow:0 3px 12px #00000012;--ui-focus:#ffe0a0;
+}
+:root[data-theme=light]{
+ --ui-control-bg:#e9f0e8;--ui-field-bg:#ffffff;--ui-primary:#805b20;--ui-primary-text:#ffffff;
+ --ui-nav:#fffdf8f7;--ui-shadow:0 3px 12px #2145330b;--ui-focus:#805b20;
+}
+.app-shell,.app-shell.home-wrap{
+ width:100%;max-width:600px;min-width:0;
+ padding:12px max(14px,env(safe-area-inset-right)) calc(90px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+}
+.app-header{min-height:44px;margin:0 0 14px;gap:8px}
+.app-header .brand-mark{width:40px;height:40px}
+.app-header .brand-word{font-size:22px;line-height:1.15}
+.app-header .settings-button{min-height:40px;padding:5px 9px;border-radius:11px;gap:5px;font-size:12px}
+.app-header .settings-button .holiday-icon{width:23px;height:23px}
+.app-page{min-width:0;display:flow-root}
+.app-page h1{font-weight:750;letter-spacing:-.45px;line-height:1.25}
+.app-page h2{font-size:17px;line-height:1.35;font-weight:700;overflow-wrap:anywhere}
+.app-page .panel,.app-page .section-intro{min-width:0;border-radius:var(--ui-radius);box-shadow:var(--ui-shadow)}
+.app-page .panel{margin:var(--ui-space) 0;padding:14px}
+.app-page .panel:first-child{margin-top:0}
+.app-page .panel>h2:first-child{margin-top:0}
+.app-page .panel p:last-child{margin-bottom:0}
+.app-page .section-intro{grid-template-columns:minmax(0,1fr) 84px;min-height:94px;gap:10px;padding:12px 14px;margin-bottom:12px}
+.app-page .section-intro h1{font-size:21px;margin:0}
+.app-page .section-intro p{font-size:13px;line-height:1.45;margin:5px 0 0}
+.app-page .friends-intro .mascot{width:76px;height:76px;justify-self:center}
+.app-page .section-heading{min-height:44px;margin:0 0 12px;font-size:22px}
+.app-page .section-heading .holiday-icon{width:34px;height:34px}
+.app-page .stack{gap:10px}
+.app-page label{font-weight:550;font-size:13px;line-height:1.4;gap:6px}
+.app-page :is(input:not([type=checkbox]):not([type=radio]),select,textarea){font-size:16px;min-width:0;max-width:100%;border-radius:var(--ui-small-radius);background:var(--ui-field-bg);padding:10px 12px}
+.app-page :is(input:not([type=checkbox]):not([type=radio]),select){min-height:var(--ui-control)}
+.app-page textarea{min-height:96px}
+.app-page .stack .toggle-line input{width:22px;min-height:22px;flex:0 0 22px;margin:0;accent-color:var(--gold)}
+.app-page .toggle-line{gap:12px}
+.app-page .toggle-line span{min-width:0;overflow-wrap:anywhere}
+.app-page button:not(.tile,.wish,.friends-bauble,.settings-entry,.game-entry,.memory-back,.calendar button,.game-board button,.friends-options button,.wish-pagination button,.friends-live-new button){
+ min-height:var(--ui-control);border-radius:var(--ui-small-radius);font-size:14px;line-height:1.35;padding:9px 12px;overflow-wrap:anywhere;
+}
+.app-page button.primary,.app-page a.friends-share{background:var(--ui-primary);color:var(--ui-primary-text);border:1px solid transparent;font-weight:750;min-height:var(--ui-control);border-radius:var(--ui-small-radius)}
+.app-page a.friends-share{display:grid;place-items:center;padding:9px 12px}
+.app-page .cloud-wish-refresh{margin-top:4px;background:transparent;color:var(--muted)}
+.app-page .listrow{gap:10px;padding:10px 0}
+.app-page .listrow>button{flex:none}
+.app-page .error{font-size:13px;overflow-wrap:anywhere}
+.app-page .hero{padding:12px;border-radius:20px;box-shadow:var(--ui-shadow)}
+.app-page .hero .hero-greeting{margin-bottom:10px;grid-template-columns:minmax(46px,76px) minmax(0,1fr) minmax(46px,76px);justify-content:center}
+.app-page .hero-year .year{font-size:clamp(39px,12vw,61px)}
+.app-page .digit{padding:8px 2px;border-radius:10px;min-width:0}
+.app-page .digit b{font-size:clamp(20px,6vw,28px)}
+.app-page .digit small{font-size:10px;overflow-wrap:anywhere}
+.app-page .home-section-title{margin:18px 0 10px}
+.app-page .friends-feature{margin:0 0 10px;padding:10px 12px;min-height:66px;gap:10px;background:var(--panel);text-align:left}
+.app-page .friends-feature .mascot{width:48px;height:48px}
+.app-page .friends-feature strong{display:block;font-size:15px;line-height:1.35}
+.app-page .friends-feature small{margin-top:3px;font-weight:400;line-height:1.3}
+.feature-arrow{font-size:23px;line-height:1;color:var(--muted);flex:none}
+.app-page .holiday-grid{gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.app-page .holiday-tile{border-radius:14px;min-width:0;box-shadow:var(--ui-shadow)}
+.app-page .holiday-tile-caption{padding:10px;min-height:59px}
+.app-page .holiday-tile strong{font-size:14px}
+.app-page .holiday-tile small{font-size:11px}
+.app-page .tile-arrow{width:21px;height:21px;font-size:18px}
+.app-page .settings-account{padding:0}
+.app-page .settings-entry{width:100%;min-height:54px;display:flex;align-items:center;text-align:left;gap:10px;padding:10px 12px;background:transparent;border:0;border-radius:var(--ui-radius)}
+.app-page .settings-entry>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px;font-weight:650}
+.app-page .settings-entry .holiday-icon{width:30px;height:30px}
+.app-page .settings-field{padding-bottom:4px}
+.app-page .settings-field select{width:100%}
+.app-nav{
+ position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;
+ width:100%;max-width:600px;margin-inline:auto;z-index:10;
+ padding:5px max(6px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));
+ background:var(--ui-nav);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;
+ backdrop-filter:blur(14px);
+}
+.app-nav button,.app-nav button.active{width:100%;max-width:none;min-width:0;min-height:60px;border-radius:11px;gap:3px;padding:4px 1px;background:transparent;justify-content:center}
+.app-nav button.active{background:#d6b46b16;color:var(--gold)}
+.app-nav button .holiday-icon,.app-nav button.active .holiday-icon,.app-nav button:not(.active) .holiday-icon{width:30px;height:30px}
+.app-nav button .nav-label{font-size:10px;line-height:1.16;min-height:23px;display:grid;place-items:center;text-align:center;overflow-wrap:anywhere}
+.app-footer{margin:18px 0 0;font-size:11px;color:var(--muted);text-align:center}
+.app-page dialog{margin:auto;width:min(calc(100% - 28px),380px);max-height:calc(100dvh - 32px);overflow:auto;border-radius:18px;padding:16px;box-shadow:0 16px 48px #0004}
+.app-page dialog h2{margin:0 0 10px;overflow-wrap:anywhere}
+.app-page dialog .dialog-actions{margin-top:14px;gap:8px}
+.app-page dialog .message-close{background:var(--ui-primary);color:var(--ui-primary-text);border-color:transparent}
+.app-page .friends-options{gap:8px}
+.app-page .friends-options button{border-radius:12px;padding:8px;min-width:0}
+.app-page .festive-calendar{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.app-page .festive-calendar button{min-width:0;border-radius:10px}
+.app-page :is(button,a,input,textarea,select):focus-visible,.app-nav button:focus-visible{outline:2px solid var(--ui-focus);outline-offset:2px}
+@media(max-width:360px){
+ .app-shell,.app-shell.home-wrap{padding-inline:10px}
+ .app-page .panel{padding:12px}
+ .app-page .section-intro{grid-template-columns:minmax(0,1fr) 66px;padding:10px;min-height:82px}
+ .app-page .section-intro h1{font-size:19px}
+ .app-page .section-intro p{font-size:12px}
+ .app-page .friends-intro .mascot{width:60px;height:60px}
+ .app-page .holiday-tile-caption{padding:8px}
+ .app-page .holiday-tile strong{font-size:13px}
+ .app-nav button .nav-label{font-size:9px}
+ .app-nav button .holiday-icon,.app-nav button.active .holiday-icon,.app-nav button:not(.active) .holiday-icon{width:27px;height:27px}
+}
+@media(min-width:600px){
+ .app-shell,.app-shell.home-wrap{padding-top:22px;padding-inline:22px}
+ .app-page .section-intro{grid-template-columns:minmax(0,1fr) 96px}
+ .app-page .festive-calendar{grid-template-columns:repeat(7,minmax(0,1fr))}
+}
+@media(hover:none){.app-page .tile:hover{transform:none}}
