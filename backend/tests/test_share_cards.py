@@ -23,3 +23,45 @@ def test_render_jpeg_with_actual_ornaments():
     assert len(b)<5_000_000
 def test_clean_name():
     assert clean_name("Test\n\u202eUser")=="TestUser"
+
+def test_owner_only_and_prepared_message(monkeypatch):
+    from fastapi import HTTPException
+    import pytest
+    import backend.share_cards as module
+    class Row:
+        def __init__(self,value): self.value=value
+        def fetchone(self): return self.value
+    class Conn:
+        def __init__(self,value): self.value=value
+        def execute(self,sql,params):
+            assert "t.owner_user_id=%s" in sql
+            assert params==(TID,"owner")
+            return Row(self.value)
+    monkeypatch.setattr(module,"reserve_auth",lambda *args:None)
+    monkeypatch.setenv("VERCEL_ENV","production")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN","synthetic-token")
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME","YangiYil202Bot")
+    calls=[]
+    class Reply:
+        status_code=200
+        def json(self): return {"ok":True,"result":{"id":"prepared-test"}}
+    def post(url,**kwargs):
+        calls.append(kwargs["json"])
+        return Reply()
+    monkeypatch.setattr(module.httpx,"post",post)
+    with pytest.raises(HTTPException) as err:
+        module.prepare(TID,module.Prepare(lang="uz"),"owner",Conn(None))
+    assert err.value.status_code==404 and calls==[]
+    assert module.prepare(TID,module.Prepare(lang="uz"),"owner",Conn({"nickname":"Test","telegram_id":123}))=={"id":"prepared-test"}
+    assert calls[0]["user_id"]==123 and calls[0]["result"]["type"]=="photo"
+    assert calls[0]["allow_user_chats"] and not calls[0]["allow_channel_chats"]
+def test_unsigned_photo_rejected_before_database(monkeypatch):
+    from fastapi import HTTPException
+    import pytest
+    import backend.share_cards as module
+    monkeypatch.setenv("VERCEL_ENV","production")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN","synthetic-token")
+    monkeypatch.setattr(module,"connection",lambda:pytest.fail("database must not be opened"))
+    with pytest.raises(HTTPException) as err:
+        module.photo(TID,"uz",int(module.time.time())+60,"bad")
+    assert err.value.status_code==404

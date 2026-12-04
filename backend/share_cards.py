@@ -83,7 +83,8 @@ def render_card(name,lang,count):
     art_path=Path(__file__).parent/"share_assets"/"tree.webp"
     with Image.open(art_path) as source:
         art=source.convert("RGBA")
-        art.thumbnail((720,720),Image.Resampling.LANCZOS)
+        scale=min(720/art.width,720/art.height)
+        art=art.resize((round(art.width*scale),round(art.height*scale)),Image.Resampling.LANCZOS)
     x=(w-art.width)//2;y=300+(720-art.height)//2
     img.paste(art,(x,y),art)
     # The actual result count determines the number of decorative ornaments.
