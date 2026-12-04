@@ -1,0 +1,2 @@
+# Bot commands
+Eight commands in Uzbek by default, including English Telegram clients; Russian descriptions retained. Handlers return section deep links only in private chats; existing friend invites preserved. New Mini App supports allowlisted page_ launch parameters. Commands-only setup checks bot identity and verifies Telegram readback for each language. Existing webhook and menu URL are never modified by setup. Webhook must be configured and reachable before chat commands can respond; old Production does not implement section deep links.

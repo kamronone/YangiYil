@@ -21,3 +21,16 @@ def test_disabled_by_default(monkeypatch):
     monkeypatch.delenv("TELEGRAM_WEBHOOK_ENABLED",raising=False)
     with pytest.raises(HTTPException) as e: config()
     assert e.value.status_code==503
+
+@pytest.mark.parametrize("command,page",[("archa","tree"),("dostlar","friends"),("santa","santa"),("advent","advent"),("kapsula","capsule"),("oyinlar","games")])
+def test_section_commands(command,page):
+    reply=start_reply({"chat":{"type":"private","id":1},"text":"/"+command,"from":{"language_code":"en"}},"YangiYilTestBot")
+    assert reply["reply_markup"]["inline_keyboard"][0][0]["url"]=="https://t.me/YangiYilTestBot?startapp=page_"+page
+
+def test_help_and_unknown_commands():
+    m={"chat":{"type":"private","id":1},"text":"/help","from":{"language_code":"uz"}}
+    assert "/archa" in start_reply(m,"YangiYilTestBot")["text"]
+    m["text"]="/archa@OtherBot"
+    assert start_reply(m,"YangiYilTestBot") is None
+    m["text"]="/unknown"
+    assert start_reply(m,"YangiYilTestBot") is None

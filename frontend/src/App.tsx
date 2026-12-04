@@ -3,6 +3,7 @@ import ScreenBoundary from './ScreenBoundary'
 import {ScreenLoading} from './ScreenBoundary'
 import Countdown from './Countdown'
 import {friendLaunch} from './friendLaunch'
+import {commandPage} from './commandPage'
 import {telegram} from './api'
 import type {TelegramSession} from './api'
 import {HolidayArt,HolidayIcon,BrandMark,Mascot} from './HolidayArt'
@@ -37,7 +38,7 @@ export default function App({session}:{session:TelegramSession}){
  const [state,setState]=useState<State>(()=>loadState(accountStorage))
  const [incomingInvite]=useState(()=>{const start=session.start_param||'';return start.startsWith('santa_')?readInvite('#invite='+start.slice(6)):''})
  const [incomingFriend]=useState(()=>friendLaunch('','',session.start_param))
- const [page,setPage]=useState<Page>(incomingFriend?'friends':incomingInvite?'santa':'home')
+ const [page,setPage]=useState<Page>(incomingFriend?'friends':incomingInvite?'santa':commandPage(session.start_param))
  const [preferences,setPreferences]=useState<Preferences>(loadPreferences)
  const [preferencesError,setPreferencesError]=useState(false)
  const [cloudSantaCount,setCloudSantaCount]=useState(0)

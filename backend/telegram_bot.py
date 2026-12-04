@@ -42,16 +42,37 @@ def invitation(bot,origin,tid,nickname,lang):
         "thumbnail_url":origin+"/icon-192.png","thumbnail_width":192,"thumbnail_height":192,
         "input_message_content":{"message_text":nickname+" "+suffix,"link_preview_options":{"is_disabled":True}},
         "reply_markup":{"inline_keyboard":[[{"text":button,"url":link}]]}}
+COMMANDS={
+    "start":("YangiYilʼni işga tuşiriş","Открыть YangiYil","home"),
+    "archa":("Tilaklar arçasini bezaş","Украсить ёлку желаний","tree"),
+    "dostlar":("Doʻstlar arçasi","Ёлка друзей","friends"),
+    "santa":("Maxfiy Qorbobo","Тайный Санта","santa"),
+    "advent":("Kunlik topşiriqlar","Ежедневные задания","advent"),
+    "kapsula":("Vaqt kapsulasi","Капсула времени","capsule"),
+    "oyinlar":("Yangi yil oʻyinlari","Новогодние игры","games"),
+    "help":("Yordam","Помощь","home"),
+}
 def start_reply(message,bot):
     chat=message.get("chat",{})
     if chat.get("type")!="private" or type(chat.get("id")) is not int: return None
     text=message.get("text","")
     if not isinstance(text,str): return None
     parts=text.split(maxsplit=1)
-    if not parts or parts[0] not in ("/start","/start@"+bot): return None
-    tid=tree_id(parts[1]) if len(parts)>1 else None
-    welcome,button,_,_=COPY[locale(message.get("from",{}))]
-    return {"method":"sendMessage","chat_id":chat["id"],"text":welcome,"reply_markup":{"inline_keyboard":[[{"text":button,"url":deep_link(bot,tid)}]]}}
+    if not parts or not parts[0].startswith("/"): return None
+    command,sep,mention=parts[0][1:].partition("@")
+    if sep and mention.lower()!=bot.lower(): return None
+    if command not in COMMANDS: return None
+    lang="ru" if locale(message.get("from",{}))=="ru" else "uz"
+    welcome,button,_,_=COPY[lang]
+    uz,ru,page=COMMANDS[command]
+    tid=tree_id(parts[1]) if command=="start" and len(parts)>1 else None
+    link=deep_link(bot,tid) if command in ("start","help") else deep_link(bot)+"=page_"+page
+    if command=="help":
+        welcome="YangiYil buyruqlari:" if lang=="uz" else "Команды YangiYil:"
+        welcome+="\n"+"\n".join("/"+key+" - "+(v[0] if lang=="uz" else v[1]) for key,v in COMMANDS.items())
+    elif command!="start":
+        welcome=uz if lang=="uz" else ru
+    return {"method":"sendMessage","chat_id":chat["id"],"text":welcome,"reply_markup":{"inline_keyboard":[[{"text":button,"url":link}]]}}
 def lookup_invitation(tid):
     # The public UUID is already a share capability. Only nickname is selected.
     gen=connection()
