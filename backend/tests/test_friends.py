@@ -228,3 +228,44 @@ def test_legacy_player_can_finish_new_quiz_once_without_duplicate(monkeypatch):
     assert friends.game_start(tid,data,"guest",conn)==result
     assert friends.game_answer(tid,friends.GameAnswer(question=9,choice=0),"guest",conn)==result
     assert conn.updates==1
+
+def test_theme_and_gift_validation():
+    from backend.friends import CreateTree, GiftVote
+    assert CreateTree(nickname="Owner",answers=[0]*10).theme=="classic"
+    assert CreateTree(nickname="Owner",theme="newyear",answers=[1]*10).theme=="newyear"
+    assert CreateTree(nickname="Owner",theme="gifts",gift_options=[" Book ","Tea"]).gift_options==["Book","Tea"]
+    for bad in ([],["one"],["Book","book"],["a","b","c","d","e"]):
+        with pytest.raises(ValidationError):
+            CreateTree(nickname="Owner",theme="gifts",gift_options=bad)
+    with pytest.raises(ValidationError):
+        CreateTree(nickname="Owner",theme="gifts",answers=[0]*10,gift_options=["A","B"])
+    with pytest.raises(ValidationError):
+        GiftVote(choice=True)
+
+def test_gift_vote_is_idempotent_and_owner_cannot_vote(monkeypatch):
+    from backend import friends
+    from fastapi import HTTPException
+    from uuid import UUID
+    tid=UUID("00000000-0000-4000-8000-000000000001")
+    class Row:
+        def __init__(self,value): self.value=value
+        def fetchone(self): return self.value
+    class Conn:
+        def __init__(self): self.votes={}
+        def execute(self,sql,params):
+            if "SELECT owner_user_id,theme,gift_options" in sql: return Row({"owner_user_id":"owner","theme":"gifts","gift_options":["Book","Tea"]})
+            if "SELECT gift_choice" in sql: return Row(self.votes.get(params[1]))
+            if "SELECT count" in sql: return Row({"n":len(self.votes)})
+            if "SELECT display_name" in sql: return Row({"display_name":"Guest"})
+            if "INSERT INTO friend_results" in sql:
+                self.votes[params[2]]={"gift_choice":params[3]};return Row(None)
+            raise AssertionError(sql)
+        def commit(self): pass
+    monkeypatch.setattr(friends,"reserve_auth",lambda *a:None)
+    conn=Conn()
+    for _ in range(2): assert friends.choose_gift(tid,friends.GiftVote(choice=0),"guest",conn)=={"choice":0}
+    assert len(conn.votes)==1
+    for user,choice,status in (("guest",1,409),("owner",0,403),("other",2,422)):
+        with pytest.raises(HTTPException) as err:
+            friends.choose_gift(tid,friends.GiftVote(choice=choice),user,conn)
+        assert err.value.status_code==status
