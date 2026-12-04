@@ -82,3 +82,11 @@
 .friends-scene .friends-bauble{place-items:center;min-height:38px}
 .friends-scene .friends-unique img{width:32px;height:38px}
 @media(max-height:650px){.guest-shell .guest-finished .friends-scene{width:min(100%,250px,35dvh)}}
+
+/* Guest-only controls, outside the quiz component so progress and music survive language changes. */
+.guest-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 2px 8px;flex:none;color:var(--text)}
+.guest-language,.guest-sound{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:var(--panel);border-radius:24px;height:42px;min-width:42px;padding:0 12px;font-weight:750;font-size:13px;color:var(--text)}
+.guest-language select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.guest-language:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.guest-sound{padding:0;width:42px;flex:none}.guest-sound[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+.guest-sound-error{flex-basis:100%;font-size:12px;color:var(--muted);margin:0;text-align:right}
