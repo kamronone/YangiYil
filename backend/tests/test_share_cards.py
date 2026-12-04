@@ -65,3 +65,19 @@ def test_unsigned_photo_rejected_before_database(monkeypatch):
     with pytest.raises(HTTPException) as err:
         module.photo(TID,"uz",int(module.time.time())+60,"bad")
     assert err.value.status_code==404
+
+
+def test_card_renderer_handles_localized_long_names_and_count_bounds():
+    for lang in ("uz","ru","en"):
+        name="Oʻtkirbek Gʻaniyev" if lang=="uz" else "Длинное имя друга" if lang=="ru" else "A very long friend nickname"
+        raw=render_card(name*3,lang,100)
+        with Image.open(io.BytesIO(raw)) as im:
+            assert im.size==(900,1125) and im.mode=="RGB"
+        assert len(raw)<5_000_000
+    assert render_card("Test","en",-1)==render_card("Test","en",0)
+    assert render_card("Test","en",1000)==render_card("Test","en",100)
+
+def test_invitation_button_describes_quiz_in_each_language():
+    for lang,label in (("uz","Testni boşlaş"),("ru","Пройти тест"),("en","Take the quiz")):
+        r=photo_result("YangiYil202Bot",TID,"Test",lang,"https://example.invalid/photo")
+        assert label in r["reply_markup"]["inline_keyboard"][0][0]["text"]
