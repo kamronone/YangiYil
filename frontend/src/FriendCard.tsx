@@ -1,5 +1,7 @@
 import {useState,useEffect,useRef} from 'react'
 import type {Lang} from './i18n'
+import {friendCardText,friendTelegramShare} from './friendPresentation'
+import {telegram} from './api'
 const copy={
  ru:{create:'Создать открытку',save:'Сохранить PNG',share:'Отправить открытку',close:'Закрыть',headline:'Кто знает меня лучше всех?',count:'Друзей прошли тест',fail:'Не удалось создать или отправить открытку.',local:'Тренировочный режим'},
  uz:{create:'Otkritka yaratish',save:'PNG saqlash',share:'Otkritkani yuborish',close:'Yopish',headline:'Meni kim yaxshiroq biladi?',count:'Testdan oʻtgan doʻstlar',fail:'Otkritkani yaratish yoki yuborish imkoni boʻlmadi.',local:'Mashq rejimi'},
@@ -11,12 +13,14 @@ function fitted(ctx:CanvasRenderingContext2D,text:string,y:number,max:number,siz
  while(ctx.measureText(text).width>max&&size>20){size--;ctx.font='700 '+size+'px system-ui,sans-serif'}
  ctx.fillText(text,540,y,max)
 }
-export default function FriendCard({lang,nickname,count,link}:{lang:Lang;nickname:string;count:number;link:string}){
- const t=copy[lang]
+export default function FriendCard({lang,nickname,count,link,score,owner}:{lang:Lang;nickname:string;count:number;link:string;score?:number;owner?:string}){
+ const t=copy[lang],text=friendCardText(lang,owner??nickname,score)
+ const resultMode=score!==undefined
+ const action={ru:{create:'Создать открытку результата',send:'Отправить ссылку в Telegram'},uz:{create:'Natija tabriknomasini yaratish',send:'Havolani Telegram orqali yuborish'},en:{create:'Create result card',send:'Send link in Telegram'}}[lang]
  const [card,setCard]=useState<{url:string;file:File}|null>(null)
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
  const generation=useRef(0)
- useEffect(()=>{generation.current++;setCard(null);setBusy(false);setError('');return()=>{generation.current++}},[nickname,count,lang,link])
+ useEffect(()=>{generation.current++;setCard(null);setBusy(false);setError('');return()=>{generation.current++}},[nickname,count,lang,link,score,owner])
  async function create(){
   const id=++generation.current;setBusy(true);setError('')
   try{
@@ -29,19 +33,19 @@ export default function FriendCard({lang,nickname,count,link}:{lang:Lang;nicknam
    c.drawImage(brand,486,66,108,108)
    fitted(c,'YangiYil 2027',212,940,44,'#f9d996')
    fitted(c,nickname,310,920,68,'#fff8e7')
-   fitted(c,t.headline,385,940,42,'#f9d996')
+   fitted(c,text.headline,385,940,42,'#f9d996')
    const scale=Math.min(900/tree.width,820/tree.height);const w=tree.width*scale,h=tree.height*scale;c.drawImage(tree,(1080-w)/2,435+(820-h)/2,w,h)
-   fitted(c,t.count+' · '+count,1310,940,38,'#fff8e7')
+   fitted(c,resultMode?text.detail:t.count+' · '+count,1310,940,38,'#fff8e7')
    if(!link)fitted(c,t.local,1365,940,24,'#b5cbbf')
    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(v=>v?resolve(v):reject(Error('PNG failed')),'image/png'))
    if(generation.current!==id)return
-   setCard({url:canvas.toDataURL('image/png'),file:new File([blob],'yangiyil-friends.png',{type:'image/png'})})
+   setCard({url:canvas.toDataURL('image/png'),file:new File([blob],resultMode?'yangiyil-result.png':'yangiyil-friends.png',{type:'image/png'})})
   }catch{if(generation.current===id)setError(t.fail)}finally{if(generation.current===id)setBusy(false)}
  }
  async function share(){
   if(!card)return
-  try{const data={files:[card.file],text:link?t.headline+'\n'+link:t.local};if(navigator.canShare?.(data)&&navigator.share)await navigator.share(data);else setError(t.fail)}
+  try{const data={files:[card.file],text:link?text.share+'\n'+link:t.local};if(navigator.canShare?.(data)&&navigator.share)await navigator.share(data);else setError(t.fail)}
   catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setError(t.fail)}
  }
- return <div className="friend-card-tool stack">{!card?<button type="button" disabled={busy} onClick={()=>void create()}>{t.create}</button>:<><img className="friend-card-preview" src={card.url} alt={nickname+' · YangiYil 2027'}/><div className="friend-card-actions"><a className="friends-share" href={card.url} download="yangiyil-friends.png">{t.save}</a>{navigator.canShare?.({files:[card.file]})&&<button type="button" onClick={()=>void share()}>{t.share}</button>}<button type="button" onClick={()=>setCard(null)}>{t.close}</button></div></>}{error&&<p role="alert" className="error">{error}</p>}</div>
+ return <div className="friend-card-tool stack">{!card?<button type="button" disabled={busy} onClick={()=>void create()}>{resultMode?action.create:t.create}</button>:<><img className="friend-card-preview" src={card.url} alt={nickname+' · YangiYil 2027'}/><div className="friend-card-actions"><a className="friends-share" href={card.url} download={card.file.name}>{t.save}</a>{navigator.canShare?.({files:[card.file]})&&<button type="button" onClick={()=>void share()}>{t.share}</button>}{link&&<a className="friend-card-link" href={friendTelegramShare(link,text.share)} target="_blank" rel="noopener noreferrer" onClick={e=>{const tg=telegram();if(tg?.openTelegramLink){e.preventDefault();tg.openTelegramLink(friendTelegramShare(link,text.share))}}}>{action.send}</a>}<button type="button" onClick={()=>setCard(null)}>{t.close}</button></div></>}{error&&<p role="alert" className="error">{error}</p>}</div>
 }

@@ -1,0 +1,2 @@
+# Friends cards 2.1.4
+Localized invitations include the owner's nickname and Telegram startapp link. Guests can create a PNG with their actual quiz score, including zero. Cards retain native file share where supported, with a Telegram link-share fallback (not a file upload). Leaderboard avatars are generated initials, not collected Telegram profile photos. Added pure helper tests. No DB, main or production changes. Device testing required.

@@ -169,3 +169,10 @@ dialog #message-title:focus{outline:none}
 .friends-result strong{min-width:0;overflow-wrap:anywhere}
 @media(max-width:360px){.friends-scene .friends-bauble{width:30px;min-height:34px}.friends-scene .friends-bauble img{width:25px;height:31px}}
 @media(prefers-reduced-motion:reduce){.friends-scene .friends-bauble{animation:none}}
+
+.friends-rank-person{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.friends-rank-number{flex:0 0 23px;text-align:center;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.friends-rank-person .friends-avatar{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border-radius:50%;font-size:12px;font-weight:750;background:#385f4b;color:#fff6df}
+.friends-rank-person .friends-avatar-1{background:#905058}.friends-rank-person .friends-avatar-2{background:#866a30}.friends-rank-person .friends-avatar-3{background:#365e84}
+.friends-rank-name{min-width:0;overflow-wrap:anywhere}
+.friend-card-link{display:grid;place-items:center;text-align:center;color:var(--gold);border:1px solid var(--line);border-radius:11px;padding:8px;text-decoration:none;grid-column:1/-1}
