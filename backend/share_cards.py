@@ -51,7 +51,7 @@ PALETTES={
 @lru_cache(maxsize=2)
 def public_theme_art(theme):
     out=io.BytesIO()
-    tree_art(theme).save(out,"WEBP",quality=86,method=6)
+    tree_art(theme).save(out,"WEBP",quality=90,method=6)
     return out.getvalue()
 
 @router.get("/theme-art/{theme}")
