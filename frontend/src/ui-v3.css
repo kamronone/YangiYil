@@ -111,3 +111,5 @@
  .app-page .festive-calendar{grid-template-columns:repeat(7,minmax(0,1fr))}
 }
 @media(hover:none){.app-page .tile:hover{transform:none}}
+
+.screen-loading{display:flex;align-items:center;justify-content:center;gap:10px;min-height:96px;color:var(--muted);font-size:14px}.screen-spinner{display:block;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--gold);animation:screen-spin .75s linear infinite}@keyframes screen-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.screen-spinner{animation:none}}

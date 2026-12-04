@@ -1,3 +1,4 @@
+import './admin-v3.css'
 import {useEffect,useRef,useState} from 'react'
 import type {Lang} from './i18n'
 import {api,ApiError} from './api'

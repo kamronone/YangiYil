@@ -7,6 +7,7 @@ const copy={
  uz:{create:'Otkritka yaratish',save:'PNG saqlash',share:'Otkritkani yuborish',close:'Yopish',headline:'Meni kim yaxshiroq biladi?',count:'Testdan oʻtgan doʻstlar',fail:'Otkritkani yaratish yoki yuborish imkoni boʻlmadi.',local:'Mashq rejimi'},
  en:{create:'Create invitation card',save:'Save PNG',share:'Share card',close:'Close',headline:'Who knows me best?',count:'Friends took the quiz',fail:'Could not create or share the card.',local:'Practice mode'}
 }
+function dataUrl(blob:Blob){return new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(Error('PNG failed'));reader.onerror=()=>reject(Error('PNG failed'));reader.readAsDataURL(blob)})}
 function image(src:string){return new Promise<HTMLImageElement>((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})}
 function fitted(ctx:CanvasRenderingContext2D,text:string,y:number,max:number,size:number,color:string){
  ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 '+size+'px system-ui,sans-serif'
@@ -38,8 +39,9 @@ export default function FriendCard({lang,nickname,count,link,score,owner}:{lang:
    fitted(c,resultMode?text.detail:t.count+' · '+count,1310,940,38,'#fff8e7')
    if(!link)fitted(c,t.local,1365,940,24,'#b5cbbf')
    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(v=>v?resolve(v):reject(Error('PNG failed')),'image/png'))
+   const url=await dataUrl(blob)
    if(generation.current!==id)return
-   setCard({url:canvas.toDataURL('image/png'),file:new File([blob],resultMode?'yangiyil-result.png':'yangiyil-friends.png',{type:'image/png'})})
+   setCard({url,file:new File([blob],resultMode?'yangiyil-result.png':'yangiyil-friends.png',{type:'image/png'})})
   }catch{if(generation.current===id)setError(t.fail)}finally{if(generation.current===id)setBusy(false)}
  }
  async function share(){

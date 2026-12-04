@@ -1,3 +1,5 @@
+import {friendInvite} from './friendLaunch'
+export {friendInvite,friendLaunch} from './friendLaunch'
 import type {Lang} from './i18n'
 import {miniAppLink} from './api'
 type Question=[string,string,string,string,string]
@@ -37,15 +39,10 @@ en:[
 ['My dream for 2027?','Travel','Success at work or school','Health','More time with loved ones']]
 }
 export function quizScore(a:readonly number[],b:readonly number[]){if(a.length!==10||b.length!==10)throw Error('Invalid quiz');return a.reduce((n,v,i)=>n+Number(v===b[i]),0)}
-export function friendInvite(hash:string){const m=/^#friends=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(hash);return m?.[1]??''}
+
 export function rankPosition(score:number,index:number){const y=76-Math.max(0,Math.min(10,score))*4.9;const offset=(index%2?1:-1)*(7+(Math.floor(index/2)%3)*7);return {x:50+offset*Math.max(.35,Math.min(1,(y-15)/45)),y}}
 
-export function friendLaunch(hash:string,search:string,start?:string){
- const direct=friendInvite(hash)
- if(direct)return direct
- const param=start||new URLSearchParams(search).get('tgWebAppStartParam')||''
- return param.startsWith('friends_')?friendInvite('#friends='+param.slice(8)):''
-}
+
 export function friendShareLink(id:string,bot:string){
  if(!friendInvite('#friends='+id))throw Error('Invalid tree')
  return miniAppLink(bot,'friends_'+id)
