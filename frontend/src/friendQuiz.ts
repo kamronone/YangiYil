@@ -69,3 +69,17 @@ export function friendOrnaments<T extends {id:string;score:number}>(results:read
  }))
  return {items,page:index,pageCount}
 }
+
+// Guest wording changes only the question, never the order of choices or answer indices.
+export const guestQuestions:Record<Lang,string[]>={
+ ru:['Какой вечер предпочитает этот друг?','Какое время года любит?','Какой напиток выберет?','Какой подарок больше понравится?','Что важнее всего в поездке?','Как обычно отвечает на сообщения?','Что значит его или её «через 5 минут»?','Что любит на Новый год?','Что поднимает настроение?','О чём мечтает в 2027 году?'],
+ uz:['Qanday oqşomni yoqtiradi?','Qaysi faslni yoqtiradi?','Qaysi içimlikni tanlaydi?','Qaysi sovğani yoqtiradi?','Sayohatda nima eng muhim?','Xabarlarga qaçon javob beradi?','«5 daqiqada çiqaman» desa?','Yangi yilda nimani yoqtiradi?','Kayfiyatini nima koʻtaradi?','2027 yilgi orzusi nima?'],
+ en:['What is their ideal evening?','What is their favorite season?','Which drink would they choose?','What kind of gift would they like?','What matters most to them on a trip?','When do they answer messages?','What do they mean by “5 minutes”?','What do they love about New Year?','What cheers them up?','What is their dream for 2027?']
+}
+export function friendView(tree:{is_owner:boolean;my_score:number|null}|null):'intro'|'guest'|'board'{
+ return !tree?'intro':!tree.is_owner&&tree.my_score===null?'guest':'board'
+}
+export function scoreSummary(score:number){
+ if(!Number.isInteger(score)||score<0||score>10)throw Error('Invalid score')
+ return {correct:score,incorrect:10-score,percent:score*10}
+}

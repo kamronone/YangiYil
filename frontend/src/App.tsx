@@ -34,7 +34,8 @@ export default function App({session}:{session:TelegramSession}){
  const accountStorage=STORAGE_KEY+':'+session.user_id
  const [state,setState]=useState<State>(()=>loadState(accountStorage))
  const [incomingInvite,setIncomingInvite]=useState(()=>{const start=session.start_param||'';return start.startsWith('santa_')?readInvite('#invite='+start.slice(6)):''})
- const [incomingFriend,setIncomingFriend]=useState(()=>friendLaunch('','',session.start_param))
+ // A public tree UUID may also arrive in the Telegram launch URL. It grants no account privileges.
+ const [incomingFriend,setIncomingFriend]=useState(()=>friendLaunch('',window.location.search,session.start_param))
  const [page,setPage]=useState<Page>(incomingFriend?'friends':incomingInvite?'santa':commandPage(session.start_param))
  const [trail,setTrail]=useState<Page[]>([])
  const [preferences,setPreferences]=useState<Preferences>(loadPreferences)
@@ -68,7 +69,7 @@ export default function App({session}:{session:TelegramSession}){
  {page==='advent'&&<CloudAdvent key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} legacy={state.opened} onOpened={setCloudOpened} onImported={days=>setState(old=>({...old,opened:old.opened.filter(day=>!days.includes(day))}))}/>}
  {page==='capsule'&&<CloudCapsule key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} legacy={state.capsules} onCount={setCloudCapsuleCount} onImported={values=>setState(old=>old.capsules.length===values.length&&old.capsules.every((v,i)=>v.date===values[i].date&&v.letter===values[i].letter)?{...old,capsules:[]}:old)}/>}
  {page==='games'&&<Games lang={state.lang}/>}
- {page==='friends'&&<Friends lang={state.lang} invite={incomingFriend} session={session}/>}
+ {page==='friends'&&<Friends key={incomingFriend||'own'} lang={state.lang} invite={incomingFriend} session={session} onOwnTree={()=>{setIncomingFriend('');window.scrollTo({top:0,behavior:'auto'})}}/>}
  {page==='cloud'&&<Cloud lang={state.lang} session={session} onAdmin={()=>navigate('admin')}/>} 
  {page==='admin'&&<AdminPanel key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} onBack={goBack}/>}
  {page==='awards'&&<Awards lang={state.lang} state={{...state,capsules:Array.from({length:cloudCapsuleCount},()=>({date:'',letter:''})),opened:cloudOpened,group:cloudSantaCount?{name:'',budget:0,names:[],pairs:[]}:null,wishes:Array.from({length:cloudWishCount},()=> '')}} standalone/>}

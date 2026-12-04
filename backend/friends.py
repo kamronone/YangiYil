@@ -39,7 +39,7 @@ def read_tree(conn,tree_id,user):
     row=conn.execute("SELECT id,nickname,owner_user_id=%s AS is_owner FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL",(user,tree_id)).fetchone()
     if row is None: raise HTTPException(404,"Tree not found")
     results=conn.execute("SELECT id,nickname,score FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL ORDER BY score DESC,created_at,id LIMIT 100",(tree_id,)).fetchall()
-    mine=conn.execute("SELECT score FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
+    mine=conn.execute("SELECT id,score FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
     enabled=avatars_enabled()
     mine_share=False
     can_share=False
@@ -52,7 +52,8 @@ def read_tree(conn,tree_id,user):
         can_share=bool(profile and safe_photo_url(profile["telegram_photo_url"]))
         consent=conn.execute("SELECT share_avatar FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
         mine_share=bool(consent and consent["share_avatar"])
-    return {**row,"results":results,"my_score":mine["score"] if mine else None,"avatars_enabled":enabled,"can_share_avatar":can_share,"my_avatar_shared":mine_share}
+    my_rank=next((i+1 for i,r in enumerate(results) if mine and r["id"]==mine["id"]),None)
+    return {**row,"results":results,"my_score":mine["score"] if mine else None,"my_rank":my_rank,"my_result_id":mine["id"] if mine else None,"avatars_enabled":enabled,"can_share_avatar":can_share,"my_avatar_shared":mine_share}
 
 @router.get("/me")
 def my_tree(user=Depends(current_user),conn=Depends(connection)):

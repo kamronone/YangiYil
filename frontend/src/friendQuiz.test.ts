@@ -22,3 +22,8 @@ describe('friend tree ornaments',()=>{
  it('shows every participant exactly once across ten pages',()=>{const all=Array.from({length:10},(_,page)=>friendOrnaments(results,page).items).flat();expect(all.map(v=>v.result.id)).toEqual(results.map(v=>v.id));expect(all.map(v=>v.rank)).toEqual(Array.from({length:100},(_,i)=>i+1))})
  it('clamps pages when results disappear and handles partial pages',()=>{expect(friendOrnaments(results.slice(0,13),99).items.map(v=>v.rank)).toEqual([11,12,13]);expect(friendOrnaments(results,-1).page).toBe(0);expect(friendOrnaments(results,NaN).page).toBe(0)})
 })
+
+import {guestQuestions,friendView,scoreSummary} from './friendQuiz'
+it('routes unplayed invitations directly to the guest welcome, including zero-score completion',()=>{expect(friendView(null)).toBe('intro');expect(friendView({is_owner:false,my_score:null})).toBe('guest');expect(friendView({is_owner:false,my_score:0})).toBe('board');expect(friendView({is_owner:true,my_score:null})).toBe('board')})
+it('keeps guest questions aligned with all owner answer indices',()=>{for(const lang of ['ru','uz','en'] as const)expect(guestQuestions[lang]).toHaveLength(questions[lang].length)})
+it('reports all correct, incorrect and percent values including zero',()=>{expect(scoreSummary(0)).toEqual({correct:0,incorrect:10,percent:0});expect(scoreSummary(7)).toEqual({correct:7,incorrect:3,percent:70});expect(scoreSummary(10)).toEqual({correct:10,incorrect:0,percent:100});expect(()=>scoreSummary(11)).toThrow()})

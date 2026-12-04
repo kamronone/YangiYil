@@ -11,3 +11,5 @@ describe('friend live refresh',()=>{
 })
 
 it('detects avatar changes and consent revocation',()=>{expect(sameFriendTree(tree,{...tree,results:[{...a,avatar_url:'https://t.me/i/userpic/320/a.jpeg'}]})).toBe(false);expect(sameFriendTree({...tree,my_avatar_shared:true},{...tree,my_avatar_shared:false})).toBe(false)})
+
+it('detects changes in the participant rank and identity',()=>{expect(sameFriendTree({...tree,my_rank:2},{...tree,my_rank:1})).toBe(false);expect(sameFriendTree({...tree,my_result_id:'1'},{...tree,my_result_id:'2'})).toBe(false)})

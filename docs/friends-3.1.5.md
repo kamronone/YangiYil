@@ -1,0 +1,2 @@
+# Guest quiz UX
+Invite routes directly to personalized guest welcome; guest question wording differs while options and indices stay unchanged. Server scores against owner's existing ten answers. Result shows correct/incorrect, percent, own ornament and leaderboard rank. Completed attempts including zero cannot be repeated. No answer key or guesses are exposed, no database migration. The direct public UUID fallback is only a locator, not authorization. Existing rankings and invitations retained. Competitor inner flow not accessible.
