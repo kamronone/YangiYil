@@ -7,7 +7,7 @@ export async function api<T>(path:string,token?:string,method='GET',body?:unknow
  const timeout=setTimeout(()=>controller.abort(),15000)
  try{
  const response=await fetch(path,{method,signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error',headers:{Accept:'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})})
- if(!response.ok)throw new ApiError(response.status)
+ if(!response.ok){if(token&&response.status===401)window.dispatchEvent(new Event('yangiyil-session-expired'));throw new ApiError(response.status)}
  if(response.status===204)return undefined as T
  if(!response.headers.get('content-type')?.includes('application/json'))throw new ApiError(503)
  return await response.json() as T
@@ -20,4 +20,12 @@ export type Session={access_token:string;expires_at:string}
 export type TelegramWebApp={initData:string;initDataUnsafe?:{start_param?:string};ready:()=>void;expand?:()=>void;openTelegramLink?:(url:string)=>void;switchInlineQuery?:(query:string,choose_chat_types?:string[])=>void}
 export function telegram():TelegramWebApp|undefined{
  return (window as Window&{Telegram?:{WebApp?:TelegramWebApp}}).Telegram?.WebApp
+}
+
+export type TelegramProfile={user_id:string;display_name:string;bot_username:string}
+export type TelegramSession=Session&TelegramProfile
+export function miniAppLink(bot:string,start=''):string{
+ if(!/^[A-Za-z0-9_]{5,29}bot$/i.test(bot)||bot.length>32)return ''
+ if(start&&!/^[A-Za-z0-9_-]{1,512}$/.test(start))return ''
+ return 'https://t.me/'+bot+'?startapp'+(start?'='+start:'')
 }

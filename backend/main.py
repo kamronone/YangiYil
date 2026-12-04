@@ -18,7 +18,7 @@ async def invalid_request(request:Request,exc:RequestValidationError):
 
 app.include_router(auth_router)
 app.include_router(api_router)
-app.include_router(passkey_router)
+# Standalone Passkey login is not exposed in Telegram-only mode.
 app.include_router(notification_router)
 app.include_router(admin_router)
 from backend.friends import router as friends_router

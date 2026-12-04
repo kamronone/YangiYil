@@ -57,7 +57,7 @@ def lookup_invitation(tid):
     gen=connection()
     conn=next(gen)
     try:
-        return conn.execute("SELECT nickname FROM friend_trees WHERE id=%s",(tid,)).fetchone()
+        return conn.execute("SELECT nickname FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL",(tid,)).fetchone()
     finally:
         gen.close()
 @router.post("/webhook")

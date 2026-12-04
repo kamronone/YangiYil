@@ -18,9 +18,9 @@ export function draw(names:string[]):[string,string][] {
  for(let i=a.length-1;i>0;i--){let n:number;const limit=2**32-(2**32%(i+1));do{n=crypto.getRandomValues(new Uint32Array(1))[0]}while(n>=limit);const j=n%(i+1);[a[i],a[j]]=[a[j],a[i]]}
  return a.map((n,i)=>[n,a[(i+1)%a.length]])
 }
-export function loadState():State {
+export function loadState(storageKey=STORAGE_KEY):State {
  try {
- const v=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')
+ const v=JSON.parse(localStorage.getItem(storageKey)||'null')
  if(!v||typeof v!=='object')return initial
  const strings=(a:unknown):a is string[]=>Array.isArray(a)&&a.every(x=>typeof x==='string')
  const g=v.group

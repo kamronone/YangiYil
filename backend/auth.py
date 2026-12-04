@@ -48,7 +48,7 @@ class TelegramLogin(BaseModel):
 def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bearer), conn=Depends(connection)):
     if credentials is None or len(credentials.credentials)>128:
         raise HTTPException(401,"Authentication required")
-    row = conn.execute("SELECT user_id FROM sessions WHERE token_hash=%s AND expires_at>now()", (digest(credentials.credentials),)).fetchone()
+    row = conn.execute("SELECT user_id FROM sessions WHERE token_hash=%s AND expires_at>now() AND telegram_authenticated", (digest(credentials.credentials),)).fetchone()
     if row is None:
         raise HTTPException(401,"Session expired")
     return row["user_id"]
@@ -68,9 +68,9 @@ def telegram_login(data: TelegramLogin, conn=Depends(connection)):
     row = conn.execute("INSERT INTO users(telegram_id,display_name) VALUES (%s,%s) ON CONFLICT(telegram_id) DO UPDATE SET display_name=EXCLUDED.display_name RETURNING id", (user["id"],name)).fetchone()
     token = secrets.token_urlsafe(32)
     expires = datetime.now(timezone.utc)+timedelta(hours=12)
-    conn.execute("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (%s,%s,%s)", (digest(token),row["id"],expires))
+    conn.execute("INSERT INTO sessions(token_hash,user_id,expires_at,telegram_authenticated) VALUES (%s,%s,%s,true)", (digest(token),row["id"],expires))
     conn.commit()
-    return {"access_token":token,"token_type":"bearer","expires_at":expires}
+    return {"access_token":token,"token_type":"bearer","expires_at":expires,"user_id":row["id"],"display_name":name,"bot_username":os.getenv("TELEGRAM_BOT_USERNAME","").removeprefix("@")}
 
 def recent_user(user=Depends(current_user),credentials=Depends(bearer),conn=Depends(connection)):
     row=conn.execute("SELECT 1 FROM sessions WHERE token_hash=%s AND user_id=%s AND expires_at>now() AND authenticated_at>now()-interval '15 minutes'",(digest(credentials.credentials),user)).fetchone()
@@ -94,3 +94,9 @@ def revoke_others(user=Depends(recent_user),credentials=Depends(bearer),conn=Dep
     count=result.rowcount
     conn.commit()
     return {"revoked":count}
+
+@router.get("/me")
+def me(user=Depends(current_user),conn=Depends(connection)):
+    row=conn.execute("SELECT id,display_name FROM users WHERE id=%s",(user,)).fetchone()
+    if row is None: raise HTTPException(401,"Session expired")
+    return {"user_id":row["id"],"display_name":row["display_name"],"bot_username":os.getenv("TELEGRAM_BOT_USERNAME","").removeprefix("@")}

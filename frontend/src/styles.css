@@ -150,3 +150,5 @@ dialog #message-title:focus{outline:none}
 .friends-answer-set-b{background-image:url('/friends-options-set-b.png');background-size:400% 300%}
 
 .friends-answer-set-c{background-image:url('/friends-options-set-c.png');background-size:400% 300%}
+
+.telegram-gate{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;max-width:420px;margin:auto}.telegram-gate img{border-radius:24px}.telegram-gate p{max-width:280px}.telegram-gate .friends-share{width:100%;max-width:280px}
