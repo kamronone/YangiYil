@@ -165,3 +165,21 @@
 .gift-saved strong{font-size:20px;color:var(--gold)}
 .guest-shell .gift-tree{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
 .guest-shell .gift-tree .friends-scene{width:min(100%,310px,36dvh);margin:auto}
+
+/* Theme-specific scene and result surfaces; keep the compact layout. */
+.app-page .theme-picker button{grid-template-columns:54px minmax(0,1fr) 22px}
+.theme-picker-art{width:54px;height:50px;object-fit:contain;display:block}
+.themed-tree[data-tree-theme="newyear"]{--guest-ink:#f2f8ff;--guest-muted:#bfd5e7;--guest-gold:#c2def3;--guest-card:#203f5c;--guest-line:#60849e}
+.themed-tree[data-tree-theme="gifts"]{--guest-ink:#fff1dc;--guest-muted:#ecc5b9;--guest-gold:#f2cb83;--guest-card:#532a35;--guest-line:#97666a}
+.themed-tree[data-tree-theme="newyear"] .friends-scene,.themed-tree[data-tree-theme="newyear"] .climb-scene{background:radial-gradient(ellipse at 50% 65%,#729ab14d,transparent 68%),#163149;border-radius:18px}
+.themed-tree[data-tree-theme="gifts"] .friends-scene{background:radial-gradient(ellipse at 50% 60%,#d8a45d2f,transparent 65%),#4f2631;border-radius:18px}
+.guest-shell .themed-tree[data-tree-theme="newyear"] .climb-sheet,.guest-shell .themed-tree[data-tree-theme="newyear"] .finale-sheet{background:#203f5c;border-color:#7094af}
+.guest-shell .themed-tree[data-tree-theme="newyear"] .climb-choices button,.guest-shell .themed-tree[data-tree-theme="newyear"] .finale-metrics>div{background:#2c506c;border-color:#7094af}
+.guest-shell .themed-tree[data-tree-theme="newyear"] .climb-choices .correct{background:#286444;border-color:#96d9a7}
+.guest-shell .themed-tree[data-tree-theme="newyear"] .climb-choices .wrong{background:#663b36;border-color:#d49389}
+.guest-shell .themed-tree[data-tree-theme="newyear"].guest-finished{background:#18364e;border-color:#7094af}
+.guest-shell .themed-tree[data-tree-theme="gifts"]{background:#532a35;border-color:#97666a;color:#fff1dc}
+.guest-shell .themed-tree[data-tree-theme="gifts"] .gift-choices button{background:#6a3743;border-color:#97666a;color:#fff1dc}
+.guest-shell .themed-tree[data-tree-theme="gifts"] .gift-choices button[aria-pressed=true]{border-color:#f2cb83;box-shadow:inset 0 0 0 1px #f2cb83}
+.guest-shell .themed-tree[data-tree-theme="gifts"] .primary{background:#f2cb83;color:#49232d}
+.guest-shell .themed-tree[data-tree-theme="gifts"] .friends-privacy{color:#ecc5b9}
