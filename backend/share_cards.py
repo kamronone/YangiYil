@@ -21,9 +21,9 @@ router=APIRouter(prefix="/api/share")
 TTL=3600
 ORIGIN="https://yangiyil-preview.vercel.app"
 COPY={
- "uz":("Yangi yil arçasi","Meni kim yaxşiroq biladi?","Testdan oʻting va arçani bezang!","🎄 Arçaga çiqiş","Doʻstlar"),
- "ru":("Новогодняя ёлка","Кто знает меня лучше всех?","Пройди тест и укрась ёлку!","🎄 Открыть ёлку","Друзья"),
- "en":("New Year tree","Who knows me best?","Take the quiz and decorate the tree!","🎄 Open the tree","Friends"),
+ "uz":("Yangi yil arçasi","Meni kim yaxşiroq biladi?","Testdan oʻting va arçani bezang!","🎄 Testni boşlaş","Doʻstlar"),
+ "ru":("Новогодняя ёлка","Кто знает меня лучше всех?","Пройди тест и укрась ёлку!","🎄 Пройти тест","Друзья"),
+ "en":("New Year tree","Who knows me best?","Take the quiz and decorate the tree!","🎄 Take the quiz","Friends"),
 }
 class Prepare(BaseModel):
     lang:Literal["uz","ru","en"]="uz"
