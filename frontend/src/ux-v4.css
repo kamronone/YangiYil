@@ -183,3 +183,7 @@
 .guest-shell .themed-tree[data-tree-theme="gifts"] .gift-choices button[aria-pressed=true]{border-color:#f2cb83;box-shadow:inset 0 0 0 1px #f2cb83}
 .guest-shell .themed-tree[data-tree-theme="gifts"] .primary{background:#f2cb83;color:#49232d}
 .guest-shell .themed-tree[data-tree-theme="gifts"] .friends-privacy{color:#ecc5b9}
+
+/* Keep tree art integrated with the parent panel; no hard colored rectangle behind it. */
+.themed-tree[data-tree-theme="newyear"] .friends-scene,.themed-tree[data-tree-theme="newyear"] .climb-scene{background:radial-gradient(ellipse at 50% 58%,#91b9d321,transparent 69%);border-radius:0}
+.themed-tree[data-tree-theme="gifts"] .friends-scene{background:radial-gradient(ellipse at 50% 60%,#e1ad6522,transparent 67%);border-radius:0}
