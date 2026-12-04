@@ -1,0 +1,2 @@
+# UX 3.1.1
+Primary actions before countdown; more readable timer and labels; native Telegram BackButton without duplicate UI, origin-aware back navigation, consumed invitation state reset when using tabs; automatic preferences load when opening notifications; unavailable capsule screen avoids collecting letters before encryption is ready; daily CTA only on December dates. Preview only. Device testing still required.

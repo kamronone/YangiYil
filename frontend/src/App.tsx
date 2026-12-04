@@ -6,7 +6,7 @@ import {commandPage} from './commandPage'
 import {telegram} from './api'
 import type {TelegramSession} from './api'
 import {BrandMark} from './HolidayArt'
-import {HomeGuide,MoreMenu,NavIcon,uxCopy,primaryTab} from './SimpleHome'
+import {HomeGuide,MoreMenu,NavIcon,uxCopy,primaryTab,backDestination} from './SimpleHome'
 import {loadPreferences} from './preferences'
 import type {Preferences} from './preferences'
 import {readInvite} from './invite'
@@ -33,9 +33,10 @@ const labels={uz:{storage:'Saqlaş imkonsiz. Oʻzgarişlar vaqtinçalik.',langua
 export default function App({session}:{session:TelegramSession}){
  const accountStorage=STORAGE_KEY+':'+session.user_id
  const [state,setState]=useState<State>(()=>loadState(accountStorage))
- const [incomingInvite]=useState(()=>{const start=session.start_param||'';return start.startsWith('santa_')?readInvite('#invite='+start.slice(6)):''})
- const [incomingFriend]=useState(()=>friendLaunch('','',session.start_param))
+ const [incomingInvite,setIncomingInvite]=useState(()=>{const start=session.start_param||'';return start.startsWith('santa_')?readInvite('#invite='+start.slice(6)):''})
+ const [incomingFriend,setIncomingFriend]=useState(()=>friendLaunch('','',session.start_param))
  const [page,setPage]=useState<Page>(incomingFriend?'friends':incomingInvite?'santa':commandPage(session.start_param))
+ const [trail,setTrail]=useState<Page[]>([])
  const [preferences,setPreferences]=useState<Preferences>(loadPreferences)
  const [preferencesError,setPreferencesError]=useState(false)
  const [cloudSantaCount,setCloudSantaCount]=useState(0)
@@ -45,17 +46,21 @@ export default function App({session}:{session:TelegramSession}){
  const [storageError,setStorageError]=useState(false)
  const t=(k:TextKey)=>translations[state.lang][k]
  const ux=uxCopy[state.lang]
- const backPage:Page=page==='admin'?'cloud':page==='cloud'?'settings':['settings','awards','capsule','santa','advent','games'].includes(page)?'more':'home'
+ const backPage=backDestination(page,trail) as Page
+ const nativeBack=Boolean(telegram()?.BackButton)
+ function clearInvites(){setIncomingFriend('');setIncomingInvite('')}
+ function goBack(){clearInvites();setTrail(old=>old.slice(0,-1));setPage(backPage);window.scrollTo({top:0,behavior:'auto'})}
  useEffect(()=>{try{localStorage.setItem(accountStorage,JSON.stringify(state));setStorageError(false)}catch{setStorageError(true)}},[state])
  useEffect(()=>{document.documentElement.lang=state.lang},[state.lang])
  useEffect(()=>{if(page!=='awards')return;let alive=true;api<Wish[]>('/api/wishes',session.access_token).then(w=>{if(alive)setCloudWishCount(w.length)}).catch(()=>{});api<Group[]>('/api/santa/groups',session.access_token).then(g=>{if(alive)setCloudSantaCount(g.length)}).catch(()=>{});api<AdventSnapshot>('/api/advent',session.access_token).then(v=>{if(alive)setCloudOpened(v.opened)}).catch(()=>{});api<Capsule[]>('/api/capsules',session.access_token).then(v=>{if(alive)setCloudCapsuleCount(v.length)}).catch(()=>{});return()=>{alive=false}},[page,session.access_token])
  useEffect(()=>{document.documentElement.dataset.motion=preferences.snow?'on':'off'},[preferences.snow])
- useEffect(()=>{const back=telegram()?.BackButton;if(!back)return;const home=()=>{setPage(backPage);window.scrollTo({top:0,behavior:'auto'})};try{if(page==='home')back.hide();else back.show();back.onClick(home)}catch{}return()=>{try{back.offClick(home);back.hide()}catch{}}},[page,backPage])
+ useEffect(()=>{const back=telegram()?.BackButton;if(!back)return;const home=goBack;try{if(page==='home')back.hide();else back.show();back.onClick(home)}catch{}return()=>{try{back.offClick(home);back.hide()}catch{}}},[page,backPage,trail])
  useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: light)');const apply=()=>{document.documentElement.dataset.theme=preferences.theme==='system'?(media.matches?'light':'dark'):preferences.theme;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',document.documentElement.dataset.theme==='light'?'#f6f5ed':'#102c28')};apply();media.addEventListener('change',apply);try{localStorage.setItem('yangiyil-preferences',JSON.stringify(preferences));setPreferencesError(false)}catch{setPreferencesError(true)}return()=>media.removeEventListener('change',apply)},[preferences])
- function navigate(next:Page){setPage(next);window.scrollTo({top:0,behavior:'auto'})}
+ function navigate(next:Page){if(next===page)return;clearInvites();setTrail(old=>[...old.slice(-7),page]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
+ function selectTab(next:Page){clearInvites();setTrail([]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
  function change(patch:Partial<State>){setState(s=>({...s,...patch}))}
- return <><div className={'wrap app-shell '+(page==='home'?'home-wrap':'')}><header className="app-header"><button className="brand brand-button" aria-label="YangiYil" onClick={()=>navigate('home')}><BrandMark/><span className="brand-word">Yangi<span>Yil</span></span></button>{page==='home'?<span className="app-greeting">{ux.hello}</span>:<button className="ux-back" onClick={()=>navigate(backPage)} aria-label={t('back')}>‹ <span>{t('back')}</span></button>}</header>
- <main key={page} className={'app-page page-'+page}><ScreenBoundary key={page} lang={state.lang} onBack={page==='home'?undefined:()=>navigate(backPage)}><Suspense fallback={<ScreenLoading lang={state.lang}/>}>
+ return <><div className={'wrap app-shell '+(page==='home'?'home-wrap':'')}><header className="app-header"><button className="brand brand-button" aria-label="YangiYil" onClick={()=>selectTab('home')}><BrandMark/><span className="brand-word">Yangi<span>Yil</span></span></button>{page==='home'?<span className="app-greeting">2027</span>:!nativeBack&&<button className="ux-back" onClick={goBack} aria-label={t('back')}>‹ <span>{t('back')}</span></button>}</header>
+ <main key={page} className={'app-page page-'+page}><ScreenBoundary key={page} lang={state.lang} onBack={page==='home'?undefined:goBack}><Suspense fallback={<ScreenLoading lang={state.lang}/>}>
  {page==='home'&&<HomeGuide lang={state.lang} snow={preferences.snow} onNavigate={navigate}/>}
  {page==='more'&&<MoreMenu lang={state.lang} onNavigate={navigate}/>}
  {page==='santa'&&<CloudSanta key={session.user_id+':'+session.access_token} lang={state.lang} session={session} incomingInvite={incomingInvite} legacy={!!state.group} onCount={setCloudSantaCount}/>}
@@ -65,12 +70,12 @@ export default function App({session}:{session:TelegramSession}){
  {page==='games'&&<Games lang={state.lang}/>}
  {page==='friends'&&<Friends lang={state.lang} invite={incomingFriend} session={session}/>}
  {page==='cloud'&&<Cloud lang={state.lang} session={session} onAdmin={()=>navigate('admin')}/>} 
- {page==='admin'&&<AdminPanel key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} onBack={()=>navigate('cloud')}/>}
+ {page==='admin'&&<AdminPanel key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} onBack={goBack}/>}
  {page==='awards'&&<Awards lang={state.lang} state={{...state,capsules:Array.from({length:cloudCapsuleCount},()=>({date:'',letter:''})),opened:cloudOpened,group:cloudSantaCount?{name:'',budget:0,names:[],pairs:[]}:null,wishes:Array.from({length:cloudWishCount},()=> '')}} standalone/>}
  {page==='settings'&&<Settings lang={state.lang} preferences={preferences} onChange={setPreferences} onLanguage={lang=>change({lang})} onCloud={()=>navigate('cloud')}/>}
  
  </Suspense></ScreenBoundary>{(storageError||preferencesError)&&<p role="alert" className="error">{labels[state.lang].storage}</p>}
  </main></div>
- <nav className="app-nav" aria-label={t('sections')}>{sections.map(id=><button key={id} className={primaryTab(page)===id?'active':''} aria-current={primaryTab(page)===id?'page':undefined} onClick={()=>navigate(id)}><NavIcon name={id}/><span className="nav-label">{ux.tabs[id]}</span></button>)}</nav>
+ <nav className="app-nav" aria-label={t('sections')}>{sections.map(id=><button key={id} className={primaryTab(page)===id?'active':''} aria-current={primaryTab(page)===id?'page':undefined} onClick={()=>selectTab(id)}><NavIcon name={id}/><span className="nav-label">{ux.tabs[id]}</span></button>)}</nav>
  </>
 }

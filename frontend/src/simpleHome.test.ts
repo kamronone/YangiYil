@@ -1,3 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {primaryTab,uxCopy} from './SimpleHome'
+import {primaryTab,uxCopy,backDestination} from './SimpleHome'
 describe('simple navigation',()=>{it('groups all secondary pages under more',()=>{for(const p of ['santa','advent','capsule','games','settings','cloud','admin','awards','more'])expect(primaryTab(p)).toBe('more')});it('keeps primary destinations distinct',()=>{for(const p of ['home','tree','friends'])expect(primaryTab(p)).toBe(p)});it('provides four concise tabs and two distinct actions for all languages',()=>{for(const c of Object.values(uxCopy)){expect(Object.keys(c.tabs)).toEqual(['home','tree','friends','more']);expect(c.wishAction).not.toBe(c.friendsAction)}})})
+
+describe('back navigation',()=>{it('returns to the screen the user came from',()=>{expect(backDestination('santa',['home'])).toBe('home');expect(backDestination('santa',['more'])).toBe('more');expect(backDestination('cloud',['home','more','settings'])).toBe('settings')});it('has safe fallback for direct launches',()=>{expect(backDestination('friends',[])).toBe('home');expect(backDestination('advent',[])).toBe('more');expect(backDestination('admin',[])).toBe('cloud')})})
