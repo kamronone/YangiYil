@@ -6,6 +6,7 @@ import {translations} from './i18n'
 import type {Lang} from './i18n'
 import {SectionIntro} from './HolidayArt'
 import {treePositions} from './wishTree'
+import {ornamentSrc} from './ornamentArt'
 import {cloudWishPage,legacyWishItems,mergeWish} from './cloudWishModel'
 const copy={
  ru:{loading:'Загрузка ёлки…',retry:'Обновить',failed:'Не удалось выполнить запрос. Проверьте подключение и повторите.',limit:'На ёлке может быть до 200 желаний. Освободите место и повторите.',transfer:'Перенести сохранённые желания',transferHint:'Желания на этом устройстве',confirm:'Перенести сохранённые желания в ваш аккаунт?',close:'Закрыть',invalid:'Есть некорректные желания. Старые данные сохранены.',offline:'Нет подключения. Подключитесь к интернету.'},
@@ -82,7 +83,7 @@ export default function CloudWishTree({lang,token,legacy,onImported,onCount}:{la
  }
  return <><SectionIntro name="tree" title={t.tree} description={t.treeIntro}/><section className="panel">
   <div className="wish-tree-toolbar"><span>{t.ornaments}</span><strong aria-live="polite">{board.items.length}/{treePositions.length}</strong></div>
-  <div className="tree wish-tree-scene"><img className="wish-tree-image" src="/wish-tree-empty.webp" alt={t.tree} width={420} height={388}/>{board.items.map(({wish,index,x,y,kind})=><button type="button" className={'wish wish-kind-'+kind+' '+(fresh===wish.id?'wish-new':'')} key={wish.id} style={{left:x+'%',top:y+'%'}} aria-label={t.wish+' '+(index+1)} title={t.viewWish} onClick={()=>setSelected(wish)}><img src="/wish-ornament.webp" alt="" width={68} height={86} draggable={false}/></button>)}</div>
+  <div className="tree wish-tree-scene"><img className="wish-tree-image" src="/wish-tree-empty.webp" alt={t.tree} width={420} height={388}/>{board.items.map(({wish,index,x,y})=><button type="button" className={'wish wish-unique '+(fresh===wish.id?'wish-new':'')} key={wish.id} style={{left:x+'%',top:y+'%'}} aria-label={t.wish+' '+(index+1)} title={t.viewWish} onClick={()=>setSelected(wish)}><img src={ornamentSrc(wish.id)} alt="" width={80} height={96} draggable={false}/></button>)}</div>
   {board.pageCount>1&&<div className="wish-pagination"><button type="button" disabled={board.page===0} aria-label={t.newerWishes} onClick={()=>{setFresh('');setPage(board.page-1)}}>‹</button><span aria-live="polite">{board.page+1}/{board.pageCount} · {t.wishes}: {items?.length??0}</span><button type="button" disabled={board.page===board.pageCount-1} aria-label={t.olderWishes} onClick={()=>{setFresh('');setPage(board.page+1)}}>›</button></div>}
   {items!==null&&<p className="wish-tree-hint">{t[items.length?'tapOrnament':'firstOrnament']}</p>}
   <form className="stack" onSubmit={add}><label>{t.wish}<input name="wish" maxLength={200} required value={draft} disabled={busy} onChange={e=>{setDraft(e.target.value);if(request.current?.body!==e.target.value.trim())request.current=null}}/></label><button className="primary" disabled={busy||!online||items===null||!draft.trim()}>{t.add}</button></form>
@@ -90,5 +91,5 @@ export default function CloudWishTree({lang,token,legacy,onImported,onCount}:{la
   {busy&&<p className="wish-tree-hint" role="status">{c.loading}</p>}{!online&&<p className="error" role="status">{c.offline}</p>}{error&&<p className="error" role="alert">{c[error]}</p>}
  </section>
  {legacy.length>0&&<section className="panel stack"><p>{c.transferHint}: {legacy.length}</p><button type="button" disabled={busy||!online||items===null} onClick={transfer}>{c.transfer}</button></section>}
- <dialog ref={dialog} className="wish-dialog" onClose={()=>setSelected(null)} aria-labelledby="cloud-wish-title"><img className="wish-dialog-art" src="/wish-ornament.webp" alt="" width={68} height={86}/><h2 id="cloud-wish-title">{t.wish}</h2><div>{selected?.body}</div><div className="dialog-actions"><button className="wish-delete" disabled={busy||!online} onClick={()=>selected&&remove(selected)}>{t.remove}</button><button className="message-close" onClick={()=>setSelected(null)}>{c.close}</button></div></dialog></>
+ <dialog ref={dialog} className="wish-dialog" onClose={()=>setSelected(null)} aria-labelledby="cloud-wish-title">{selected&&<img className="wish-dialog-art" src={ornamentSrc(selected.id)} alt="" width={80} height={96}/>}<h2 id="cloud-wish-title">{t.wish}</h2><div id="message">{selected?.body}</div><div className="dialog-actions"><button className="wish-delete" disabled={busy||!online} onClick={()=>selected&&remove(selected)}>{t.remove}</button><button className="message-close" onClick={()=>setSelected(null)}>{c.close}</button></div></dialog></>
 }

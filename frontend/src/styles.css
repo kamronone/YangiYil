@@ -184,3 +184,8 @@ dialog #message-title:focus{outline:none}
 .cloud-wish-refresh{width:100%;margin-top:8px;min-height:36px;font-size:13px}
 
 .santa-group-heading,.santa-group-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.santa-group-heading strong{min-width:0;overflow-wrap:anywhere}.santa-group-heading small,.santa-group-meta{font-size:12px;color:var(--muted)}.santa-recipient{display:grid;gap:8px;justify-items:center;text-align:center;border:1px solid var(--line);padding:12px;border-radius:12px;overflow-wrap:anywhere}.santa-recipient p{white-space:pre-wrap;max-width:100%}
+
+/* Distinct, ID-stable ornament artwork; no tint filters on the new assets. */
+.wish-tree-scene .wish.wish-unique img,.friends-scene .friends-unique img{filter:none;object-fit:contain}
+.wish-tree-scene .wish.wish-unique{width:36px;height:43px}.friends-scene .friends-unique img{width:30px;height:36px}.friends-selected-art{width:36px;height:43px;object-fit:contain;flex:none}
+@media(max-width:360px){.wish-tree-scene .wish.wish-unique{width:30px;height:36px}.friends-scene .friends-unique img{width:26px;height:31px}}

@@ -66,7 +66,7 @@ export default function App({session}:{session:TelegramSession}){
  {page==='settings'&&<Settings lang={state.lang} preferences={preferences} onChange={setPreferences} onLanguage={lang=>change({lang})} onCloud={()=>navigate('cloud')}/>}
  
  {(storageError||preferencesError)&&<p role="alert" className="error">{labels[state.lang].storage}</p>}
- </main><footer>YangiYil 2027 · 2.2.3</footer></div>
+ </main><footer>YangiYil 2027 · 2.3.0</footer></div>
  <nav aria-label={t('sections')}>{sections.map(id=><button key={id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>navigate(id)}><HolidayIcon name={id}/><span className="nav-label">{t(id)}</span></button>)}</nav>
  </>
 }

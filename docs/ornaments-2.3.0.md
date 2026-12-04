@@ -1,0 +1,2 @@
+# Ornament collection 2.3.0
+Eight original compact vector assets: bauble, star, gift, bell, snowflake, candy cane, heart, pinecone. Each existing wish and friend result receives a deterministic shape from its server ID; colors are built into the separate artwork, not CSS recoloring. Shapes may repeat for different records. Both trees still start bare and use existing interactive positions, pagination and animation. Detail views show matching artwork. No database or production changes. Added shape-selection tests; browser/build verification pending.
