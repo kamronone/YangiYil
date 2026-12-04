@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/optimize-images.mjs dist",
+    "dev": "node scripts/generate-guest-audio.mjs && vite",
+    "build": "node scripts/generate-guest-audio.mjs && tsc --noEmit && vite build && node scripts/optimize-images.mjs dist",
     "preview": "vite preview",
     "test": "vitest run src",
     "test:images": "node --test scripts/optimize-images.test.mjs",
