@@ -21,6 +21,13 @@ class Attempt(Quiz):
     attempt_id:UUID
     share_avatar:bool=False
 
+class GameStart(BaseModel):
+    nickname:Nickname
+
+class GameAnswer(BaseModel):
+    question:Annotated[int,Field(strict=True,ge=0,le=9)]
+    choice:Answer
+
 class AvatarConsent(BaseModel):
     share_avatar:bool=False
 
@@ -82,6 +89,8 @@ def attempt(tree_id:UUID,data:Attempt,user=Depends(current_user),conn=Depends(co
     if tree["owner_user_id"]==user: raise HTTPException(403,"Owner cannot participate")
     existing=conn.execute("SELECT id,score FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
     if existing: return existing
+    progress=conn.execute("SELECT 1 FROM friend_game_progress WHERE tree_id=%s AND user_id=%s",(tree_id,user)).fetchone()
+    if progress: raise HTTPException(409,"Finish the game already started")
     count=conn.execute("SELECT count(*) AS n FROM friend_results WHERE tree_id=%s",(tree_id,)).fetchone()["n"]
     if count>=100: raise HTTPException(409,"Tree is full")
     score=score_answers(tree["answers"],data.answers)
@@ -109,3 +118,49 @@ def delete_tree(tree_id:UUID,user=Depends(current_user),conn=Depends(connection)
     row=conn.execute("DELETE FROM friend_trees WHERE id=%s AND owner_user_id=%s RETURNING id",(tree_id,user)).fetchone()
     if row is None: raise HTTPException(404,"Tree not found")
     conn.commit()
+
+def game_snapshot(expected,guesses):
+    feedback=[a==b for a,b in zip(expected,guesses)]
+    return {"answered":len(guesses),"correct":sum(feedback),"feedback":feedback,"complete":len(guesses)==10}
+
+def locked_game_tree(conn,tid,user):
+    tree=conn.execute("SELECT answers,owner_user_id FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL FOR UPDATE",(tid,)).fetchone()
+    if not tree: raise HTTPException(404,"Tree not found")
+    if tree["owner_user_id"]==user: raise HTTPException(403,"Owner cannot participate")
+    return tree
+
+@router.post("/trees/{tree_id}/game/start")
+def game_start(tree_id:UUID,data:GameStart,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("friend-game:"+str(user),conn,30)
+    tree=locked_game_tree(conn,tree_id,user)
+    existing=conn.execute("SELECT score FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
+    if existing: return {"answered":10,"correct":existing["score"],"feedback":[],"complete":True}
+    count=conn.execute("SELECT count(*) AS n FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL",(tree_id,)).fetchone()["n"]
+    if count>=100: raise HTTPException(409,"Tree is full")
+    conn.execute("INSERT INTO friend_game_progress(tree_id,user_id,nickname) VALUES (%s,%s,%s) ON CONFLICT(tree_id,user_id) DO NOTHING",(tree_id,user,data.nickname))
+    progress=conn.execute("SELECT guesses FROM friend_game_progress WHERE tree_id=%s AND user_id=%s",(tree_id,user)).fetchone()
+    conn.commit()
+    return game_snapshot(tree["answers"],progress["guesses"])
+
+@router.post("/trees/{tree_id}/game/answer")
+def game_answer(tree_id:UUID,data:GameAnswer,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("friend-game:"+str(user),conn,30)
+    tree=locked_game_tree(conn,tree_id,user)
+    progress=conn.execute("SELECT guesses,nickname,attempt_id FROM friend_game_progress WHERE tree_id=%s AND user_id=%s",(tree_id,user)).fetchone()
+    if not progress: raise HTTPException(409,"Start the game first")
+    guesses=list(progress["guesses"])
+    if data.question<len(guesses):
+        if guesses[data.question]!=data.choice: raise HTTPException(409,"Answer already submitted")
+        return game_snapshot(tree["answers"],guesses)
+    if data.question!=len(guesses) or len(guesses)>=10: raise HTTPException(409,"Unexpected question")
+    existing=conn.execute("SELECT score FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
+    if existing: raise HTTPException(409,"Game already completed")
+    guesses.append(data.choice)
+    result=game_snapshot(tree["answers"],guesses)
+    if result["complete"]:
+        count=conn.execute("SELECT count(*) AS n FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL",(tree_id,)).fetchone()["n"]
+        if count>=100: raise HTTPException(409,"Tree is full")
+        conn.execute("INSERT INTO friend_results(tree_id,attempt_id,nickname,score,participant_user_id) VALUES (%s,%s,%s,%s,%s)",(tree_id,progress["attempt_id"],progress["nickname"],result["correct"],user))
+    conn.execute("UPDATE friend_game_progress SET guesses=%s::smallint[] WHERE tree_id=%s AND user_id=%s",(guesses,tree_id,user))
+    conn.commit()
+    return result

@@ -1,0 +1,2 @@
+# Interactive friend quiz
+Persistent server-owned progress, one immutable guess per question, idempotent retries, score computed from owner answers, feedback only for submitted guesses, atomic final score and result. Existing trees and results retained; migration 092 additive. Tree scene remains visible, animated ornament climbs with score, green/red answers, auto advance, no copied competitor assets. No automatic Telegram write permission prompt. Preview migration first.
