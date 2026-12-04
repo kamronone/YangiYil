@@ -9,7 +9,7 @@ def test_opt_in():
 
 def test_templates():
     for lang in ("ru","uz","en"):
-        for kind in ("santa","gift","capsule","advent"):
+        for kind in ("santa","gift","capsule","advent","friends"):
             assert message(lang,kind)
 
 def test_disabled(monkeypatch):
@@ -26,3 +26,17 @@ def test_delivery_mock():
 def test_ambiguous_delivery():
     with httpx.Client(transport=httpx.MockTransport(lambda req:httpx.Response(503))) as client:
         assert deliver(client,"test-token",123,"test")=="uncertain"
+
+def test_friends_notification_requires_separate_opt_in():
+    assert not Preferences().friends
+    assert not allowed({"enabled":True},"friends")
+    assert not allowed({"enabled":False,"friends":True},"friends")
+    assert allowed({"enabled":True,"friends":True},"friends")
+
+def test_friends_enqueue_is_deduplicated_and_recent():
+    from backend.notification_worker import ENQUEUE
+    sql=next(s for s in ENQUEUE if "'friends'" in s)
+    assert "ON CONFLICT DO NOTHING" in sql
+    assert "p.enabled AND p.friends" in sql
+    assert "r.created_at>=p.updated_at" in sql
+    assert "24 hours" in sql

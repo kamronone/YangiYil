@@ -6,6 +6,12 @@ from backend.notifications import allowed,message
 
 ENQUEUE=[
 """INSERT INTO notification_outbox(user_id,kind,event_key)
+ SELECT t.owner_user_id,\'friends\',r.id::text FROM friend_results r JOIN friend_trees t ON t.id=r.tree_id
+ JOIN notification_preferences p ON p.user_id=t.owner_user_id
+ WHERE r.participant_user_id IS NOT NULL AND r.participant_user_id<>t.owner_user_id
+ AND p.enabled AND p.friends AND r.created_at>=p.updated_at AND r.created_at>=now()-interval \'24 hours\'
+ ON CONFLICT DO NOTHING""",
+"""INSERT INTO notification_outbox(user_id,kind,event_key)
  SELECT m.user_id,'santa',g.id::text FROM santa_groups g JOIN santa_members m ON m.group_id=g.id
  JOIN notification_preferences p ON p.user_id=m.user_id
  WHERE g.drawn_at IS NOT NULL AND p.enabled AND p.santa AND g.drawn_at>=p.updated_at
@@ -35,7 +41,7 @@ def claim(conn):
     row=conn.execute("""UPDATE notification_outbox SET status='sending' WHERE id=(
       SELECT id FROM notification_outbox WHERE status='pending' AND due_at<=now()
       ORDER BY due_at,id FOR UPDATE SKIP LOCKED LIMIT 1)
-      RETURNING id,user_id,kind""").fetchone()
+      RETURNING id,user_id,kind,event_key""").fetchone()
     conn.commit()
     return row
 
@@ -67,9 +73,16 @@ def run_once():
             for _ in range(20):
                 row=claim(conn)
                 if row is None: break
-                p=conn.execute("""SELECT p.enabled,p.santa,p.capsule,p.advent,p.lang,u.telegram_id
+                p=conn.execute("""SELECT p.enabled,p.santa,p.capsule,p.advent,p.friends,p.lang,u.telegram_id
                     FROM notification_preferences p JOIN users u ON u.id=p.user_id WHERE p.user_id=%s""",(row["user_id"],)).fetchone()
-                status=deliver(client,token,p["telegram_id"],message(p["lang"],row["kind"])) if allowed(p,row["kind"]) else "skipped"
+                eligible=allowed(p,row["kind"])
+                if eligible and row["kind"]=="friends":
+                    eligible=bool(conn.execute("""SELECT 1 FROM friend_results r JOIN friend_trees t ON t.id=r.tree_id
+                        JOIN notification_preferences p ON p.user_id=t.owner_user_id
+                        WHERE r.id::text=%s AND t.owner_user_id=%s AND r.participant_user_id IS NOT NULL
+                        AND p.enabled AND p.friends AND r.created_at>=p.updated_at AND r.created_at>=now()-interval '24 hours'""",
+                        (row["event_key"],row["user_id"])).fetchone())
+                status=deliver(client,token,p["telegram_id"],message(p["lang"],row["kind"])) if eligible and p["telegram_id"] else "skipped"
                 finish(conn,row,status)
                 processed+=1
     return {"enabled":True,"processed":processed}
