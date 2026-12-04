@@ -1,0 +1,2 @@
+# Friends tree 2.1.3
+Display up to 100 existing server-ranked participants in pages of ten, with distinct fixed ornament positions for ties, four color variations and compact rank labels. Tap an ornament for the nickname and score. Empty trees remain empty. No authentication, database, main or production changes. Added regression tests for empty, tied, paged and partial results. Real Telegram device verification remains required.

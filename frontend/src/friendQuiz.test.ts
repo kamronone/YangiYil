@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {questions,quizScore,friendInvite,rankPosition,friendLaunch,friendShareLink,answerArtwork} from './friendQuiz'
+import {questions,quizScore,friendInvite,rankPosition,friendLaunch,friendShareLink,answerArtwork,friendOrnaments} from './friendQuiz'
 describe('friend quiz',()=>{
  it('keeps ten questions with four choices in each language',()=>{for(const q of Object.values(questions)){expect(q).toHaveLength(10);expect(q.every(x=>x.length===5)).toBe(true)}})
  it('scores matches',()=>expect(quizScore(Array(10).fill(0),[0,0,0,0,0,1,1,1,1,1])).toBe(5))
@@ -14,3 +14,11 @@ it('maps twelve illustrations and the four time options without repeating cells'
 it('maps all 28 illustrated choices to distinct sprite cells',()=>{const all=Array.from({length:7},(_,q)=>Array.from({length:4},(_,i)=>answerArtwork(q,i))).flat();expect(all.every(Boolean)).toBe(true);expect(new Set(all.map(a=>a?.kind+':'+a?.position)).size).toBe(28);expect(answerArtwork(3,0)).toEqual({kind:'set-b',position:'0% 0%'});expect(answerArtwork(5,3)).toEqual({kind:'set-b',position:'100% 100%'})})
 
 it('maps all forty answer choices to distinct illustration cells',()=>{const all=Array.from({length:10},(_,q)=>Array.from({length:4},(_,i)=>answerArtwork(q,i))).flat();expect(all.every(Boolean)).toBe(true);expect(new Set(all.map(a=>a?.kind+':'+a?.position)).size).toBe(40);expect(answerArtwork(7,0)).toEqual({kind:'set-c',position:'0% 0%'});expect(answerArtwork(9,3)).toEqual({kind:'set-c',position:'100% 100%'});expect(answerArtwork(-1,0)).toBeNull();expect(answerArtwork(9,-1)).toBeNull()})
+
+describe('friend tree ornaments',()=>{
+ const results=Array.from({length:100},(_,i)=>({id:String(i),score:10}))
+ it('renders zero ornaments for empty trees',()=>expect(friendOrnaments([]).items).toEqual([]))
+ it('uses distinct slots even for identical scores',()=>{const {items}=friendOrnaments(results);expect(items).toHaveLength(10);expect(new Set(items.map(v=>v.x+':'+v.y)).size).toBe(10);expect(items[0].y).toBeLessThan(items[9].y);expect(new Set(items.map(v=>v.kind)).size).toBe(4)})
+ it('shows every participant exactly once across ten pages',()=>{const all=Array.from({length:10},(_,page)=>friendOrnaments(results,page).items).flat();expect(all.map(v=>v.result.id)).toEqual(results.map(v=>v.id));expect(all.map(v=>v.rank)).toEqual(Array.from({length:100},(_,i)=>i+1))})
+ it('clamps pages when results disappear and handles partial pages',()=>{expect(friendOrnaments(results.slice(0,13),99).items.map(v=>v.rank)).toEqual([11,12,13]);expect(friendOrnaments(results,-1).page).toBe(0);expect(friendOrnaments(results,NaN).page).toBe(0)})
+})

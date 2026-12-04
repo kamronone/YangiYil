@@ -157,3 +157,15 @@ dialog #message-title:focus{outline:none}
 .wish-tree-scene .wish.wish-kind-gold img{filter:hue-rotate(43deg) saturate(.82) brightness(1.17)}
 .wish-tree-scene .wish.wish-kind-green img{filter:hue-rotate(110deg) saturate(.72)}
 .wish-tree-scene .wish{z-index:1}
+
+/* Friend ornaments: stable rank slots, compact labels, no nickname overlap. */
+.friends-scene .friends-bauble{width:34px;min-height:38px}
+.friends-scene .friends-bauble img{width:28px;height:35px;pointer-events:none}
+.friends-scene .friends-bauble small{position:absolute;right:-1px;bottom:0;min-width:17px;max-width:none;padding:1px 3px;text-align:center;font-variant-numeric:tabular-nums;font-size:9px;pointer-events:none}
+.friends-scene .friends-bauble-gold img{filter:hue-rotate(43deg) saturate(.82) brightness(1.17)}
+.friends-scene .friends-bauble-green img{filter:hue-rotate(110deg) saturate(.72)}
+.friends-scene .friends-bauble-blue img{filter:hue-rotate(205deg) saturate(.82)}
+.friends-scene .friends-bauble[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:2px;border-radius:9px;z-index:2}
+.friends-result strong{min-width:0;overflow-wrap:anywhere}
+@media(max-width:360px){.friends-scene .friends-bauble{width:30px;min-height:34px}.friends-scene .friends-bauble img{width:25px;height:31px}}
+@media(prefers-reduced-motion:reduce){.friends-scene .friends-bauble{animation:none}}

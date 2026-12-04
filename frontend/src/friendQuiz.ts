@@ -59,3 +59,16 @@ export function answerArtwork(question:number,choice:number){
  if(question>=7&&question<=9)return {kind:'set-c',position:(choice/3*100)+'% '+((question-7)*50)+'%'}
  return null
 }
+
+ // Sorted server results fill distinct branch slots, in descending rank order.
+export const friendPageSize=10
+const friendSlots=[[50,24],[41,36],[59,36],[34,49],[50,49],[66,49],[27,64],[42,64],[58,64],[73,64]] as const
+const friendColors=['red','gold','green','blue'] as const
+export function friendOrnaments<T extends {id:string;score:number}>(results:readonly T[],page=0){
+ const pageCount=Math.max(1,Math.ceil(results.length/friendPageSize))
+ const index=Math.min(pageCount-1,Math.max(0,Number.isFinite(page)?Math.floor(page):0))
+ const items=results.slice(index*friendPageSize,(index+1)*friendPageSize).map((result,i)=>({
+  result,rank:index*friendPageSize+i+1,x:friendSlots[i][0],y:friendSlots[i][1],kind:friendColors[(index*friendPageSize+i)%friendColors.length]
+ }))
+ return {items,page:index,pageCount}
+}
