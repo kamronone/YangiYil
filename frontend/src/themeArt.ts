@@ -1,5 +1,5 @@
 import type {TreeTheme} from './friendThemes'
-const images:Record<TreeTheme,string>={classic:'/wish-tree-empty.webp',newyear:'/api/share/theme-art/newyear',gifts:'/api/share/theme-art/gifts'}
+const images:Record<TreeTheme,string>={classic:'/wish-tree-empty.webp',newyear:'/api/share/theme-art/newyear?v=2',gifts:'/api/share/theme-art/gifts?v=2'}
 const ornaments:Record<TreeTheme,readonly string[]>={classic:['bauble','heart','star'],newyear:['snowflake','bell','candy','pinecone'],gifts:['gift','bow','gift-tag']}
 export function themeTreeSrc(theme:TreeTheme='classic'){return images[theme]??images.classic}
 export function themeOrnamentSrc(id:string,theme:TreeTheme='classic'){
