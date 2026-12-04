@@ -1,6 +1,6 @@
 import type {Capsule} from './api'
 import type {Capsule as LocalCapsule} from './domain'
-export type CapsuleSnapshot={today:string;items:Capsule[]}
+export type CapsuleSnapshot={today:string;items:Capsule[];encryption_ready:boolean}
 export function tomorrow(today:string){
  const date=new Date(today+'T00:00:00Z')
  date.setUTCDate(date.getUTCDate()+1)

@@ -9,9 +9,9 @@ import {SectionIntro,HolidayIcon} from './HolidayArt'
 import {legacyCapsuleItems,tomorrow} from './capsuleModel'
 import type {CapsuleSnapshot} from './capsuleModel'
 const copy={
- ru:{loading:'Загрузка…',refresh:'Обновить',error:'Не удалось выполнить запрос. Проверьте подключение.',locked:'Дата открытия ещё не наступила.',limit:'Достигнут лимит капсул или запрос конфликтует с сохранённым.',transfer:'Перенести письма',confirm:'Перенести локальные письма на сервер с шифрованием?',legacy:'Письма на этом устройстве',invalid:'Проверьте дату и текст письма.',close:'Закрыть'},
- uz:{loading:'Yuklanmoqda…',refresh:'Yangilaş',error:'Soʻrov bajarilmadi. Aloqani tekşiring.',locked:'Oçiş sanasi hali kelmadi.',limit:'Kapsulalar limiti yoki soʻrov ziddiyati.',transfer:'Maktublarni koʻçiriş',confirm:'Mahalliy maktublar şifrlangan holda serverga koʻçirilsinmi?',legacy:'Şu qurilmadagi maktublar',invalid:'Sana va maktubni tekşiring.',close:'Yopiş'},
- en:{loading:'Loading…',refresh:'Refresh',error:'Request failed. Check your connection.',locked:'The opening date has not arrived.',limit:'Capsule limit reached or request conflicts with saved data.',transfer:'Import letters',confirm:'Import local letters into encrypted server storage?',legacy:'Letters on this device',invalid:'Check the date and letter.',close:'Close'}
+ ru:{loading:'Загрузка…',refresh:'Обновить',error:'Не удалось выполнить запрос. Проверьте подключение.',locked:'Дата открытия ещё не наступила.',limit:'Достигнут лимит капсул или запрос конфликтует с сохранённым.',transfer:'Перенести письма',confirm:'Перенести локальные письма на сервер с шифрованием?',legacy:'Письма на этом устройстве',invalid:'Проверьте дату и текст письма.',close:'Закрыть',unavailable:'Шифрование пока недоступно. Письмо не будет отправлено.'},
+ uz:{loading:'Yuklanmoqda…',refresh:'Yangilaş',error:'Soʻrov bajarilmadi. Aloqani tekşiring.',locked:'Oçiş sanasi hali kelmadi.',limit:'Kapsulalar limiti yoki soʻrov ziddiyati.',transfer:'Maktublarni koʻçiriş',confirm:'Mahalliy maktublar şifrlangan holda serverga koʻçirilsinmi?',legacy:'Şu qurilmadagi maktublar',invalid:'Sana va maktubni tekşiring.',close:'Yopiş',unavailable:'Şifrlaş hozirça mavjud emas. Maktub yuborilmaydi.'},
+ en:{loading:'Loading…',refresh:'Refresh',error:'Request failed. Check your connection.',locked:'The opening date has not arrived.',limit:'Capsule limit reached or request conflicts with saved data.',transfer:'Import letters',confirm:'Import local letters into encrypted server storage?',legacy:'Letters on this device',invalid:'Check the date and letter.',close:'Close',unavailable:'Encryption is unavailable. Your letter will not be submitted.'}
 }
 export default function CloudCapsule({lang,token,legacy,onImported,onCount}:{lang:Lang;token:string;legacy:readonly LocalCapsule[];onImported:(values:readonly LocalCapsule[])=>void;onCount:(count:number)=>void}){
  const t=translations[lang],c=copy[lang]
@@ -43,17 +43,17 @@ export default function CloudCapsule({lang,token,legacy,onImported,onCount}:{lan
  function seal(e:FormEvent<HTMLFormElement>){
   e.preventDefault()
   const body=letter.trim()
-  if(!snapshot||!body||date<=snapshot.today){setError('invalid');return}
+  if(!snapshot?.encryption_ready||!body||date<=snapshot.today){setError('invalid');return}
   if(request.current?.letter!==body||request.current?.date!==date)request.current={letter:body,date,id:crypto.randomUUID()}
   const id=request.current.id
   void run(async()=>{await api('/api/capsules',token,'POST',{letter:body,open_on:date,request_id:id});if(active.current){setLetter('');request.current=null;await refresh()}})
  }
  function read(item:Capsule){
-  if(!item.can_open)return
+  if(!snapshot?.encryption_ready||!item.can_open)return
   void run(async()=>{const value=await api<{letter:string}>('/api/capsules/'+item.id,token);if(active.current&&document.visibilityState==='visible')setOpened(value.letter)})
  }
  function transfer(){
-  if(!window.confirm(c.confirm))return
+  if(!snapshot?.encryption_ready||!window.confirm(c.confirm))return
   const values=[...legacy]
   let entries:ReturnType<typeof legacyCapsuleItems>
   try{entries=legacyCapsuleItems(values)}catch{setError('invalid');return}
@@ -63,9 +63,10 @@ export default function CloudCapsule({lang,token,legacy,onImported,onCount}:{lan
   })
  }
  return <><SectionIntro name="capsule" title={t.capsule} description={t.capsuleNote}/>
- <form className="panel stack" onSubmit={seal}><label>{t.letter}<textarea name="letter" maxLength={4000} required autoComplete="off" value={letter} disabled={busy} onChange={e=>setLetter(e.target.value)}/></label><label>{t.openDate}<input type="date" name="date" min={snapshot?tomorrow(snapshot.today):undefined} required value={date} disabled={busy||!snapshot} onChange={e=>setDate(e.target.value)}/></label><button className="primary" disabled={busy||!snapshot||!letter.trim()||date<=snapshot.today}>{t.seal}</button></form>
- {snapshot&&<section className="panel">{snapshot.items.length?snapshot.items.map(item=><div className="listrow" key={item.id}><div><HolidayIcon name="capsule" className="inline-art"/> {t.sealed}<br/><small>{t.openOn}: {item.open_on}</small></div><button disabled={busy||!item.can_open} onClick={()=>read(item)}>{t.read}</button></div>):<p>{t.empty}</p>}</section>}
- {legacy.length>0&&<section className="panel stack"><p>{c.legacy}: {legacy.length}</p><button type="button" disabled={busy||!snapshot} onClick={transfer}>{c.transfer}</button></section>}
+ {snapshot&&!snapshot.encryption_ready&&<p className="error" role="alert">{c.unavailable}</p>}
+ <form className="panel stack" onSubmit={seal}><label>{t.letter}<textarea name="letter" maxLength={4000} required autoComplete="off" value={letter} disabled={busy} onChange={e=>setLetter(e.target.value)}/></label><label>{t.openDate}<input type="date" name="date" min={snapshot?tomorrow(snapshot.today):undefined} required value={date} disabled={busy||!snapshot} onChange={e=>setDate(e.target.value)}/></label><button className="primary" disabled={busy||!snapshot?.encryption_ready||!letter.trim()||date<=snapshot.today}>{t.seal}</button></form>
+ {snapshot&&<section className="panel">{snapshot.items.length?snapshot.items.map(item=><div className="listrow" key={item.id}><div><HolidayIcon name="capsule" className="inline-art"/> {t.sealed}<br/><small>{t.openOn}: {item.open_on}</small></div><button disabled={busy||!snapshot.encryption_ready||!item.can_open} onClick={()=>read(item)}>{t.read}</button></div>):<p>{t.empty}</p>}</section>}
+ {legacy.length>0&&<section className="panel stack"><p>{c.legacy}: {legacy.length}</p><button type="button" disabled={busy||!snapshot?.encryption_ready} onClick={transfer}>{c.transfer}</button></section>}
  <button className="cloud-wish-refresh" disabled={busy} onClick={()=>void run(refresh)}>{c.refresh}</button>
  {busy&&<p role="status">{c.loading}</p>}{error&&<p className="error" role="alert">{c[error]}</p>}
  <dialog ref={dialog} className="message-dialog" aria-labelledby="capsule-title" onClose={()=>setOpened(null)}><h2 id="capsule-title">{t.letter}</h2><div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{opened}</div><div className="dialog-actions"><button className="message-close" onClick={()=>setOpened(null)}>{c.close}</button></div></dialog></>

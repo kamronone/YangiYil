@@ -73,8 +73,15 @@ def clean(value: str) -> str:
 def cipher():
     try:
         return Fernet(os.environ["CAPSULE_ENCRYPTION_KEY"].encode())
-    except (ValueError,KeyError):
+    except (ValueError,KeyError,TypeError):
         raise HTTPException(503,"Capsule encryption not configured") from None
+
+def capsule_encryption_ready():
+    try:
+        cipher()
+        return True
+    except HTTPException:
+        return False
 
 @router.get("/wishes")
 def wishes(user=Depends(current_user),conn=Depends(connection)):
@@ -147,7 +154,7 @@ def capsules(user=Depends(current_user),conn=Depends(connection)):
 @router.get("/capsules/snapshot")
 def capsule_snapshot(user=Depends(current_user),conn=Depends(connection)):
     today=tashkent_date()
-    return {"today":today.isoformat(),"items":capsule_rows(conn,user,today)}
+    return {"today":today.isoformat(),"items":capsule_rows(conn,user,today),"encryption_ready":capsule_encryption_ready()}
 
 @router.post("/capsules",status_code=201)
 def seal(data:Letter,user=Depends(current_user),conn=Depends(connection)):
