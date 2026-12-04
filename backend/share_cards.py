@@ -27,6 +27,14 @@ COPY={
  "ru":("Новогодняя ёлка","Кто знает меня лучше всех?","Пройди тест и укрась ёлку!","🎄 Пройти тест","Друзья"),
  "en":("New Year tree","Who knows me best?","Take the quiz and decorate the tree!","🎄 Take the quiz","Friends"),
 }
+GIFT_COPY={
+ "uz":("Sovğa arçasi","Menga nima sovğa qilasiz?","Sovğani tanlang va arçani bezang!","🎁 Sovğa tanlaş","Doʻstlar"),
+ "ru":("Ёлка подарков","Что мне подаришь?","Выбери подарок и укрась ёлку!","🎁 Выбрать подарок","Друзья"),
+ "en":("Gift tree","What would you give me?","Choose a gift and decorate the tree!","🎁 Choose a gift","Friends"),
+}
+def invitation_copy(lang,theme):
+    return GIFT_COPY[lang] if theme=="gifts" else COPY[lang]
+
 class Prepare(BaseModel):
     lang:Literal["uz","ru","en"]="uz"
 
@@ -42,8 +50,8 @@ def clean_name(value):
     import unicodedata
     return "".join(c for c in str(value) if not unicodedata.category(c).startswith("C")).strip()[:40] or "YangiYil"
 
-def photo_result(bot,tid,name,lang,url):
-    heading,question,challenge,button,_=COPY[lang]
+def photo_result(bot,tid,name,lang,url,theme='classic'):
+    heading,question,challenge,button,_=invitation_copy(lang,theme)
     return {"type":"photo","id":uuid4().hex,"photo_url":url,"thumbnail_url":url,
       "photo_width":900,"photo_height":1125,"title":heading,
       "caption":f"🎄 {clean_name(name)} · {heading}\n{question}\n{challenge}",
@@ -55,7 +63,7 @@ def card_font(size):
         except OSError: pass
     return ImageFont.load_default(size=size),False
 
-def render_card(name,lang,count):
+def render_card(name,lang,count,theme='classic'):
     w,h=900,1125
     count=max(0,min(100,int(count)))
     img=Image.new("RGB",(w,h))
@@ -80,8 +88,8 @@ def render_card(name,lang,count):
     d.rounded_rectangle((276,57,624,116),radius=29,fill="#17344e",outline="#dbbb79",width=2)
     text("YangiYil 2027",86,32,"#fff1cf")
     _,unicode_ok=card_font(40)
-    heading,question,challenge,button,people=COPY[lang]
-    detail={"uz":"10 ta savol","ru":"10 вопросов","en":"10 questions"}[lang]
+    heading,question,challenge,button,people=invitation_copy(lang,theme)
+    detail=({"uz":"1 ta sovğa","ru":"Один подарок","en":"One gift"} if theme=="gifts" else {"uz":"10 ta savol","ru":"10 вопросов","en":"10 questions"})[lang]
     if unicode_ok:
         text(clean_name(name),165,46,"#fffaf0")
         text(question,232,42,"#ffe1a0")
@@ -89,7 +97,7 @@ def render_card(name,lang,count):
     else:
         text(clean_name(name) if clean_name(name).isascii() else "YangiYil",165,46,"#fffaf0")
         text("2027",232,42,"#ffe1a0")
-        text("10",281,28,"#c8dded")
+        text("1" if theme=="gifts" else "10",281,28,"#c8dded")
     art_path=Path(__file__).parent/"share_assets"/"tree.webp"
     with Image.open(art_path) as source:
         art=source.convert("RGBA")
@@ -118,7 +126,7 @@ def render_card(name,lang,count):
 @router.post("/friends/{tid}/prepare",dependencies=[Depends(account_budget)])
 def prepare(tid:UUID,data:Prepare,user=Depends(current_user),conn=Depends(connection)):
     reserve_auth("share:"+str(user),conn,6)
-    row=conn.execute("""SELECT t.nickname,u.telegram_id FROM friend_trees t
+    row=conn.execute("""SELECT t.nickname,u.telegram_id,t.theme FROM friend_trees t
         JOIN users u ON u.id=t.owner_user_id WHERE t.id=%s AND t.owner_user_id=%s""",(tid,user)).fetchone()
     if not row: raise HTTPException(404,"Tree not found")
     token=os.getenv("TELEGRAM_BOT_TOKEN","")
@@ -128,7 +136,7 @@ def prepare(tid:UUID,data:Prepare,user=Depends(current_user),conn=Depends(connec
     if os.getenv("VERCEL_ENV")!="production": raise HTTPException(503,"Sharing unavailable in preview")
     expires=int(time.time())+TTL
     url=ORIGIN+"/api/share/friends/"+str(tid)+"/photo?"+urlencode({"lang":data.lang,"expires":expires,"sig":sign(token,tid,data.lang,expires)})
-    payload={"user_id":int(row["telegram_id"]),"result":photo_result(bot,tid,row["nickname"],data.lang,url),
+    payload={"user_id":int(row["telegram_id"]),"result":photo_result(bot,tid,row["nickname"],data.lang,url,row.get("theme","classic")),
         "allow_user_chats":True,"allow_group_chats":True,"allow_bot_chats":False,"allow_channel_chats":False}
     try:
         r=httpx.post("https://api.telegram.org/bot"+token+"/savePreparedInlineMessage",json=payload,timeout=8,follow_redirects=False)
@@ -152,10 +160,10 @@ def photo(tid:UUID,lang:Literal["uz","ru","en"],expires:int,sig:str):
     conn=next(gen)
     try:
         reserve_auth("share:photo",conn,240)
-        row=conn.execute("""SELECT t.nickname,(SELECT count(*) FROM friend_results r
+        row=conn.execute("""SELECT t.nickname,t.theme,(SELECT count(*) FROM friend_results r
             WHERE r.tree_id=t.id AND r.participant_user_id IS NOT NULL) AS count
             FROM friend_trees t WHERE t.id=%s AND t.owner_user_id IS NOT NULL""",(tid,)).fetchone()
         if not row: raise HTTPException(404,"Card not found")
-        return Response(render_card(row["nickname"],lang,min(100,int(row["count"]))),media_type="image/jpeg")
+        return Response(render_card(row["nickname"],lang,min(100,int(row["count"])),row.get("theme","classic")),media_type="image/jpeg")
     finally:
         gen.close()
