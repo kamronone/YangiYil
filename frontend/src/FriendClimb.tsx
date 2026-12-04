@@ -10,7 +10,7 @@ const copy={
  uz:{invited:'sizni arçasiga taklif qildi!',intro:'10 ta javobni toping va yulduzga koʻtariling.',start:'Oʻyinni boşlaş',name:'Ismingiz',question:'Savol',right:'Toʻğri!',wrong:'Topolmadingiz!',score:'Toʻğri',next:'Keyingi',finish:'Natijani koʻriş',error:'Javob saqlanmadi. Qayta urining.',retry:'Qayta uriniş',privacy:'Ismingiz va yakuniy natijangiz havolasi borlarga koʻrinadi.'},
  en:{invited:'invites you to their tree!',intro:'Guess 10 answers and climb toward the star.',start:'Start game',name:'Your name',question:'Question',right:'Correct!',wrong:'Not quite!',score:'Correct',next:'Next',finish:'See result',error:'Could not save your answer. Try again.',retry:'Retry',privacy:'Your name and final score are visible to people with the link.'}
 }
-export default function FriendClimb({lang,tree,token,nickname,onComplete,autoStart=false}:{lang:Lang;tree:FriendTree;token:string;nickname:string;onComplete:()=>Promise<void>;autoStart?:boolean}){
+export default function FriendClimb({lang,tree,token,nickname,onComplete,autoStart=false,replayLegacy=false}:{lang:Lang;tree:FriendTree;token:string;nickname:string;onComplete:()=>Promise<void>;autoStart?:boolean;replayLegacy?:boolean}){
  const t=copy[lang],q=questions[lang],base='/api/friends/trees/'+tree.id+'/game/'
  const [name,setName]=useState(nickname)
  const [progress,setProgress]=useState<Progress|null>(null)
@@ -20,7 +20,7 @@ export default function FriendClimb({lang,tree,token,nickname,onComplete,autoSta
  const lock=useRef(false),alive=useRef(true),timer=useRef<number|undefined>(undefined)
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;window.clearTimeout(timer.current)}},[])
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError(false);try{await fn()}catch{if(alive.current)setError(true)}finally{lock.current=false;if(alive.current)setBusy(false)}}
- async function start(){await run(async()=>{const p=await api<Progress>(base+'start',token,'POST',{nickname:name.trim()});if(!alive.current)return;setProgress(p);setShown(p.answered);if(p.complete)await onComplete()})}
+ async function start(){await run(async()=>{const p=await api<Progress>(base+'start',token,'POST',{nickname:name.trim(),replay_legacy:replayLegacy});if(!alive.current)return;setProgress(p);setShown(p.answered);if(p.complete)await onComplete()})}
  function next(p:Progress){setShown(p.answered);setPicked(null);if(p.complete)void run(onComplete)}
  async function answer(choice:number){if(!progress||progress.complete||progress.answered!==shown||lock.current||picked!==null)return;if(retryChoice.current!==null&&retryChoice.current!==choice)return;retryChoice.current=choice;setPicked(choice);await run(async()=>{try{const p=await api<Progress>(base+'answer',token,'POST',{question:shown,choice});if(!alive.current)return;retryChoice.current=null;setProgress(p);timer.current=window.setTimeout(()=>{if(alive.current)next(p)},850)}catch(e){if(alive.current)setPicked(null);throw e}})}
  useEffect(()=>{if(autoStart&&name.trim())void start()},[autoStart])
