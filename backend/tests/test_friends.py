@@ -27,6 +27,7 @@ def test_attempt_scores_owner_answers_and_preserves_first_attempt(monkeypatch):
         def execute(self,sql,params):
             if "SELECT answers,owner_user_id" in sql: return Row({"answers":expected,"owner_user_id":"owner"})
             if "SELECT id,score" in sql: return Row(self.saved)
+            if "SELECT 1 FROM friend_game_progress" in sql: return Row(None)
             if "SELECT count" in sql: return Row({"n":0})
             if "INSERT INTO friend_results" in sql:
                 assert params[-1]=="guest"
@@ -61,3 +62,49 @@ def test_guest_rank_and_score_without_owner_answer_leak(monkeypatch):
     v=friends.read_tree(Conn(),"tree","guest")
     assert v["my_score"]==0 and v["my_rank"]==2 and v["my_result_id"]=="mine"
     assert "answers" not in v
+
+def test_climb_game_commits_each_guess_and_final_score(monkeypatch):
+    from backend import friends
+    from uuid import UUID
+    from fastapi import HTTPException
+    tid=UUID("00000000-0000-4000-8000-000000000001")
+    aid=UUID("00000000-0000-4000-8000-000000000002")
+    class Row:
+        def __init__(self,value): self.value=value
+        def fetchone(self): return self.value
+    class Conn:
+        def __init__(self): self.progress=None;self.result=None
+        def execute(self,sql,params):
+            if "SELECT answers,owner_user_id" in sql: return Row({"answers":[0,1,2,3,0,1,2,3,0,1],"owner_user_id":"owner"})
+            if "SELECT score FROM friend_results" in sql: return Row(self.result)
+            if "SELECT count" in sql: return Row({"n":0})
+            if "INSERT INTO friend_game_progress" in sql:
+                if self.progress is None: self.progress={"guesses":[],"nickname":params[2],"attempt_id":aid}
+                return Row(None)
+            if "SELECT guesses" in sql: return Row(self.progress)
+            if "UPDATE friend_game_progress" in sql: self.progress["guesses"]=list(params[0]);return Row(None)
+            if "INSERT INTO friend_results" in sql:
+                assert self.result is None
+                self.result={"score":params[3]};return Row(None)
+            if "SELECT id,score" in sql: return Row(None)
+            if "SELECT 1 FROM friend_game_progress" in sql: return Row({"exists":True})
+            raise AssertionError(sql)
+        def commit(self): pass
+    monkeypatch.setattr(friends,"reserve_auth",lambda *a:None)
+    conn=Conn()
+    assert friends.game_start(tid,friends.GameStart(nickname="Guest"),"guest",conn)["answered"]==0
+    first=friends.GameAnswer(question=0,choice=0)
+    assert friends.game_answer(tid,first,"guest",conn)=={"answered":1,"correct":1,"feedback":[True],"complete":False}
+    assert friends.game_answer(tid,first,"guest",conn)["answered"]==1
+    for q,v in [(0,1),(2,0)]:
+        with pytest.raises(HTTPException) as e: friends.game_answer(tid,friends.GameAnswer(question=q,choice=v),"guest",conn)
+        assert e.value.status_code==409
+    with pytest.raises(HTTPException) as e: friends.attempt(tid,friends.Attempt(nickname="Guest",answers=[0]*10,attempt_id=aid),"guest",conn)
+    assert e.value.status_code==409
+    for q,v in enumerate([1,2,3,0,1,2,0,1,2],1):
+        result=friends.game_answer(tid,friends.GameAnswer(question=q,choice=v),"guest",conn)
+    assert result["complete"] and result["correct"]==7 and conn.result["score"]==7
+    assert friends.game_answer(tid,friends.GameAnswer(question=9,choice=2),"guest",conn)==result
+    assert friends.game_start(tid,friends.GameStart(nickname="Guest"),"guest",conn)["complete"]
+    with pytest.raises(HTTPException) as e: friends.game_start(tid,friends.GameStart(nickname="Owner"),"owner",conn)
+    assert e.value.status_code==403
