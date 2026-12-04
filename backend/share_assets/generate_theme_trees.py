@@ -1,70 +1,93 @@
-"""Deterministic original illustrated conifers, transparent WebP, 420:388 canvas."""
+"""Photo-textured themed tree assets derived from the existing original evergreen.
+Preserve the natural branches and snow; no synthetic needle-line drawing.
+"""
 from pathlib import Path
-from PIL import Image, ImageDraw
-import math, random
+from PIL import Image, ImageDraw, ImageFilter
+import math
 
-W,H=840,776
+SIZE=(420,388)
+SOURCE=Path(__file__).with_name("tree.webp")
+
+def recolor(source,winter):
+    # Keep the luminance/detail of every original needle, while tuning only foliage.
+    out=source.copy()
+    pixels=[]
+    for r,g,b,a in out.getdata():
+        green=max(0,min(1,(g-b)/48))*max(0,min(1,(g-r+16)/28))
+        if winter:
+            rr=r*.88+g*.035
+            gg=g*.98+9
+            bb=b*.85+g*.32+11
+        else:
+            rr=r*1.05+g*.12+3
+            gg=g*.94+5
+            bb=b*.9+2
+        pixels.append((round(max(0,min(255,r+(rr-r)*green))),
+                       round(max(0,min(255,g+(gg-g)*green))),
+                       round(max(0,min(255,b+(bb-b)*green))),a))
+    out.putdata(pixels)
+    return out
+
+def shape(source,winter):
+    # Crop transparent margins and change the silhouette, preserving photographic detail.
+    source=source.crop(source.getbbox())
+    if winter:
+        target=(318,371)
+        source=source.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    else:
+        target=(346,323)
+    source=source.resize(target,Image.Resampling.LANCZOS)
+    w,h=source.size
+    out=Image.new("RGBA",source.size)
+    # Broad, gently tapering lower tiers on the gift tree; graceful narrow spruce in winter.
+    for y in range(h):
+        t=y/max(1,h-1)
+        scale=(.90+.10*t if winter else .88+.12*math.sin(math.pi*t/2))
+        width=max(1,round(w*scale))
+        line=source.crop((0,y,w,y+1)).resize((width,1),Image.Resampling.BICUBIC)
+        out.paste(line,((w-width)//2,y))
+    return out
+
+def planter(canvas):
+    # Softly lit, dimensional ceramic planter, behind the natural bottom branches.
+    big=Image.new("RGBA",(840,776))
+    d=ImageDraw.Draw(big)
+    shadow=Image.new("RGBA",big.size)
+    ImageDraw.Draw(shadow).ellipse((252,702,588,752),fill=(15,8,9,120))
+    big.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(13)))
+    for y in range(628,741):
+        t=(y-628)/113
+        half=round(126-25*t)
+        for x in range(420-half,421+half):
+            u=(x-420)/half
+            shine=math.exp(-((u+.39)/.38)**2)
+            edge=max(0,1-abs(u)**3)
+            r=round(72+65*edge+59*shine);g=round(14+21*edge+28*shine);b=round(25+22*edge+22*shine)
+            big.putpixel((x,y),(r,g,b,255))
+    d=ImageDraw.Draw(big)
+    d.ellipse((294,720,546,743),fill="#702334")
+    d.ellipse((289,613,551,650),fill="#b36b45")
+    d.ellipse((299,619,541,644),fill="#4c291c")
+    d.rounded_rectangle((285,630,555,653),radius=9,fill="#aa3f46",outline="#e1ad72",width=3)
+    d.line((303,718,537,718),fill="#dcab70",width=4)
+    canvas.alpha_composite(big.resize(SIZE,Image.Resampling.LANCZOS))
 
 def tree_art(theme):
-    rng=random.Random(4702 if theme=="newyear" else 7319)
-    im=Image.new("RGBA",(W,H))
-    d=ImageDraw.Draw(im)
+    if theme not in ("newyear","gifts"):
+        raise ValueError("Unsupported tree theme")
     winter=theme=="newyear"
-    # A slender silver spruce on snow, or a broad balsam fir in a crimson planter.
-    if winter:
-        d.ellipse((137,679,703,744),fill=(143,178,192,110))
-        d.ellipse((151,670,689,729),fill=(227,242,249,255))
-        d.ellipse((207,678,641,707),fill=(249,253,255,255))
-    else:
-        d.ellipse((171,708,669,746),fill=(27,23,21,65))
-        d.rounded_rectangle((336,650,504,735),radius=22,fill="#742b34",outline="#c28a60",width=4)
-        d.rounded_rectangle((323,638,517,675),radius=10,fill="#a44142",outline="#e6ba81",width=3)
-        d.rectangle((410,675,430,731),fill="#d7a15a")
-        d.line((340,696,500,696),fill="#d7a15a",width=5)
-    d.rounded_rectangle((405,133,435,688),radius=11,fill="#654735" if winter else "#775338")
-    colors=([(32,68,78),(42,94,103),(69,129,137),(106,164,170),(155,194,200)]
-            if winter else [(18,60,40),(24,88,48),(44,117,59),(82,145,64),(132,175,82)])
-    # Branches have differently sized tiers, irregular tips and needle sprays.
-    levels=([(.82,.38),(.70,.32),(.58,.26),(.46,.20),(.34,.14),(.23,.085),(.13,.04)]
-            if winter else [(.81,.43),(.69,.39),(.57,.33),(.45,.26),(.33,.18),(.22,.11),(.12,.045)])
-    for y_fraction,width_fraction in levels:
-        y=int(y_fraction*H); radius=int(width_fraction*W)
-        for side in (-1,1):
-            for j in range(6):
-                frac=.38+j*.12
-                reach=radius*frac*rng.uniform(.89,1.05)
-                start=(W//2+side*rng.uniform(-14,14),y-68-j*3)
-                end=(W//2+side*reach,y+rng.uniform(-8,26))
-                dx=end[0]-start[0];dy=end[1]-start[1]
-                d.line([start,end],fill=colors[0],width=15)
-                for k in range(48):
-                    t=rng.uniform(.06,1)
-                    px=start[0]+dx*t;py=start[1]+dy*t
-                    length=rng.uniform(13,47)*(1-.42*t)
-                    angle=math.atan2(dy,dx)+rng.choice([-1,1])*rng.uniform(.44,1.55)
-                    ex=px+math.cos(angle)*length;ey=py+math.sin(angle)*length
-                    d.line((px,py,ex,ey),fill=colors[rng.randrange(len(colors))],width=rng.randint(2,5))
-                if winter:
-                    # Broken snow caps follow branches without looking like ornaments.
-                    for k in range(12):
-                        t=.12+k*.071;px=start[0]+dx*t;py=start[1]+dy*t-7
-                        r=rng.uniform(5,13)*(1-.2*t)
-                        d.ellipse((px-r,py-r*.65,px+r,py+r*.4),fill=rng.choice(["#d6e8ef","#e9f4f8","#f8fcfd"]))
-        # Front-facing sprays hide the trunk.
-        for j in range(130):
-            x=W/2+rng.uniform(-radius*.40,radius*.40)
-            yy=y+rng.uniform(-55,17)
-            length=rng.uniform(12,38)
-            d.line((x,yy,x+rng.uniform(-.6,.6)*length,yy+length),fill=colors[rng.randrange(1,len(colors))],width=rng.randint(2,5))
-    # Needle leader at the top, no pre-added hanging ornaments.
-    for j in range(50):
-        yy=37+j*1.7
-        length=7+j*.55
-        side=(-1 if j%2 else 1)
-        d.line((420,yy,420+side*length,yy+length*.65),fill=colors[j%len(colors)],width=3)
-    return im.resize((420,388),Image.Resampling.LANCZOS)
+    with Image.open(SOURCE) as im:
+        src=im.convert("RGBA")
+    tree=shape(recolor(src,winter),winter)
+    canvas=Image.new("RGBA",SIZE)
+    if not winter:
+        planter(canvas)
+    x=(SIZE[0]-tree.width)//2
+    y=8 if winter else 15
+    canvas.alpha_composite(tree,(x,y))
+    return canvas
 
 if __name__=="__main__":
     here=Path(__file__).parent
     for theme in ("newyear","gifts"):
-        tree_art(theme).save(here/f"tree-{theme}.webp","WEBP",quality=86,method=6)
+        tree_art(theme).save(here/f"tree-{theme}.webp","WEBP",quality=90,method=6)
