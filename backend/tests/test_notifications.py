@@ -59,4 +59,63 @@ def test_delivery_modes(monkeypatch):
     monkeypatch.setenv("VERCEL_ENV","preview")
     assert delivery_mode()=="test"
     monkeypatch.setenv("VERCEL_ENV","production")
+    monkeypatch.delenv("CRON_SECRET",raising=False)
+    assert delivery_mode()=="disabled"
+    monkeypatch.setenv("CRON_SECRET","x"*64)
     assert delivery_mode()=="worker"
+    monkeypatch.setenv("VERCEL_ENV","development")
+    assert delivery_mode()=="disabled"
+
+def test_cron_auth_and_environment(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from starlette.requests import Request
+    from backend import cron
+    monkeypatch.setenv("CRON_SECRET","x"*64)
+    monkeypatch.setenv("NOTIFICATIONS_ENABLED","true")
+    monkeypatch.setenv("VERCEL_ENV","production")
+    calls=[]
+    monkeypatch.setattr(cron,"run_once",lambda **kw:calls.append(kw) or {"enabled":True,"processed":1})
+    for auth in ("","Bearer wrong"):
+        with pytest.raises(HTTPException) as e:
+            cron.notifications_cron(Request({"type":"http","headers":[(b"authorization",auth.encode())]}))
+        assert e.value.status_code==401
+    assert not calls
+    request=Request({"type":"http","headers":[(b"authorization",b"Bearer "+b"x"*64)]})
+    monkeypatch.setenv("VERCEL_ENV","preview")
+    assert cron.notifications_cron(request)["processed"]==0
+    monkeypatch.setenv("VERCEL_ENV","production")
+    monkeypatch.setenv("NOTIFICATIONS_ENABLED","false")
+    assert cron.notifications_cron(request)["processed"]==0
+    assert not calls
+    monkeypatch.setenv("NOTIFICATIONS_ENABLED","true")
+    assert cron.notifications_cron(request)["processed"]==1 and len(calls)==1
+
+def test_production_delivery_test_requires_saved_consent(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from backend import notifications as n, notification_worker as w
+    monkeypatch.setattr(n,"delivery_mode",lambda:"worker")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN","synthetic")
+    class Conn:
+        def __init__(self,enabled): self.enabled=enabled
+        def execute(self,sql,params):
+            assert "WHERE p.user_id=%s" in sql and params==("owner",)
+            return self
+        def fetchone(self): return {"enabled":self.enabled,"lang":"ru","telegram_id":123}
+    calls=[]
+    monkeypatch.setattr(n,"reserve_auth",lambda *args:None)
+    monkeypatch.setattr(w,"deliver",lambda client,token,chat_id,text:calls.append((chat_id,text)) or "sent")
+    with pytest.raises(HTTPException) as e:
+        n.test_notification("owner",Conn(False))
+    assert e.value.status_code==403 and not calls
+    assert n.test_notification("owner",Conn(True))=={"status":"sent"}
+    assert calls==[(123,n.TEST_MESSAGES["ru"])]
+
+def test_development_worker_cannot_send(monkeypatch):
+    from backend import notification_worker as w
+    monkeypatch.setenv("NOTIFICATIONS_ENABLED","true")
+    monkeypatch.setenv("VERCEL_ENV","development")
+    def forbidden(): raise AssertionError("No database outside production")
+    monkeypatch.setattr(w,"connection",forbidden)
+    assert w.run_once()["processed"]==0
