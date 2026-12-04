@@ -1,0 +1,2 @@
+# Wish tree 2.1.2
+New standalone transparent WebP shows only a snowy undecorated evergreen. Wish and Friends boards use the empty asset; the invitation card retains its festive decorated artwork. Each visible wish adds exactly one interactive ornament using the existing ornament image in three color variants, including the original hang animation and deletion dialog. Existing storage and pagination are unchanged. Empty lists render zero ornaments. No database or authentication changes.

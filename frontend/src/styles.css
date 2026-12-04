@@ -152,3 +152,8 @@ dialog #message-title:focus{outline:none}
 .friends-answer-set-c{background-image:url('/friends-options-set-c.png');background-size:400% 300%}
 
 .telegram-gate{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;max-width:420px;margin:auto}.telegram-gate img{border-radius:24px}.telegram-gate p{max-width:280px}.telegram-gate .friends-share{width:100%;max-width:280px}
+
+/* The bare tree never contains pre-rendered decorations. Each clickable wish is a separate ornament. */
+.wish-tree-scene .wish.wish-kind-gold img{filter:hue-rotate(43deg) saturate(.82) brightness(1.17)}
+.wish-tree-scene .wish.wish-kind-green img{filter:hue-rotate(110deg) saturate(.72)}
+.wish-tree-scene .wish{z-index:1}
