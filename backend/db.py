@@ -6,8 +6,14 @@ from fastapi import HTTPException
 
 def database_url() -> str | None:
     # Vercel Preview must never silently fall back to the shared main database.
-    if os.environ.get("VERCEL_ENV") == "preview":
+    environment=os.environ.get("VERCEL_ENV")
+    if environment == "preview":
         return os.environ.get("YANGIYIL_PREVIEW_DATABASE_URL")
+    if environment == "production":
+        return os.environ.get("DATABASE_URL")
+    # Unknown hosted environment must never select main implicitly.
+    if environment is not None or os.environ.get("VERCEL")=="1":
+        return None
     return os.environ.get("DATABASE_URL")
 
 def connection() -> Iterator[psycopg.Connection]:

@@ -32,3 +32,18 @@ def test_private_routes(monkeypatch):
     monkeypatch.delenv("DATABASE_URL",raising=False)
     response=TestClient(app).get("/api/capsules")
     assert response.status_code in (401,503)
+
+def test_invalid_bearer_is_rejected_before_database(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL",raising=False)
+    monkeypatch.delenv("YANGIYIL_PREVIEW_DATABASE_URL",raising=False)
+    client=TestClient(app)
+    assert client.get("/api/capsules").status_code==401
+    assert client.get("/api/capsules",headers={"Authorization":"Bearer invalid"}).status_code==401
+
+def test_signature_must_be_hex():
+    from urllib.parse import parse_qsl
+    fields=dict(parse_qsl(payload()))
+    fields["hash"]="é"*64
+    with pytest.raises(HTTPException) as err:
+        verify_telegram(urlencode(fields),"test-token",1001)
+    assert err.value.status_code==401

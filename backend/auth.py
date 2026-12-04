@@ -7,11 +7,11 @@ import re
 import time
 from urllib.parse import parse_qsl
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from backend.db import connection
-from backend.security import auth_budget
+from backend.security import auth_budget, reserve_auth
 from backend.avatars import avatars_enabled,safe_photo_url
 
 router = APIRouter(prefix="/api/auth")
@@ -27,6 +27,8 @@ def verify_telegram(raw: str, bot_token: str, now: int | None = None) -> dict:
         if len(items) != len(fields):
             raise ValueError()
         signature = fields.pop("hash")
+        if not re.fullmatch(r"[0-9a-f]{64}",signature):
+            raise ValueError()
         secret = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
         message = "\n".join(f"{k}={v}" for k,v in sorted(fields.items()))
         expected = hmac.new(secret, message.encode(), hashlib.sha256).hexdigest()
@@ -36,12 +38,12 @@ def verify_telegram(raw: str, bot_token: str, now: int | None = None) -> dict:
         if not 0 <= age <= 300:
             raise ValueError()
         user = json.loads(fields["user"])
-        if type(user["id"]) is not int or not 0 < user["id"] < 2**63:
+        if not isinstance(user,dict) or type(user["id"]) is not int or not 0 < user["id"] < 2**63:
             raise ValueError()
-        if not isinstance(user["first_name"], str):
+        if not isinstance(user["first_name"], str) or "\x00" in user["first_name"]:
             raise ValueError()
         return user
-    except (ValueError, KeyError, TypeError, OverflowError):
+    except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
         raise HTTPException(401, "Invalid Telegram authorization") from None
 
 def configured_bot_username() -> str:
@@ -56,13 +58,21 @@ def public_config():
 class TelegramLogin(BaseModel):
     init_data: str = Field(min_length=1,max_length=8192)
 
-def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bearer), conn=Depends(connection)):
-    if credentials is None or len(credentials.credentials)>128:
+def valid_credentials(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
+    if credentials is None or not re.fullmatch(r"[A-Za-z0-9_-]{43}",credentials.credentials):
         raise HTTPException(401,"Authentication required")
+    return credentials
+
+def current_user(credentials: HTTPAuthorizationCredentials = Depends(valid_credentials), conn=Depends(connection)):
     row = conn.execute("SELECT user_id FROM sessions WHERE token_hash=%s AND expires_at>now() AND telegram_authenticated", (digest(credentials.credentials),)).fetchone()
     if row is None:
         raise HTTPException(401,"Session expired")
     return row["user_id"]
+
+def account_budget(request:Request,user=Depends(current_user),conn=Depends(connection)):
+    # Use fixed scopes, not attacker-controlled paths. Reserve before mutation.
+    read=request.method in ("GET","HEAD")
+    reserve_auth("account:"+str(user)+(":read" if read else ":write"),conn,180 if read else 60)
 
 @router.post("/telegram",dependencies=[Depends(auth_budget)])
 def telegram_login(data: TelegramLogin, conn=Depends(connection)):

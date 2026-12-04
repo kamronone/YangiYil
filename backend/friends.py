@@ -4,12 +4,12 @@ from uuid import UUID
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
-from backend.auth import digest, current_user
+from backend.auth import digest, current_user, account_budget
 from backend.db import connection
 from backend.security import reserve_auth
 from backend.avatars import avatars_enabled,safe_photo_url
 
-router=APIRouter(prefix="/api/friends")
+router=APIRouter(prefix="/api/friends",dependencies=[Depends(account_budget)])
 Answer=Annotated[int,Field(strict=True,ge=0,le=3)]
 Nickname=Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=40)]
 

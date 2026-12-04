@@ -6,11 +6,11 @@ from uuid import UUID, uuid5, NAMESPACE_URL
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from backend.auth import current_user,digest
+from backend.auth import current_user,digest,account_budget
 from backend.db import connection
 from backend.domain import draw_santa,tashkent_date,capsule_can_open,advent_can_open
 
-router=APIRouter(prefix="/api",dependencies=[Depends(current_user)])
+router=APIRouter(prefix="/api",dependencies=[Depends(account_budget)])
 
 class Text(BaseModel):
     body: str = Field(min_length=1,max_length=200)
@@ -184,8 +184,16 @@ def open_capsule(capsule_id:UUID,user=Depends(current_user),conn=Depends(connect
         raise HTTPException(503,"Capsule unavailable") from None
     return {"letter":letter}
 
+def ensure_membership_capacity(conn,user):
+    if conn.execute("SELECT count(*) AS n FROM santa_members WHERE user_id=%s",(user,)).fetchone()["n"]>=50:
+        raise HTTPException(409,"Group membership limit reached")
+
 @router.post("/santa/groups",status_code=201)
 def create_group(data:Group,user=Depends(current_user),conn=Depends(connection)):
+    lock_wishes(conn,user)
+    if conn.execute("SELECT count(*) AS n FROM santa_groups WHERE owner_id=%s",(user,)).fetchone()["n"]>=20:
+        raise HTTPException(409,"Group ownership limit reached")
+    ensure_membership_capacity(conn,user)
     token=secrets.token_urlsafe(32)
     row=conn.execute("INSERT INTO santa_groups(owner_id,name,budget,invite_hash) VALUES (%s,%s,%s,%s) RETURNING id,name,budget",(user,clean(data.name),data.budget,digest(token))).fetchone()
     conn.execute("INSERT INTO santa_members(group_id,user_id) VALUES (%s,%s)",(row["id"],user))
@@ -198,6 +206,7 @@ def groups(user=Depends(current_user),conn=Depends(connection)):
 
 @router.post("/santa/join")
 def join(data:Invite,user=Depends(current_user),conn=Depends(connection)):
+    lock_wishes(conn,user)
     group=conn.execute("SELECT id,drawn_at FROM santa_groups WHERE invite_hash=%s FOR UPDATE",(digest(data.token),)).fetchone()
     if group is None:
         raise HTTPException(404,"Invalid invitation")
@@ -205,6 +214,7 @@ def join(data:Invite,user=Depends(current_user),conn=Depends(connection)):
         return {"id":group["id"]}
     if group["drawn_at"] is not None:
         raise HTTPException(409,"Draw already completed")
+    ensure_membership_capacity(conn,user)
     count=conn.execute("SELECT count(*) AS n FROM santa_members WHERE group_id=%s",(group["id"],)).fetchone()["n"]
     if count>=50:
         raise HTTPException(409,"Group is full")

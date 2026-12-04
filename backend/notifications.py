@@ -2,11 +2,11 @@ import os
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from backend.auth import current_user, recent_user
+from backend.auth import current_user, recent_user, account_budget
 from backend.db import connection
 from backend.security import reserve_auth
 
-router=APIRouter(prefix="/api/notifications")
+router=APIRouter(prefix="/api/notifications",dependencies=[Depends(account_budget)])
 class Preferences(BaseModel):
     enabled: bool=False
     santa: bool=True
