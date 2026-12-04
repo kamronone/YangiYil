@@ -187,47 +187,63 @@ def test_status_requires_friend_game_migration():
     assert err.value.status_code==503
 
 
-def test_legacy_player_can_finish_new_quiz_once_without_duplicate(monkeypatch):
+def test_retry_preserves_first_result_and_is_resumable(monkeypatch):
     from backend import friends
-    from uuid import UUID
-    tid=UUID("00000000-0000-4000-8000-000000000001")
+    from fastapi import HTTPException
     class Row:
         def __init__(self,value): self.value=value
         def fetchone(self): return self.value
     class Conn:
-        def __init__(self):
-            self.progress=None
-            self.result={"score":0}
-            self.updates=0
+        first={"id":"result","score":7}
+        progress=None
         def execute(self,sql,params):
-            if "SELECT answers,owner_user_id" in sql: return Row({"answers":[0]*10,"owner_user_id":"owner"})
-            if "SELECT score FROM friend_results" in sql: return Row(self.result)
-            if "SELECT guesses" in sql: return Row(self.progress)
-            if "INSERT INTO friend_game_progress" in sql:
-                if self.progress is None: self.progress={"guesses":[],"nickname":params[2],"attempt_id":"new"}
+            if "SELECT answers,owner_user_id" in sql: return Row({"answers":[0]*10,"owner_user_id":"owner","theme":"classic"})
+            if "SELECT id,score FROM friend_results" in sql: return Row(self.first if params[1]=="guest" else None)
+            if "INSERT INTO friend_quiz_retries" in sql:
+                if self.progress is None: self.progress={"guesses":[],"score":None}
                 return Row(None)
-            if "UPDATE friend_results SET score" in sql:
-                self.result["score"]=params[0]
-                self.updates+=1
-                return Row(None)
-            if "UPDATE friend_game_progress" in sql:
-                self.progress["guesses"]=list(params[0])
+            if "SELECT guesses,score FROM friend_quiz_retries" in sql: return Row(self.progress)
+            if "UPDATE friend_quiz_retries" in sql:
+                self.progress={"guesses":list(params[0]),"score":params[1]}
                 return Row(None)
             raise AssertionError(sql)
         def commit(self): pass
     monkeypatch.setattr(friends,"reserve_auth",lambda *a:None)
     conn=Conn()
-    assert friends.game_start(tid,friends.GameStart(nickname="Guest"),"guest",conn)["complete"]
-    assert conn.progress is None
-    data=friends.GameStart(nickname="Guest",replay_legacy=True)
-    assert friends.game_start(tid,data,"guest",conn)["answered"]==0
+    with pytest.raises(HTTPException) as err:
+        friends.retry_answer("tree",friends.GameAnswer(question=0,choice=0),"guest",conn)
+    assert err.value.status_code==409
+    assert friends.retry_start("tree","guest",conn)["answered"]==0
     for i in range(10):
-        result=friends.game_answer(tid,friends.GameAnswer(question=i,choice=0),"guest",conn)
-        if i<9: assert conn.result["score"]==0 and conn.updates==0
-    assert result["complete"] and conn.result["score"]==10 and conn.updates==1
-    assert friends.game_start(tid,data,"guest",conn)==result
-    assert friends.game_answer(tid,friends.GameAnswer(question=9,choice=0),"guest",conn)==result
-    assert conn.updates==1
+        result=friends.retry_answer("tree",friends.GameAnswer(question=i,choice=0),"guest",conn)
+        assert friends.retry_start("tree","guest",conn)==result
+        assert conn.first["score"]==7
+    assert result["complete"] and conn.progress["score"]==10
+    assert friends.retry_answer("tree",friends.GameAnswer(question=9,choice=0),"guest",conn)==result
+    for user in ("owner","other"):
+        with pytest.raises(HTTPException): friends.retry_start("tree",user,conn)
+    conn.first["score"]=10
+    with pytest.raises(HTTPException): friends.retry_start("tree","guest",conn)
+
+def test_retry_scores_only_visible_to_owner_and_participant(monkeypatch):
+    from backend import friends
+    class Row:
+        def __init__(self,value): self.value=value
+        def fetchone(self): return self.value
+        def fetchall(self): return self.value
+    class Conn:
+        def execute(self,sql,params):
+            if "SELECT id,nickname,owner_user_id" in sql: return Row({"id":"tree","nickname":"Owner","theme":"classic","is_owner":params[0]=="owner"})
+            if "SELECT id,nickname,score" in sql: return Row([{"id":"mine","nickname":"Guest","score":7,"retry_score":10}])
+            if "SELECT id,score" in sql: return Row({"id":"mine","score":7,"retry_score":10} if params[1]=="guest" else None)
+            raise AssertionError(sql)
+    monkeypatch.setattr(friends,"avatars_enabled",lambda:False)
+    owner=friends.read_tree(Conn(),"tree","owner")
+    assert owner["results"][0]["attempt_scores"]==[7,10] and owner["results"][0]["score"]==10
+    guest=friends.read_tree(Conn(),"tree","guest")
+    assert guest["my_score"]==10 and guest["my_attempt_scores"]==[7,10] and not guest["my_can_retry"]
+    other=friends.read_tree(Conn(),"tree","other")
+    assert "attempt_scores" not in other["results"][0] and "retry_score" not in other["results"][0]
 
 def test_theme_and_gift_validation():
     from backend.friends import CreateTree, GiftVote
