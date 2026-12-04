@@ -1,0 +1,2 @@
+# Secondary screens 3.1.3
+Games: select one activity, preserve game state while switching, clearer stats and feedback. Settings: direct language and theme choices, clear selection and automatic save notice. Advent: server-date daily card, calendar legend, progress and retry only when needed. Capsules: no form until encryption readiness is known, clearer draft and save state, localized opening date and locked state. Existing API and storage contracts retained. Preview only; real-device validation still pending.

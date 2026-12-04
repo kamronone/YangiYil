@@ -15,6 +15,8 @@ const copy={
 }
 export default function CloudCapsule({lang,token,legacy,onImported,onCount}:{lang:Lang;token:string;legacy:readonly LocalCapsule[];onImported:(values:readonly LocalCapsule[])=>void;onCount:(count:number)=>void}){
  const t=translations[lang],c=copy[lang]
+ const ux={ru:{write:'Напишите письмо себе в будущее',placeholder:'Дорогой я будущего…',letters:'Мои письма',empty:'Здесь появятся ваши запечатанные письма.',ready:'Можно открыть',sealed:'Запечатано',saved:'Письмо сохранено!',dateHint:'Выберите день, когда сможете прочитать письмо.'},uz:{write:'Kelajakdagi oʻzingizga maktub yozing',placeholder:'Aziz kelajakdagi men…',letters:'Maktublarim',empty:'Muhrlangan maktublaringiz şu yerda koʻrinadi.',ready:'Oçiş mumkin',sealed:'Muhrlangan',saved:'Maktub saqlandi!',dateHint:'Maktubni oʻqiy oladigan kunni tanlang.'},en:{write:'Write a letter to your future self',placeholder:'Dear future me…',letters:'My letters',empty:'Your sealed letters will appear here.',ready:'Ready to open',sealed:'Sealed',saved:'Letter saved!',dateHint:'Choose when you can read your letter.'}}[lang]
+ const [saved,setSaved]=useState(false)
  const [snapshot,setSnapshot]=useState<CapsuleSnapshot|null>(null)
  const [letter,setLetter]=useState(''),[date,setDate]=useState('')
  const [busy,setBusy]=useState(false),[error,setError]=useState<''|'error'|'locked'|'limit'|'invalid'>('')
@@ -42,11 +44,12 @@ export default function CloudCapsule({lang,token,legacy,onImported,onCount}:{lan
  useEffect(()=>{const d=dialog.current;if(!d)return;if(opened!==null&&!d.open)d.showModal();else if(opened===null&&d.open)d.close()},[opened])
  function seal(e:FormEvent<HTMLFormElement>){
   e.preventDefault()
+  setSaved(false)
   const body=letter.trim()
   if(!snapshot?.encryption_ready||!body||date<=snapshot.today){setError('invalid');return}
   if(request.current?.letter!==body||request.current?.date!==date)request.current={letter:body,date,id:crypto.randomUUID()}
   const id=request.current.id
-  void run(async()=>{await api('/api/capsules',token,'POST',{letter:body,open_on:date,request_id:id});if(active.current){setLetter('');request.current=null;await refresh()}})
+  void run(async()=>{await api('/api/capsules',token,'POST',{letter:body,open_on:date,request_id:id});if(active.current){setLetter('');request.current=null;setSaved(true);await refresh()}})
  }
  function read(item:Capsule){
   if(!snapshot?.encryption_ready||!item.can_open)return
@@ -64,10 +67,10 @@ export default function CloudCapsule({lang,token,legacy,onImported,onCount}:{lan
  }
  return <><SectionIntro name="capsule" title={t.capsule} description={t.capsuleNote}/>
  {snapshot&&!snapshot.encryption_ready&&<section className="panel ux-unavailable" role="status"><HolidayIcon name="capsule"/><h2>{({ru:'Капсулы пока недоступны',uz:'Kapsulalar hozirça mavjud emas',en:'Capsules are not available yet'})[lang]}</h2><p>{({ru:'Попробуйте позже.',uz:'Keyinroq urinib koʻring.',en:'Please try again later.'})[lang]}</p></section>}
- {(!snapshot||snapshot.encryption_ready)&&<form className="panel stack" onSubmit={seal}><label>{t.letter}<textarea name="letter" maxLength={4000} required autoComplete="off" value={letter} disabled={busy||!snapshot?.encryption_ready} onChange={e=>setLetter(e.target.value)}/></label><label>{t.openDate}<input type="date" name="date" min={snapshot?tomorrow(snapshot.today):undefined} required value={date} disabled={busy||!snapshot} onChange={e=>setDate(e.target.value)}/></label><button className="primary" disabled={busy||!snapshot?.encryption_ready||!letter.trim()||date<=snapshot.today}>{t.seal}</button></form>}
- {snapshot&&(snapshot.encryption_ready||snapshot.items.length>0)&&<section className="panel">{snapshot.items.length?snapshot.items.map(item=><div className="listrow" key={item.id}><div><HolidayIcon name="capsule" className="inline-art"/> {t.sealed}<br/><small>{t.openOn}: {item.open_on}</small></div><button disabled={busy||!snapshot.encryption_ready||!item.can_open} onClick={()=>read(item)}>{t.read}</button></div>):<p>{t.empty}</p>}</section>}
+ {snapshot?.encryption_ready&&<form className="panel stack ux-letter-form" onSubmit={seal}><h2>{ux.write}</h2><label>{t.letter}<textarea placeholder={ux.placeholder} name="letter" maxLength={4000} required autoComplete="off" value={letter} disabled={busy||!snapshot?.encryption_ready} onChange={e=>{setLetter(e.target.value);setSaved(false)}}/><small className="ux-letter-count">{letter.length}/4000</small></label><label>{t.openDate}<input type="date" name="date" min={snapshot?tomorrow(snapshot.today):undefined} required value={date} disabled={busy||!snapshot} onChange={e=>setDate(e.target.value)}/><small>{ux.dateHint}</small></label><button className="primary" disabled={busy||!snapshot?.encryption_ready||!letter.trim()||date<=snapshot.today}>{t.seal}</button>{saved&&<p className="ux-success" role="status">✓ {ux.saved}</p>}</form>}
+ {snapshot&&(snapshot.encryption_ready||snapshot.items.length>0)&&<section className="panel ux-letter-list"><h2>{ux.letters} · {snapshot.items.length}</h2>{snapshot.items.length?snapshot.items.map(item=><div className="listrow" key={item.id}><div><strong>{item.can_open?ux.ready:ux.sealed}</strong><small>{t.openOn}: {new Intl.DateTimeFormat(lang==='uz'?'uz-Latn-UZ':lang,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(item.open_on+'T00:00:00Z'))}</small></div>{item.can_open?<button disabled={busy||!snapshot.encryption_ready} onClick={()=>read(item)}>{t.read}</button>:<span className="ux-lock" aria-hidden="true">🔒</span>}</div>):<p>{ux.empty}</p>}</section>}
  {legacy.length>0&&<section className="panel stack"><p>{c.legacy}: {legacy.length}</p><button type="button" disabled={busy||!snapshot?.encryption_ready} onClick={transfer}>{c.transfer}</button></section>}
- <button className="cloud-wish-refresh" disabled={busy} onClick={()=>void run(refresh)}>{c.refresh}</button>
+ {(!snapshot||error||!snapshot.encryption_ready)&&<button className="cloud-wish-refresh" disabled={busy} onClick={()=>void run(refresh)}>{c.refresh}</button>}
  {busy&&<p role="status">{c.loading}</p>}{error&&<p className="error" role="alert">{c[error]}</p>}
  <dialog ref={dialog} className="message-dialog" aria-labelledby="capsule-title" onClose={()=>setOpened(null)}><h2 id="capsule-title">{t.letter}</h2><div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{opened}</div><div className="dialog-actions"><button className="message-close" onClick={()=>setOpened(null)}>{c.close}</button></div></dialog></>
 }

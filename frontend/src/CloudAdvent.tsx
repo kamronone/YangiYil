@@ -14,6 +14,7 @@ const copy={
 }
 export default function CloudAdvent({lang,token,legacy,onImported,onOpened}:{lang:Lang;token:string;legacy:readonly number[];onImported:(days:readonly number[])=>void;onOpened:(days:number[])=>void}){
  const t=translations[lang],c=copy[lang]
+ const ux={ru:{today:'Сегодня',open:'Открыть задание дня',again:'Посмотреть задание дня',month:'Декабрь 2026',done:'Открыто',available:'Доступно',locked:'Ещё рано',progress:'Ваш прогресс'},uz:{today:'Bugun',open:'Bugungi topşiriqni oçiş',again:'Bugungi topşiriqni koʻriş',month:'Dekabr 2026',done:'Oçilgan',available:'Mavjud',locked:'Hali erta',progress:'Natijangiz'},en:{today:'Today',open:'Open today’s challenge',again:'View today’s challenge',month:'December 2026',done:'Opened',available:'Available',locked:'Not yet',progress:'Your progress'}}[lang]
  const [snapshot,setSnapshot]=useState<AdventSnapshot|null>(null)
  const [selected,setSelected]=useState<number|null>(null)
  const [busy,setBusy]=useState(false),[error,setError]=useState<''|'failed'|'offline'|'locked'>('')
@@ -41,6 +42,7 @@ export default function CloudAdvent({lang,token,legacy,onImported,onOpened}:{lan
  const unlocked=new Set(snapshot?availableDays(snapshot.today):[])
  const opened=new Set(snapshot?.opened??[])
  const transferable=snapshot?importableDays(legacy,snapshot.today):[]
+ const today=snapshot&&/^2026-12-(0[1-9]|[12][0-9]|3[01])$/.test(snapshot.today)?Number(snapshot.today.slice(-2)):null
  function openDay(day:number){
   if(!unlocked.has(day)||busy)return
   if(opened.has(day)){setSelected(day);return}
@@ -51,11 +53,10 @@ export default function CloudAdvent({lang,token,legacy,onImported,onOpened}:{lan
   void run(async()=>{const next=await api<AdventSnapshot>('/api/advent/import',token,'POST',{days:transferable});if(active.current){apply(next);onImported(transferable)}})
  }
  return <><SectionIntro name="advent" title={t.advent} description={t.calendarIntro}/>
- {snapshot&&/^2026-12-(0[1-9]|[12][0-9]|3[01])$/.test(snapshot.today)&&<button className="primary ux-today" disabled={busy} onClick={()=>openDay(Number(snapshot.today.slice(-2)))}>{({ru:'Открыть задание дня',uz:'Bugungi topşiriqni oçiş',en:'Open today’s challenge'})[lang]} ›</button>}
- <section className="panel calendar festive-calendar">{Array.from({length:31},(_,i)=>i+1).map(day=><button type="button" key={day} disabled={!unlocked.has(day)||busy} className={(opened.has(day)?'opened ':'')+(snapshot?.today===adventDate(day)?'today':'')} aria-label={!unlocked.has(day)?day+' '+t.locked:String(day)} onClick={()=>openDay(day)}><span className="calendar-number">{day}</span><span className={'calendar-state '+(opened.has(day)?'done':'')} aria-hidden="true">{opened.has(day)?'✓':!unlocked.has(day)?'·':'✧'}</span></button>)}</section>
- {snapshot&&<div className="advent-progress"><div className="advent-progress-label"><span>{t.done}</span><strong>{opened.size}/31</strong></div><div className="advent-progress-track" role="progressbar" aria-label={t.done} aria-valuemin={0} aria-valuemax={31} aria-valuenow={opened.size}><span style={{width:opened.size/31*100+'%'}}/></div></div>}
+ {today!==null&&<section className="panel ux-advent-today"><div className="ux-date-tile"><strong>{today}</strong><small>{ux.today}</small></div><div><h2>{ux.month}</h2><p>{opened.has(today)?ux.done:ux.available}</p></div><button className="primary" disabled={busy} onClick={()=>openDay(today)}>{opened.has(today)?ux.again:ux.open} ›</button></section>}
+ {snapshot&&<section className="panel ux-advent-calendar"><div className="ux-calendar-heading"><h2>{ux.month}</h2><strong>{opened.size}/31</strong></div><div className="calendar festive-calendar">{Array.from({length:31},(_,i)=>i+1).map(day=><button type="button" key={day} disabled={!unlocked.has(day)||busy} className={(opened.has(day)?'opened ':'')+(snapshot.today===adventDate(day)?'today':'')} aria-label={day+' '+(opened.has(day)?ux.done:unlocked.has(day)?ux.available:ux.locked)} onClick={()=>openDay(day)}><span className="calendar-number">{day}</span><span className={'calendar-state '+(opened.has(day)?'done':'')} aria-hidden="true">{opened.has(day)?'✓':!unlocked.has(day)?'·':'✧'}</span></button>)}</div><div className="ux-calendar-legend"><span>✓ {ux.done}</span><span>✧ {ux.available}</span><span>· {ux.locked}</span></div><div className="advent-progress"><div className="advent-progress-label"><span>{ux.progress}</span><strong>{opened.size}/31</strong></div><div className="advent-progress-track" role="progressbar" aria-label={ux.progress} aria-valuemin={0} aria-valuemax={31} aria-valuenow={opened.size}><span style={{width:opened.size/31*100+'%'}}/></div></div></section>}
  {legacy.length>0&&<section className="panel stack"><p>{c.remaining}: {legacy.length}</p><button type="button" disabled={busy||!transferable.length} onClick={transfer}>{c.transfer}</button></section>}
- <button className="cloud-wish-refresh" type="button" disabled={busy} onClick={()=>void run(refresh)}>{c.refresh}</button>
+ {(!snapshot||error)&&<button className="cloud-wish-refresh" type="button" disabled={busy} onClick={()=>void run(refresh)}>{c.refresh}</button>}
  {busy&&<p role="status">{c.loading}</p>}{error&&<p className="error" role="alert">{c[error]}</p>}
  <dialog ref={dialog} className="message-dialog" aria-labelledby="advent-title" onClose={()=>setSelected(null)}>{selected!==null&&<><GiftReveal name="advent"/><h2 id="advent-title">{t.challenge} · {selected}</h2><p>{taskForDay(lang,selected)}</p><div className="dialog-actions"><button className="message-close" onClick={()=>setSelected(null)}>{c.close}</button></div></>}</dialog></>
 }
