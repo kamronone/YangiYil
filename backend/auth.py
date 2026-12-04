@@ -3,6 +3,7 @@ import hmac
 import json
 import os
 import secrets
+import re
 import time
 from urllib.parse import parse_qsl
 from datetime import datetime, timedelta, timezone
@@ -42,6 +43,15 @@ def verify_telegram(raw: str, bot_token: str, now: int | None = None) -> dict:
     except (ValueError, KeyError, TypeError, OverflowError):
         raise HTTPException(401, "Invalid Telegram authorization") from None
 
+def configured_bot_username() -> str:
+    name=os.getenv("TELEGRAM_BOT_USERNAME","").removeprefix("@")
+    return name if re.fullmatch(r"[A-Za-z0-9_]{2,29}bot",name,re.I) else ""
+
+@router.get("/config")
+def public_config():
+    # Only public launch metadata, never the bot token or webhook secret.
+    return {"bot_username":configured_bot_username()}
+
 class TelegramLogin(BaseModel):
     init_data: str = Field(min_length=1,max_length=8192)
 
@@ -70,7 +80,7 @@ def telegram_login(data: TelegramLogin, conn=Depends(connection)):
     expires = datetime.now(timezone.utc)+timedelta(hours=12)
     conn.execute("INSERT INTO sessions(token_hash,user_id,expires_at,telegram_authenticated) VALUES (%s,%s,%s,true)", (digest(token),row["id"],expires))
     conn.commit()
-    return {"access_token":token,"token_type":"bearer","expires_at":expires,"user_id":row["id"],"display_name":name,"bot_username":os.getenv("TELEGRAM_BOT_USERNAME","").removeprefix("@")}
+    return {"access_token":token,"token_type":"bearer","expires_at":expires,"user_id":row["id"],"display_name":name,"bot_username":configured_bot_username(),"start_param":fields.get("start_param","")}
 
 def recent_user(user=Depends(current_user),credentials=Depends(bearer),conn=Depends(connection)):
     row=conn.execute("SELECT 1 FROM sessions WHERE token_hash=%s AND user_id=%s AND expires_at>now() AND authenticated_at>now()-interval '15 minutes'",(digest(credentials.credentials),user)).fetchone()
@@ -99,4 +109,4 @@ def revoke_others(user=Depends(recent_user),credentials=Depends(bearer),conn=Dep
 def me(user=Depends(current_user),conn=Depends(connection)):
     row=conn.execute("SELECT id,display_name FROM users WHERE id=%s",(user,)).fetchone()
     if row is None: raise HTTPException(401,"Session expired")
-    return {"user_id":row["id"],"display_name":row["display_name"],"bot_username":os.getenv("TELEGRAM_BOT_USERNAME","").removeprefix("@")}
+    return {"user_id":row["id"],"display_name":row["display_name"],"bot_username":configured_bot_username()}

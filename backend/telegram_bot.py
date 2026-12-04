@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from backend.db import connection
 
 router=APIRouter(prefix="/api/bot")
-BOT_NAME=re.compile(r"[A-Za-z0-9_]{5,29}bot",re.I)
+BOT_NAME=re.compile(r"[A-Za-z0-9_]{2,29}bot",re.I)
 SECRET=re.compile(r"[A-Za-z0-9_-]{32,256}")
 COPY={
  "uz":("YangiYil 2027! Doʻstlaringiz bilan bayramni kutib oling.","Ilovani ochish","archasiga taklif qiladi! Siz uni qanchalik yaxshi bilasiz?","Testni boshlash"),

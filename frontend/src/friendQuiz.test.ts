@@ -7,7 +7,7 @@ describe('friend quiz',()=>{
  it('only accepts a valid invite fragment',()=>{expect(friendInvite('#friends=bad')).toBe('');expect(friendInvite('#friends=12345678-1234-1234-1234-123456789abc')).toBe('12345678-1234-1234-1234-123456789abc')})
 })
 
-it('supports Telegram launch and preserves ordinary web links',()=>{const id='12345678-1234-1234-1234-123456789abc';expect(friendLaunch('','?tgWebAppStartParam=friends_'+id)).toBe(id);expect(friendLaunch('','','friends_'+id)).toBe(id);expect(friendLaunch('','','friends_bad')).toBe('');expect(friendShareLink(id,'https://example.org','YangiYilTestBot')).toBe('https://t.me/YangiYilTestBot?startapp=friends_'+id);expect(friendShareLink(id,'https://example.org','bad/path')).toBe('https://example.org/#friends='+id)})
+it('supports Telegram launch without website fallback',()=>{const id='12345678-1234-1234-1234-123456789abc';expect(friendLaunch('','?tgWebAppStartParam=friends_'+id)).toBe(id);expect(friendLaunch('','','friends_'+id)).toBe(id);expect(friendLaunch('','','friends_bad')).toBe('');expect(friendShareLink(id,'YangiYilTestBot')).toBe('https://t.me/YangiYilTestBot?startapp=friends_'+id);expect(friendShareLink(id,'bad/path')).toBe('')})
 
 it('maps twelve illustrations and the four time options without repeating cells',()=>{const a=Array.from({length:3},(_,q)=>Array.from({length:4},(_,i)=>answerArtwork(q,i)?.position)).flat();expect(new Set(a).size).toBe(12);expect(answerArtwork(2,3)).toEqual({kind:'set-a',position:'100% 100%'});expect(answerArtwork(6,3)).toEqual({kind:'time',position:'100% 100%'});expect(answerArtwork(10,0)).toBeNull();expect(answerArtwork(0,4)).toBeNull()})
 

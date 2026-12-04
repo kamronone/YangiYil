@@ -25,8 +25,8 @@ const labels={uz:{storage:'Saqlash imkonsiz. Oʻzgarishlar vaqtinchalik.',langua
 export default function App({session}:{session:TelegramSession}){
  const accountStorage=STORAGE_KEY+':'+session.user_id
  const [state,setState]=useState<State>(()=>loadState(accountStorage))
- const [incomingInvite]=useState(()=>{const start=telegram()?.initDataUnsafe?.start_param||'';return start.startsWith('santa_')?readInvite('#invite='+start.slice(6)):''})
- const [incomingFriend]=useState(()=>friendLaunch('','',telegram()?.initDataUnsafe?.start_param))
+ const [incomingInvite]=useState(()=>{const start=session.start_param||'';return start.startsWith('santa_')?readInvite('#invite='+start.slice(6)):''})
+ const [incomingFriend]=useState(()=>friendLaunch('','',session.start_param))
  const [page,setPage]=useState<Page>(incomingFriend?'friends':incomingInvite?'cloud':'home')
  const [preferences,setPreferences]=useState<Preferences>(loadPreferences)
  const [preferencesError,setPreferencesError]=useState(false)
@@ -47,7 +47,7 @@ export default function App({session}:{session:TelegramSession}){
  useEffect(()=>{try{localStorage.setItem(accountStorage,JSON.stringify(state));setStorageError(false)}catch{setStorageError(true)}},[state])
  useEffect(()=>{document.documentElement.lang=state.lang},[state.lang])
  useEffect(()=>{document.documentElement.dataset.motion=preferences.snow?'on':'off'},[preferences.snow])
- useEffect(()=>{if(incomingInvite)history.replaceState(null,'',location.pathname+location.search)},[incomingInvite])
+ useEffect(()=>{const back=telegram()?.BackButton;if(!back)return;const home=()=>{setPage('home');setNewWish(null);setError('');setMessage(null);window.scrollTo({top:0,behavior:'auto'})};try{if(page==='home')back.hide();else back.show();back.onClick(home)}catch{}return()=>{try{back.offClick(home);back.hide()}catch{}}},[page])
  useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: light)');const apply=()=>{document.documentElement.dataset.theme=preferences.theme==='system'?(media.matches?'light':'dark'):preferences.theme;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',document.documentElement.dataset.theme==='light'?'#f6f5ed':'#102c28')};apply();media.addEventListener('change',apply);try{localStorage.setItem('yangiyil-preferences',JSON.stringify(preferences));setPreferencesError(false)}catch{setPreferencesError(true)}return()=>media.removeEventListener('change',apply)},[preferences])
  useEffect(()=>{const d=dialog.current;if(!d)return;if(message&&!d.open){d.showModal();d.querySelector<HTMLElement>('#message-title')?.focus({preventScroll:true})}else if(!message&&d.open)d.close()},[message])
  function navigate(next:Page){setPage(next);setNewWish(null);setError('');window.scrollTo({top:0,behavior:'auto'})}
@@ -71,7 +71,7 @@ export default function App({session}:{session:TelegramSession}){
  
  {error&&<p className="error" role="alert">{error}</p>}
  {(storageError||preferencesError)&&<p role="alert" className="error">{labels[state.lang].storage}</p>}
- </main><footer>YangiYil 2027 · 2.1.0</footer></div>
+ </main><footer>YangiYil 2027 · 2.1.1</footer></div>
  <nav aria-label={t('sections')}>{sections.map(id=><button key={id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>navigate(id)}><HolidayIcon name={id}/><span className="nav-label">{t(id)}</span></button>)}</nav>
  <dialog ref={dialog} className={message?.wishIndex!==undefined?'wish-dialog':'message-dialog'} aria-labelledby="message-title" aria-describedby="message" onClose={()=>setMessage(null)}>{page==='advent'&&<GiftReveal name="advent"/>}{message?.wishIndex!==undefined&&<img className="wish-dialog-art" src="/wish-ornament.webp" alt="" width={68} height={86}/>}<h2 id="message-title" tabIndex={-1}>{message?.title}</h2><div id="message">{message?.body}</div><div className="dialog-actions">{message?.wishIndex!==undefined&&<button className="wish-delete" onClick={()=>{const index=message.wishIndex;if(index===undefined)return;if(!window.confirm(t('confirmWishDelete')))return;setNewWish(null);setState(s=>({...s,wishes:s.wishes.filter((_,i)=>i!==index)}));setMessage(null)}}>{t('remove')}</button>}<button className="message-close" autoFocus onClick={()=>setMessage(null)}>{labels[state.lang].close}</button></div></dialog></>
 }

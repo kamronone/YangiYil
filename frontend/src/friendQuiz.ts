@@ -1,4 +1,5 @@
 import type {Lang} from './i18n'
+import {miniAppLink} from './api'
 type Question=[string,string,string,string,string]
 export const questions:Record<Lang,Question[]>={
 ru:[
@@ -45,9 +46,9 @@ export function friendLaunch(hash:string,search:string,start?:string){
  const param=start||new URLSearchParams(search).get('tgWebAppStartParam')||''
  return param.startsWith('friends_')?friendInvite('#friends='+param.slice(8)):''
 }
-export function friendShareLink(id:string,origin:string,bot?:string){
+export function friendShareLink(id:string,bot:string){
  if(!friendInvite('#friends='+id))throw Error('Invalid tree')
- return bot&&/^[A-Za-z0-9_]{5,32}bot$/i.test(bot)&&bot.length<=32?'https://t.me/'+bot+'?startapp=friends_'+id:origin+'/#friends='+id
+ return miniAppLink(bot,'friends_'+id)
 }
 
 export function answerArtwork(question:number,choice:number){
