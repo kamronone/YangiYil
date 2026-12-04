@@ -40,7 +40,7 @@ en:[
 }
 export function quizScore(a:readonly number[],b:readonly number[]){if(a.length!==10||b.length!==10)throw Error('Invalid quiz');return a.reduce((n,v,i)=>n+Number(v===b[i]),0)}
 
-export function rankPosition(score:number,index:number){const y=76-Math.max(0,Math.min(10,score))*4.9;const offset=(index%2?1:-1)*(7+(Math.floor(index/2)%3)*7);return {x:50+offset*Math.max(.35,Math.min(1,(y-15)/45)),y}}
+export function rankPosition(score:number,index:number){const y=76-Math.max(0,Math.min(10,score))*4.9;const offset=(index%2?1:-1)*(4+(Math.floor(index/2)%5)*4);return {x:50+offset*Math.max(.35,Math.min(1,(y-15)/45)),y}}
 
 
 export function friendShareLink(id:string,bot:string){
@@ -59,14 +59,18 @@ export function answerArtwork(question:number,choice:number){
 
  // Sorted server results fill distinct branch slots, in descending rank order.
 export const friendPageSize=10
-const friendSlots=[[50,24],[41,36],[59,36],[34,49],[50,49],[66,49],[27,64],[42,64],[58,64],[73,64]] as const
 const friendColors=['red','gold','green','blue'] as const
 export function friendOrnaments<T extends {id:string;score:number}>(results:readonly T[],page=0){
  const pageCount=Math.max(1,Math.ceil(results.length/friendPageSize))
  const index=Math.min(pageCount-1,Math.max(0,Number.isFinite(page)?Math.floor(page):0))
- const items=results.slice(index*friendPageSize,(index+1)*friendPageSize).map((result,i)=>({
-  result,rank:index*friendPageSize+i+1,x:friendSlots[i][0],y:friendSlots[i][1],kind:friendColors[(index*friendPageSize+i)%friendColors.length]
- }))
+ const levels=new Map<number,number>()
+ const items=results.slice(index*friendPageSize,(index+1)*friendPageSize).map((result,i)=>{
+  const level=Math.max(0,Math.min(10,result.score)),slot=levels.get(level)??0;levels.set(level,slot+1)
+  const {x,y}=rankPosition(level,slot)
+  // Spread identical scores within the same branch band; keep a strict height ordering across scores.
+  const bandOffset=(Math.floor(slot/6))*1.3
+  return {result,rank:index*friendPageSize+i+1,x,y:y+bandOffset,kind:friendColors[(index*friendPageSize+i)%friendColors.length]}
+ })
  return {items,page:index,pageCount}
 }
 
@@ -82,4 +86,10 @@ export function friendView(tree:{is_owner:boolean;my_score:number|null}|null):'i
 export function scoreSummary(score:number){
  if(!Number.isInteger(score)||score<0||score>10)throw Error('Invalid score')
  return {correct:score,incorrect:10-score,percent:score*10}
+}
+
+// A branch measures correct answers, independently of leaderboard rank.
+export function branchLevel(score:number){return scoreSummary(score).correct}
+export function branchTitle(score:number):'base'|'middle'|'high'|'star'{
+ const n=branchLevel(score);return n===10?'star':n>=7?'high':n>=4?'middle':'base'
 }
