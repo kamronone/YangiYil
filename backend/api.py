@@ -1,7 +1,7 @@
 import os
 import secrets
 from datetime import date
-from uuid import UUID
+from uuid import UUID, uuid5, NAMESPACE_URL
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -13,6 +13,35 @@ router=APIRouter(prefix="/api",dependencies=[Depends(current_user)])
 
 class Text(BaseModel):
     body: str = Field(min_length=1,max_length=200)
+    request_id: UUID | None = None
+
+class LegacyWish(BaseModel):
+    body: str = Field(min_length=1,max_length=200)
+    occurrence: int = Field(ge=0,le=100000)
+
+class WishImport(BaseModel):
+    items: list[LegacyWish] = Field(min_length=1,max_length=20)
+
+def wish_key(user,kind,value):
+    return uuid5(NAMESPACE_URL,f"yangiyil:wishes:{user}:{kind}:{value}")
+
+def lock_wishes(conn,user):
+    if conn.execute("SELECT id FROM users WHERE id=%s FOR UPDATE",(user,)).fetchone() is None:
+        raise HTTPException(401,"Authentication required")
+
+def insert_wish(conn,user,body,wish_id=None):
+    if wish_id is not None:
+        existing=conn.execute("SELECT id,body,created_at FROM wishes WHERE id=%s AND user_id=%s",(wish_id,user)).fetchone()
+        if existing is not None:
+            if existing["body"]!=body:
+                raise HTTPException(409,"Wish request already used")
+            return existing
+    count=conn.execute("SELECT count(*) AS n FROM wishes WHERE user_id=%s",(user,)).fetchone()["n"]
+    if count>=200:
+        raise HTTPException(409,"Wish limit reached")
+    if wish_id is None:
+        return conn.execute("INSERT INTO wishes(user_id,body) VALUES (%s,%s) RETURNING id,body,created_at",(user,body)).fetchone()
+    return conn.execute("INSERT INTO wishes(id,user_id,body) VALUES (%s,%s,%s) RETURNING id,body,created_at",(wish_id,user,body)).fetchone()
 
 class Letter(BaseModel):
     letter: str = Field(min_length=1,max_length=4000)
@@ -42,16 +71,28 @@ def cipher():
 
 @router.get("/wishes")
 def wishes(user=Depends(current_user),conn=Depends(connection)):
-    return conn.execute("SELECT id,body,created_at FROM wishes WHERE user_id=%s ORDER BY created_at DESC LIMIT 200",(user,)).fetchall()
+    return conn.execute("SELECT id,body,created_at FROM wishes WHERE user_id=%s ORDER BY created_at DESC,id DESC LIMIT 200",(user,)).fetchall()
 
 @router.post("/wishes",status_code=201)
 def add_wish(data:Text,user=Depends(current_user),conn=Depends(connection)):
-    row=conn.execute("INSERT INTO wishes(user_id,body) VALUES (%s,%s) RETURNING id,body,created_at",(user,clean(data.body))).fetchone()
+    lock_wishes(conn,user)
+    key=wish_key(user,"request",data.request_id) if data.request_id else None
+    row=insert_wish(conn,user,clean(data.body),key)
     conn.commit()
     return row
 
+@router.post("/wishes/import")
+def import_wishes(data:WishImport,user=Depends(current_user),conn=Depends(connection)):
+    lock_wishes(conn,user)
+    items=[(clean(item.body),item.occurrence) for item in data.items]
+    for body,occurrence in items:
+        insert_wish(conn,user,body,wish_key(user,"legacy",str(occurrence)+":"+body))
+    conn.commit()
+    return {"processed":len(items)}
+
 @router.delete("/wishes/{wish_id}",status_code=204)
 def delete_wish(wish_id:UUID,user=Depends(current_user),conn=Depends(connection)):
+    lock_wishes(conn,user)
     if not conn.execute("DELETE FROM wishes WHERE id=%s AND user_id=%s",(wish_id,user)).rowcount:
         raise HTTPException(404,"Not found")
     conn.commit()
