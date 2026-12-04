@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from backend.auth import digest, current_user
 from backend.db import connection
 from backend.security import reserve_auth
+from backend.avatars import avatars_enabled,safe_photo_url
 
 router=APIRouter(prefix="/api/friends")
 Answer=Annotated[int,Field(strict=True,ge=0,le=3)]
@@ -18,6 +19,10 @@ class Quiz(BaseModel):
 
 class Attempt(Quiz):
     attempt_id:UUID
+    share_avatar:bool=False
+
+class AvatarConsent(BaseModel):
+    share_avatar:bool=False
 
 def score_answers(expected,actual):
     if len(expected)!=10 or len(actual)!=10:
@@ -35,7 +40,19 @@ def read_tree(conn,tree_id,user):
     if row is None: raise HTTPException(404,"Tree not found")
     results=conn.execute("SELECT id,nickname,score FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL ORDER BY score DESC,created_at,id LIMIT 100",(tree_id,)).fetchall()
     mine=conn.execute("SELECT score FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
-    return {**row,"results":results,"my_score":mine["score"] if mine else None}
+    enabled=avatars_enabled()
+    mine_share=False
+    can_share=False
+    if enabled:
+        photos=conn.execute("""SELECT r.id,u.telegram_photo_url FROM friend_results r
+            JOIN users u ON u.id=r.participant_user_id WHERE r.tree_id=%s AND r.share_avatar""",(tree_id,)).fetchall()
+        by_id={p["id"]:safe_photo_url(p["telegram_photo_url"]) for p in photos}
+        results=[{**r,"avatar_url":by_id.get(r["id"])} for r in results]
+        profile=conn.execute("SELECT telegram_photo_url FROM users WHERE id=%s",(user,)).fetchone()
+        can_share=bool(profile and safe_photo_url(profile["telegram_photo_url"]))
+        consent=conn.execute("SELECT share_avatar FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
+        mine_share=bool(consent and consent["share_avatar"])
+    return {**row,"results":results,"my_score":mine["score"] if mine else None,"avatars_enabled":enabled,"can_share_avatar":can_share,"my_avatar_shared":mine_share}
 
 @router.get("/me")
 def my_tree(user=Depends(current_user),conn=Depends(connection)):
@@ -69,8 +86,21 @@ def attempt(tree_id:UUID,data:Attempt,user=Depends(current_user),conn=Depends(co
     score=score_answers(tree["answers"],data.answers)
     row=conn.execute("INSERT INTO friend_results(tree_id,attempt_id,nickname,score,participant_user_id) VALUES (%s,%s,%s,%s,%s) ON CONFLICT(tree_id,attempt_id) DO NOTHING RETURNING id,score",(tree_id,data.attempt_id,data.nickname,score,user)).fetchone()
     if row is None: raise HTTPException(409,"Attempt identifier already used")
+    if avatars_enabled() and data.share_avatar:
+        conn.execute("UPDATE friend_results SET share_avatar=true WHERE id=%s AND participant_user_id=%s",(row["id"],user))
     conn.commit()
     return row
+
+@router.put("/trees/{tree_id}/avatar")
+def update_avatar(tree_id:UUID,data:AvatarConsent,user=Depends(current_user),conn=Depends(connection)):
+    if not avatars_enabled():
+        raise HTTPException(503,"Avatars not enabled")
+    reserve_auth("friends:avatar",conn,60)
+    row=conn.execute("UPDATE friend_results SET share_avatar=%s WHERE tree_id=%s AND participant_user_id=%s RETURNING id",(data.share_avatar,tree_id,user)).fetchone()
+    if row is None:
+        raise HTTPException(404,"Not found")
+    conn.commit()
+    return read_tree(conn,tree_id,user)
 
 @router.delete("/trees/{tree_id}",status_code=204)
 def delete_tree(tree_id:UUID,user=Depends(current_user),conn=Depends(connection)):

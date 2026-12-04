@@ -12,6 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from backend.db import connection
 from backend.security import auth_budget
+from backend.avatars import avatars_enabled,safe_photo_url
 
 router = APIRouter(prefix="/api/auth")
 bearer = HTTPBearer(auto_error=False)
@@ -76,6 +77,8 @@ def telegram_login(data: TelegramLogin, conn=Depends(connection)):
         raise HTTPException(401,"Authorization already used; reopen Telegram")
     name = user["first_name"].strip()[:100] or "Telegram"
     row = conn.execute("INSERT INTO users(telegram_id,display_name) VALUES (%s,%s) ON CONFLICT(telegram_id) DO UPDATE SET display_name=EXCLUDED.display_name RETURNING id", (user["id"],name)).fetchone()
+    if avatars_enabled():
+        conn.execute("UPDATE users SET telegram_photo_url=%s WHERE id=%s",(safe_photo_url(user.get("photo_url")),row["id"]))
     token = secrets.token_urlsafe(32)
     expires = datetime.now(timezone.utc)+timedelta(hours=12)
     conn.execute("INSERT INTO sessions(token_hash,user_id,expires_at,telegram_authenticated) VALUES (%s,%s,%s,true)", (digest(token),row["id"],expires))

@@ -9,3 +9,5 @@ describe('friend live refresh',()=>{
  it('only counts new IDs, not score or rank changes',()=>{expect(addedFriends([a],[b,a])).toBe(1);expect(addedFriends([a,b],[b,{...a,score:8}])).toBe(0);expect(addedFriends([a,b],[a])).toBe(0)})
  it('preserves unchanged snapshots and detects all displayed changes',()=>{expect(sameFriendTree(tree,{...tree,results:[{...a}]})).toBe(true);expect(sameFriendTree(tree,{...tree,results:[b,a]})).toBe(false);expect(sameFriendTree(tree,{...tree,my_score:0})).toBe(false);expect(sameFriendTree(tree,{...tree,results:[{...a,nickname:'New'}]})).toBe(false)})
 })
+
+it('detects avatar changes and consent revocation',()=>{expect(sameFriendTree(tree,{...tree,results:[{...a,avatar_url:'https://t.me/i/userpic/320/a.jpeg'}]})).toBe(false);expect(sameFriendTree({...tree,my_avatar_shared:true},{...tree,my_avatar_shared:false})).toBe(false)})
