@@ -185,3 +185,46 @@ def test_status_requires_friend_game_migration():
     with pytest.raises(HTTPException) as err:
         friends.friends_status(Conn(False))
     assert err.value.status_code==503
+
+
+def test_legacy_player_can_finish_new_quiz_once_without_duplicate(monkeypatch):
+    from backend import friends
+    from uuid import UUID
+    tid=UUID("00000000-0000-4000-8000-000000000001")
+    class Row:
+        def __init__(self,value): self.value=value
+        def fetchone(self): return self.value
+    class Conn:
+        def __init__(self):
+            self.progress=None
+            self.result={"score":0}
+            self.updates=0
+        def execute(self,sql,params):
+            if "SELECT answers,owner_user_id" in sql: return Row({"answers":[0]*10,"owner_user_id":"owner"})
+            if "SELECT score FROM friend_results" in sql: return Row(self.result)
+            if "SELECT guesses" in sql: return Row(self.progress)
+            if "INSERT INTO friend_game_progress" in sql:
+                if self.progress is None: self.progress={"guesses":[],"nickname":params[2],"attempt_id":"new"}
+                return Row(None)
+            if "UPDATE friend_results SET score" in sql:
+                self.result["score"]=params[0]
+                self.updates+=1
+                return Row(None)
+            if "UPDATE friend_game_progress" in sql:
+                self.progress["guesses"]=list(params[0])
+                return Row(None)
+            raise AssertionError(sql)
+        def commit(self): pass
+    monkeypatch.setattr(friends,"reserve_auth",lambda *a:None)
+    conn=Conn()
+    assert friends.game_start(tid,friends.GameStart(nickname="Guest"),"guest",conn)["complete"]
+    assert conn.progress is None
+    data=friends.GameStart(nickname="Guest",replay_legacy=True)
+    assert friends.game_start(tid,data,"guest",conn)["answered"]==0
+    for i in range(10):
+        result=friends.game_answer(tid,friends.GameAnswer(question=i,choice=0),"guest",conn)
+        if i<9: assert conn.result["score"]==0 and conn.updates==0
+    assert result["complete"] and conn.result["score"]==10 and conn.updates==1
+    assert friends.game_start(tid,data,"guest",conn)==result
+    assert friends.game_answer(tid,friends.GameAnswer(question=9,choice=0),"guest",conn)==result
+    assert conn.updates==1
