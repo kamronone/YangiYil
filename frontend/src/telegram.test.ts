@@ -28,8 +28,13 @@ describe('Guest fullscreen',()=>{
  })
 })
 
-import {bellMelody,noteFrequency} from './guestAudio'
-describe('Guest holiday music',()=>{
- it('uses valid MIDI pitches and positive beat lengths',()=>{expect(bellMelody.length).toBeGreaterThan(40);expect(bellMelody.every(([pitch,beats])=>(pitch===0||pitch>=60&&pitch<=72)&&beats>0)).toBe(true)})
- it('tunes notes with standard A440',()=>{expect(noteFrequency(69)).toBe(440);expect(noteFrequency(81)).toBe(880)})
+import {playGuestMusic} from './guestAudio'
+describe('Guest native music',()=>{
+ it('invokes play synchronously and reports actual playback',async()=>{
+  let called=false
+  const audio={paused:true,play:()=>{called=true;audio.paused=false;return Promise.resolve()}}
+  const p=playGuestMusic(audio);expect(called).toBe(true);expect(await p).toBe(true)
+ })
+ it('does not report sound when playback remains paused',async()=>expect(await playGuestMusic({paused:true,play:()=>Promise.resolve()})).toBe(false))
+ it('propagates rejected playback for the visible error state',async()=>{await expect(playGuestMusic({paused:true,play:()=>Promise.reject(Error('blocked'))})).rejects.toThrow('blocked')})
 })
