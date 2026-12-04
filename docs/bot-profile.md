@@ -1,0 +1,2 @@
+# Bot profile
+Explicit one-time Preview operation: node backend/bot_profile.mjs --apply. Uses the existing server-side token, verifies getMe identity, sets default Uzbek and ru/uz/en name, descriptions and /start command, verifies readback. Does not change webhook, menu URL, database or application version. No public mutation route. Normal builds never invoke this script. Profile photo and description media are separate operations.
