@@ -78,6 +78,7 @@ def read_tree(conn,tree_id,user):
         can_share=bool(profile and safe_photo_url(profile["telegram_photo_url"]))
         consent=conn.execute("SELECT share_avatar FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
         mine_share=bool(consent and consent["share_avatar"])
+    results=[dict(r) for r in results]
     for r in results:
         first=r["score"]
         second=r.pop("retry_score",None)
