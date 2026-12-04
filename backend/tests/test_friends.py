@@ -108,3 +108,80 @@ def test_climb_game_commits_each_guess_and_final_score(monkeypatch):
     assert friends.game_start(tid,friends.GameStart(nickname="Guest"),"guest",conn)["complete"]
     with pytest.raises(HTTPException) as e: friends.game_start(tid,friends.GameStart(nickname="Owner"),"owner",conn)
     assert e.value.status_code==403
+
+
+def test_two_friends_keep_separate_progress_and_rank(monkeypatch):
+    from backend import friends
+    from uuid import UUID
+    from fastapi import HTTPException
+    tid=UUID("00000000-0000-4000-8000-000000000001")
+    class Rows:
+        def __init__(self,value): self.value=value
+        def fetchone(self): return self.value
+        def fetchall(self): return self.value
+    class Conn:
+        def __init__(self):
+            self.progress={}
+            self.results={}
+        def execute(self,sql,params):
+            if "SELECT answers,owner_user_id" in sql:
+                return Rows({"answers":[0]*10,"owner_user_id":"owner"})
+            if "SELECT id,nickname,owner_user_id" in sql:
+                return Rows({"id":tid,"nickname":"Owner","is_owner":params[0]=="owner"})
+            if "SELECT id,nickname,score" in sql:
+                return Rows(sorted(self.results.values(),key=lambda r:-r["score"]))
+            if "SELECT score FROM friend_results" in sql or "SELECT id,score" in sql:
+                return Rows(self.results.get(params[1]))
+            if "SELECT count" in sql:
+                assert "participant_user_id IS NOT NULL" in sql
+                return Rows({"n":len(self.results)})
+            if "INSERT INTO friend_game_progress" in sql:
+                self.progress.setdefault(params[1],{"guesses":[],"nickname":params[2],"attempt_id":params[1]+"-attempt"})
+                return Rows(None)
+            if "SELECT guesses" in sql:
+                return Rows(self.progress.get(params[1]))
+            if "UPDATE friend_game_progress" in sql:
+                self.progress[params[2]]["guesses"]=list(params[0])
+                return Rows(None)
+            if "INSERT INTO friend_results" in sql:
+                assert params[4] not in self.results
+                self.results[params[4]]={"id":params[1],"nickname":params[2],"score":params[3]}
+                return Rows(None)
+            raise AssertionError(sql)
+        def commit(self): pass
+    monkeypatch.setattr(friends,"reserve_auth",lambda *a:None)
+    monkeypatch.setattr(friends,"avatars_enabled",lambda:False)
+    conn=Conn()
+    for user in ("alice","bob"):
+        assert friends.game_start(tid,friends.GameStart(nickname=user),user,conn)["answered"]==0
+    for q in range(10):
+        a=friends.game_answer(tid,friends.GameAnswer(question=q,choice=0),"alice",conn)
+        b=friends.game_answer(tid,friends.GameAnswer(question=q,choice=1),"bob",conn)
+        assert a["correct"]==q+1 and b["correct"]==0
+        assert set(a)=={"answered","correct","feedback","complete"}
+    assert a["complete"] and b["complete"]
+    for user,score,rank in (("alice",10,1),("bob",0,2)):
+        v=friends.read_tree(conn,tid,user)
+        assert v["my_score"]==score and v["my_rank"]==rank
+        assert not v["is_owner"] and "answers" not in v
+    owner=friends.read_tree(conn,tid,"owner")
+    assert owner["is_owner"] and owner["my_score"] is None
+    assert [r["score"] for r in owner["results"]]==[10,0]
+    assert len(conn.results)==2
+    with pytest.raises(HTTPException) as err:
+        friends.game_start(tid,friends.GameStart(nickname="Owner"),"owner",conn)
+    assert err.value.status_code==403
+
+def test_status_requires_friend_game_migration():
+    from backend import friends
+    from fastapi import HTTPException
+    class Conn:
+        def __init__(self,ready): self.ready=ready
+        def execute(self,sql):
+            assert "friend_game_progress" in sql and "guesses" in sql
+            return self
+        def fetchone(self): return {"ready":self.ready}
+    assert friends.friends_status(Conn(True))=={"status":"ready"}
+    with pytest.raises(HTTPException) as err:
+        friends.friends_status(Conn(False))
+    assert err.value.status_code==503
