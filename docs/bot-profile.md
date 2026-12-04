@@ -1,2 +1,2 @@
 # Bot profile
-Explicit one-time Preview operation: node backend/bot_profile.mjs --apply. Uses the existing server-side token, verifies getMe identity, sets default Uzbek and ru/uz/en name, descriptions and /start command, verifies readback. Does not change webhook, menu URL, database or application version. No public mutation route. Normal builds never invoke this script. Profile photo and description media are separate operations.
+Default, Uzbek and English Telegram client language settings use Uzbek profile text. Russian retains Russian profile text. Explicit one-off Preview operation: node backend/bot_profile.mjs --apply. Verifies bot identity and API readback; does not modify menu URL, webhook, database or app language. Normal builds never invoke it.
