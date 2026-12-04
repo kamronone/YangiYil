@@ -201,3 +201,22 @@
 .quiz-attempt-history>div{display:flex;justify-content:space-between;gap:10px}.quiz-attempt-history small{opacity:.8}
 .quiz-attempt-label{display:block;font-size:11px;font-weight:500;white-space:normal;line-height:1.4;opacity:.85}
 .guest-result-bauble:has(img[src="/ornaments/star.svg"]),.climb-player:has(img[src="/ornaments/star.svg"]){z-index:2;filter:drop-shadow(0 0 9px #ffe197)}
+
+/* A real apex topper; garland wires and hooks share the same normalized coordinates. */
+.quiz-tree-decorations{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:visible}
+.quiz-tree-garland{position:absolute;inset:0;width:100%;height:100%;display:block}
+.quiz-hanging-ornament{position:absolute;display:grid;place-items:center;width:9%;height:11%;transform:translate(-50%,-5%);filter:drop-shadow(0 2px 3px #061b13aa);animation:quiz-toy-appear .42s ease-out both}
+.quiz-hanging-ornament img{width:100%;height:100%;object-fit:contain;display:block}
+.quiz-apex-star{position:absolute;width:17%;aspect-ratio:1;transform:translate(-50%,-88%);display:grid;place-items:center;filter:drop-shadow(0 0 8px #ffce63);animation:quiz-star-appear .65s ease-out both}
+.tree-gold-star{position:relative;display:block;width:100%;aspect-ratio:1;isolation:isolate;filter:drop-shadow(0 1px 2px #9f6118)}
+.tree-gold-star:before,.tree-gold-star i,.tree-gold-star b{position:absolute;content:'';inset:0;clip-path:polygon(50% 0%,62% 34%,98% 36%,70% 58%,80% 94%,50% 73%,20% 94%,30% 58%,2% 36%,38% 34%)}
+.tree-gold-star:before{background:linear-gradient(140deg,#fff9d7 7%,#ffcf62 38%,#b77a1e 63%,#ffebaa 92%)}
+.tree-gold-star i{inset:5%;background:conic-gradient(from -18deg at 50% 49%,#fff4b4 0deg,#d39424 36deg,#ffde7a 72deg,#a86618 108deg,#fff1ad 144deg,#d99526 180deg,#ffe49b 216deg,#a76518 252deg,#ffe8a2 288deg,#c88c28 324deg,#fff4b4 360deg)}
+.tree-gold-star b{inset:19%;background:radial-gradient(circle at 50% 50%,#fffbe0 0%,#fff5c455 26%,transparent 65%)}
+.climb-tree,.guest-shell .climb-tree,.guest-shell .guest-finished .friends-scene,.friends-board .friends-scene{margin-top:20px;overflow:visible}
+.friends-scene .board-apex-star{width:16%;aspect-ratio:1;min-height:0;height:auto;transform:translate(-50%,-88%);animation:none;filter:drop-shadow(0 0 8px #ffd77e);z-index:3}
+.friends-scene .board-apex-star .tree-gold-star{width:100%}
+@keyframes quiz-toy-appear{from{opacity:0;transform:translate(-50%,-20%) scale(.5)}to{opacity:1;transform:translate(-50%,-5%) scale(1)}}
+@keyframes quiz-star-appear{from{opacity:0;transform:translate(-50%,-88%) scale(.5)}to{opacity:1;transform:translate(-50%,-88%) scale(1)}}
+@media(prefers-reduced-motion:reduce){.quiz-apex-star,.quiz-hanging-ornament{animation:none}}
+:root[data-motion=off] .quiz-apex-star,:root[data-motion=off] .quiz-hanging-ornament{animation:none}
