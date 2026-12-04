@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import io
+import logging
 import os
 import re
 import time
@@ -18,6 +19,7 @@ from backend.db import connection
 from backend.security import reserve_auth
 
 router=APIRouter(prefix="/api/share")
+logger=logging.getLogger(__name__)
 TTL=3600
 ORIGIN="https://yangiyil-preview.vercel.app"
 COPY={
@@ -131,10 +133,13 @@ def prepare(tid:UUID,data:Prepare,user=Depends(current_user),conn=Depends(connec
     try:
         r=httpx.post("https://api.telegram.org/bot"+token+"/savePreparedInlineMessage",json=payload,timeout=8,follow_redirects=False)
         body=r.json()
-        if r.status_code!=200 or body.get("ok") is not True: raise ValueError()
+        if r.status_code!=200 or body.get("ok") is not True:
+            logger.warning("Prepared Telegram invitation rejected: status=%s",r.status_code)
+            raise ValueError()
         result=body["result"]
         if not isinstance(result["id"],str) or not result["id"] or len(result["id"])>256: raise ValueError()
-    except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError):
+    except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError) as exc:
+        logger.warning("Prepared Telegram invitation failed: %s",type(exc).__name__)
         raise HTTPException(503,"Telegram sharing unavailable") from None
     return {"id":result["id"]}
 
