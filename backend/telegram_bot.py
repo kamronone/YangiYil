@@ -28,6 +28,10 @@ def config():
     secret=os.getenv("TELEGRAM_WEBHOOK_SECRET","")
     bot=os.getenv("TELEGRAM_BOT_USERNAME","").removeprefix("@")
     origin=os.getenv("YANGIYIL_PUBLIC_ORIGIN","").rstrip("/")
+    if not origin and os.getenv("VERCEL_ENV")=="preview":
+        host=os.getenv("VERCEL_URL","")
+        if re.fullmatch(r"[a-z0-9-]+\.vercel\.app",host):
+            origin="https://"+host
     url=urlsplit(origin)
     if os.getenv("TELEGRAM_WEBHOOK_ENABLED")!="true" or not SECRET.fullmatch(secret) or not BOT_NAME.fullmatch(bot) or url.scheme!="https" or not url.hostname or url.username or url.password or url.path or url.query or url.fragment:
         raise HTTPException(503,"Bot not configured")
