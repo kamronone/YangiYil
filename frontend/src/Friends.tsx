@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useState,useRef} from 'react'
 import type {Lang} from './i18n'
 import {api,ApiError,telegram,miniAppLink} from './api'
 import type {TelegramSession} from './api'
@@ -6,8 +6,8 @@ import {questions,friendOrnaments,answerArtwork} from './friendQuiz'
 import {Mascot} from './HolidayArt'
 import FriendCard from './FriendCard'
 import {avatarInitials,friendCardText,friendTelegramShare} from './friendPresentation'
-type Result={id:string;nickname:string;score:number}
-type Tree={id:string;nickname:string;results:Result[];is_owner:boolean;my_score:number|null}
+import {addedFriends,friendPollDelay,sameFriendTree} from './friendLive'
+import type {FriendResult as Result,FriendTree as Tree} from './friendLive'
 const copy={
 ru:{title:'Ёлка друзей',intro:'Кто знает тебя лучше всех?',name:'Имя или псевдоним',start:'Создать свою ёлку',play:'Начать тест',q:'Вопрос',next:'Далее',publish:'Опубликовать ёлку',practice:'Попробовать на этом устройстве',local:'Локальная игра — без ссылки и общего рейтинга.',privacy:'Имя и результат увидят все, у кого есть ссылка. Не указывайте личные данные.',share:'Поделиться в Telegram',link:'Ссылка на ёлку',copied:'Ссылка скопирована',copy:'Копировать',ranking:'Рейтинг друзей',empty:'Пока никто не прошёл тест.',failed:'Сервис недоступен. Ответы сохранены в этом окне, можно повторить или попробовать локально.',full:'Ёлка заполнена.',missing:'Ёлка не найдена или удалена.',remove:'Удалить свою ёлку',confirm:'Удалить ёлку и все её результаты?',owner:'Моя ёлка',refresh:'Обновить',result:'Совпадений',restart:'Ещё раз',saved:'Ключ владельца хранится в этом браузере.',unavailable:'Не удалось сохранить ключ владельца. Не закрывайте страницу, пока не удалите ёлку или не скопируете ссылку.',done:'Готово'},
 uz:{title:'Doʻstlar archasi',intro:'Sizni kim yaxshiroq biladi?',name:'Ism yoki taxallus',start:'Archa yaratish',play:'Testni boshlash',q:'Savol',next:'Keyingi',publish:'Archani ulashish',practice:'Shu qurilmada sinash',local:'Mahalliy oʻyin — havola va umumiy reyting yoʻq.',privacy:'Havolasi borlar ism va natijani koʻradi. Shaxsiy maʼlumot kiritmang.',share:'Telegram orqali ulashish',link:'Archa havolasi',copied:'Havola nusxalandi',copy:'Nusxalash',ranking:'Doʻstlar reytingi',empty:'Hali hech kim testni oʻtmadi.',failed:'Xizmat ishlamayapti. Javoblar shu oynada saqlanadi, qayta urining yoki mahalliy sinang.',full:'Archa toʻldi.',missing:'Archa topilmadi yoki oʻchirilgan.',remove:'Archani oʻchirish',confirm:'Archa va barcha natijalar oʻchirilsinmi?',owner:'Mening archam',refresh:'Yangilash',result:'Mos javoblar',restart:'Yana bir marta',saved:'Egasi kaliti shu brauzerda saqlanadi.',unavailable:'Kalit saqlanmadi. Archani oʻchirmaguncha oynani yopmang.',done:'Tayyor'},
@@ -27,12 +27,71 @@ export default function Friends({lang,invite,session}:{lang:Lang;invite:string;s
  const [notice,setNotice]=useState('')
  const [selected,setSelected]=useState<Result|null>(null)
  const [boardPage,setBoardPage]=useState(0)
+ const [liveState,setLiveState]=useState<'ok'|'retry'|'missing'>('ok')
+ const [newFriends,setNewFriends]=useState(0)
+ const seenTree=useRef<Tree|null>(null)
+ const liveLabels={
+ ru:{retry:'Не удалось обновить рейтинг. Повторим автоматически.',missing:'Эта ёлка больше недоступна.',newFriends:'Новые друзья',dismiss:'Закрыть'},
+ uz:{retry:'Reyting yangilanmadi. Avtomatik qayta urinamiz.',missing:'Bu archa endi mavjud emas.',newFriends:'Yangi doʻstlar',dismiss:'Yopish'},
+ en:{retry:'Could not refresh the ranking. Retrying automatically.',missing:'This tree is no longer available.',newFriends:'New friends',dismiss:'Close'}
+ }[lang]
+ const treeId=tree?.id
+ useEffect(()=>{
+  const previous=seenTree.current
+  seenTree.current=tree
+  if(!tree||previous?.id!==tree.id){setNewFriends(0);setLiveState('ok');return}
+  if(tree.is_owner){const count=addedFriends(previous.results,tree.results);if(count)setNewFriends(n=>n+count)}
+  setSelected(old=>old?tree.results.find(r=>r.id===old.id)??null:null)
+ },[tree])
+ useEffect(()=>{
+  if(phase!=='board'||!treeId||busy)return
+  let active=true,inFlight=false,stopped=false,failures=0
+  let timer:number|undefined
+  let nextAllowed=0
+  const clear=()=>{if(timer!==undefined){window.clearTimeout(timer);timer=undefined}}
+  const visible=()=>document.visibilityState==='visible'&&navigator.onLine
+  function schedule(delay:number){
+   clear()
+   if(active&&!stopped&&!inFlight&&visible())timer=window.setTimeout(()=>{timer=undefined;void poll()},delay)
+  }
+  async function poll(){
+   if(!active||stopped||inFlight||!visible())return
+   if(Date.now()<nextAllowed){schedule(nextAllowed-Date.now());return}
+   inFlight=true
+   let status:number|undefined
+   try{
+    const next=await api<Tree>('/api/friends/trees/'+treeId,token)
+    if(!active)return
+    failures=0
+    setTree(old=>old?.id===next.id?(sameFriendTree(old,next)?old:next):old)
+    setResult(next.my_score)
+    setLiveState('ok')
+   }catch(e){
+    if(!active)return
+    status=e instanceof ApiError?e.status:undefined
+    if(status===401){stopped=true;return}
+    if(status===404){stopped=true;setLiveState('missing');return}
+    failures++
+    setLiveState('retry')
+   }finally{
+    inFlight=false
+    if(active&&!stopped){const delay=friendPollDelay(failures,Math.random(),status);nextAllowed=Date.now()+delay;schedule(delay)}
+   }
+  }
+  function resume(){if(!visible()){clear();return}schedule(Math.max(0,nextAllowed-Date.now()))}
+  nextAllowed=Date.now()+friendPollDelay(0,Math.random())
+  schedule(nextAllowed-Date.now())
+  document.addEventListener('visibilitychange',resume)
+  window.addEventListener('online',resume)
+  window.addEventListener('offline',resume)
+  return()=>{active=false;clear();document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);window.removeEventListener('offline',resume)}
+ },[phase,treeId,busy,token])
  const board=friendOrnaments(tree?.results??[],boardPage)
  const boardLabels={ru:{prev:'Предыдущие друзья',next:'Следующие друзья',count:'Друзей',hint:'Нажмите на игрушку, чтобы увидеть результат.'},uz:{prev:'Oldingi doʻstlar',next:'Keyingi doʻstlar',count:'Doʻstlar',hint:'Natijani koʻrish uchun oʻyinchoqni bosing.'},en:{prev:'Previous friends',next:'Next friends',count:'Friends',hint:'Tap an ornament to see the result.'}}[lang]
  useEffect(()=>{setBoardPage(0);setSelected(null)},[tree?.id])
  const own=tree?.is_owner===true
  function fail(e:unknown){setError(e instanceof ApiError&&e.status===404?t.missing:e instanceof ApiError&&e.status===409?t.full:({ru:'Не удалось выполнить запрос. Попробуйте ещё раз.',uz:'Soʻrov bajarilmadi. Qayta urining.',en:'Request failed. Try again.'})[lang])}
- async function refresh(id?:string){const v=await api<Tree|null>(id?'/api/friends/trees/'+id:invite?'/api/friends/trees/'+invite:'/api/friends/me',token);setTree(v);setResult(v?.my_score??null);setPhase(v?'board':'intro')}
+ async function refresh(id?:string){const v=await api<Tree|null>(id?'/api/friends/trees/'+id:invite?'/api/friends/trees/'+invite:'/api/friends/me',token);setTree(v);setResult(v?.my_score??null);setLiveState('ok');setPhase(v?'board':'intro')}
  useEffect(()=>{let alive=true;setBusy(true);api<Tree|null>(invite?'/api/friends/trees/'+invite:'/api/friends/me',token).then(v=>{if(alive){setTree(v);setResult(v?.my_score??null);setPhase(v?'board':'intro')}}).catch(e=>{if(alive)fail(e)}).finally(()=>{if(alive)setBusy(false)});return()=>{alive=false}},[invite,token])
  function begin(next:'owner'|'guest'){if(!name.trim()||busy)return;setMode(next);setAnswers([]);setChoice(null);setError('');setNotice('');setAttemptId(crypto.randomUUID());setPhase('quiz')}
  function advance(){if(choice===null)return;const a=[...answers,choice];setAnswers(a);setChoice(null);if(a.length===10)setPhase('review')}
@@ -47,6 +106,6 @@ export default function Friends({lang,invite,session}:{lang:Lang;invite:string;s
  {phase==='intro'&&!invite&&!busy&&!error&&<section className="panel stack">{nicknameInput}<p className="friends-privacy">{t.privacy}</p><button className="primary" disabled={!name.trim()} onClick={()=>begin('owner')}>{t.start}</button></section>}
  {phase==='intro'&&error&&<button disabled={busy} onClick={()=>void run(async()=>{await refresh()})}>{t.refresh}</button>}{phase==='quiz'&&current&&<section className="panel friends-quiz">{mode!=='owner'&&tree&&<p className="friends-privacy">{({ru:'Отвечайте так, как ответил бы',uz:'Uning nomidan javob bering:',en:'Answer as this person would:'})[lang]} {tree.nickname}</p>}<div className="friends-progress"><strong>{t.q} {answers.length+1}/10</strong><span>{(answers.length+1)*10}%</span></div><div className="friends-progress-track">{q.map((_,i)=><span key={i} className={i<=answers.length?'filled':''}/>)}</div><h2>{current[0]}</h2><div className="friends-options">{current.slice(1).map((v,i)=>{const art=answerArtwork(answers.length,i);return <button key={i} aria-pressed={choice===i} onClick={()=>setChoice(i)}>{art?<span className={'friends-answer-art friends-answer-'+art.kind} aria-hidden="true" style={{backgroundPosition:art.position}}/>:<span className="friends-option-number" aria-hidden="true">{String.fromCharCode(65+i)}</span>}<span className="friends-answer-label">{v}</span></button>})}</div><button className="primary friends-next" disabled={choice===null} onClick={advance}>{t.next}</button></section>}
  {phase==='review'&&<section className="panel stack"><h2>{t.done} · 10/10</h2>{mode==='owner'?<><p className="friends-privacy">{t.privacy}</p><button className="primary" disabled={busy} onClick={()=>void publish()}>{t.publish}</button></>:<button className="primary" disabled={busy} onClick={()=>void finish()}>{t.done}</button>}</section>}
- {phase==='board'&&tree&&<><section className="panel friends-board"><h2>{tree.nickname}</h2><div className="tree wish-tree-scene friends-scene"><img className="wish-tree-image" src="/wish-tree-empty.webp" alt={t.title} width={420} height={388}/>{board.items.map(({result:r,rank,x,y,kind})=><button className={'friends-bauble friends-bauble-'+kind} key={r.id} style={{left:x+'%',top:y+'%'}} onClick={()=>setSelected(r)} aria-label={rank+'. '+r.nickname+' '+r.score+'/10'} aria-pressed={selected?.id===r.id}><img src="/wish-ornament.webp" alt=""/><small>{rank}</small></button>)}</div><div className="wish-tree-toolbar"><span>{boardLabels.count}</span><strong>{tree.results.length}/100</strong></div>{board.pageCount>1&&<div className="wish-pagination"><button type="button" aria-label={boardLabels.prev} disabled={board.page===0} onClick={()=>{setSelected(null);setBoardPage(board.page-1)}}>‹</button><span aria-live="polite">{board.page+1}/{board.pageCount}</span><button type="button" aria-label={boardLabels.next} disabled={board.page===board.pageCount-1} onClick={()=>{setSelected(null);setBoardPage(board.page+1)}}>›</button></div>}{tree.results.length>0&&<p className="wish-tree-hint">{boardLabels.hint}</p>}{selected&&<div className="friends-result" role="status"><strong>{selected.nickname} · {selected.score}/10</strong><button type="button" aria-label={({ru:'Закрыть',uz:'Yopish',en:'Close'})[lang]} onClick={()=>setSelected(null)}>×</button></div>}{result!==null&&<p className="friends-result">{t.result}: <strong>{result}/10</strong></p>}{own&&link&&<div className="stack"><label>{t.link}<input value={link} readOnly onFocus={e=>e.target.select()}/></label><a className="friends-share" href={shareUrl} target="_blank" rel="noopener noreferrer" onClick={e=>{const tg=telegram();if(tg?.initData&&tg.switchInlineQuery&&import.meta.env.VITE_TELEGRAM_INLINE_ENABLED==='true'){e.preventDefault();tg.switchInlineQuery('friends_'+tree.id,['users','groups'])}else if(tg?.initData&&tg.openTelegramLink){e.preventDefault();tg.openTelegramLink(shareUrl)}}}>{t.share}</a><button onClick={()=>void run(async()=>{await navigator.clipboard.writeText(link);setNotice(t.copied)})}>{t.copy}</button></div>}{!own&&result===null&&<div className="stack">{nicknameInput}<p className="friends-privacy">{t.privacy}</p><button className="primary" disabled={busy||!name.trim()} onClick={()=>begin('guest')}>{t.play}</button></div>}{own&&link&&<FriendCard lang={lang} nickname={tree.nickname} count={tree.results.length} link={link}/>}{!own&&result!==null&&link&&<FriendCard lang={lang} nickname={session.display_name} owner={tree.nickname} score={result} count={tree.results.length} link={link}/>}</section><section className="panel"><h2>{t.ranking}</h2>{tree.results.length?tree.results.map((r,i)=><div className="listrow friends-rank" key={r.id}><div className="friends-rank-person"><span className="friends-rank-number">{i+1}</span><span className={'friends-avatar friends-avatar-'+(i%4)} aria-hidden="true">{avatarInitials(r.nickname)}</span><span className="friends-rank-name">{r.nickname}</span></div><strong>{r.score}/10</strong></div>):<p>{t.empty}</p>}<button disabled={busy} onClick={()=>void run(()=>refresh(tree.id))}>{t.refresh}</button></section>{own&&<button className="friends-delete" disabled={busy} onClick={()=>{if(!tree||!window.confirm(t.confirm))return;void run(async()=>{await api('/api/friends/trees/'+tree.id,token,'DELETE');setTree(null);setPhase('intro');setResult(null)})}}>{t.remove}</button>}</>}
+ {phase==='board'&&tree&&<><section className="panel friends-board"><h2>{tree.nickname}</h2><div className="tree wish-tree-scene friends-scene"><img className="wish-tree-image" src="/wish-tree-empty.webp" alt={t.title} width={420} height={388}/>{board.items.map(({result:r,rank,x,y,kind})=><button className={'friends-bauble friends-bauble-'+kind} key={r.id} style={{left:x+'%',top:y+'%'}} onClick={()=>setSelected(r)} aria-label={rank+'. '+r.nickname+' '+r.score+'/10'} aria-pressed={selected?.id===r.id}><img src="/wish-ornament.webp" alt=""/><small>{rank}</small></button>)}</div><div className="wish-tree-toolbar"><span>{boardLabels.count}</span><strong>{tree.results.length}/100</strong></div>{board.pageCount>1&&<div className="wish-pagination"><button type="button" aria-label={boardLabels.prev} disabled={board.page===0} onClick={()=>{setSelected(null);setBoardPage(board.page-1)}}>‹</button><span aria-live="polite">{board.page+1}/{board.pageCount}</span><button type="button" aria-label={boardLabels.next} disabled={board.page===board.pageCount-1} onClick={()=>{setSelected(null);setBoardPage(board.page+1)}}>›</button></div>}{tree.results.length>0&&<p className="wish-tree-hint">{boardLabels.hint}</p>}{selected&&<div className="friends-result" role="status"><strong>{selected.nickname} · {selected.score}/10</strong><button type="button" aria-label={({ru:'Закрыть',uz:'Yopish',en:'Close'})[lang]} onClick={()=>setSelected(null)}>×</button></div>}{result!==null&&<p className="friends-result">{t.result}: <strong>{result}/10</strong></p>}{own&&link&&<div className="stack"><label>{t.link}<input value={link} readOnly onFocus={e=>e.target.select()}/></label><a className="friends-share" href={shareUrl} target="_blank" rel="noopener noreferrer" onClick={e=>{const tg=telegram();if(tg?.initData&&tg.switchInlineQuery&&import.meta.env.VITE_TELEGRAM_INLINE_ENABLED==='true'){e.preventDefault();tg.switchInlineQuery('friends_'+tree.id,['users','groups'])}else if(tg?.initData&&tg.openTelegramLink){e.preventDefault();tg.openTelegramLink(shareUrl)}}}>{t.share}</a><button onClick={()=>void run(async()=>{await navigator.clipboard.writeText(link);setNotice(t.copied)})}>{t.copy}</button></div>}{!own&&result===null&&liveState!=='missing'&&<div className="stack">{nicknameInput}<p className="friends-privacy">{t.privacy}</p><button className="primary" disabled={busy||!name.trim()} onClick={()=>begin('guest')}>{t.play}</button></div>}{own&&link&&<FriendCard lang={lang} nickname={tree.nickname} count={tree.results.length} link={link}/>}{!own&&result!==null&&link&&<FriendCard lang={lang} nickname={session.display_name} owner={tree.nickname} score={result} count={tree.results.length} link={link}/>}</section><section className="panel"><h2>{t.ranking}</h2>{newFriends>0&&<div className="friends-live-new" role="status"><span>{liveLabels.newFriends}: +{newFriends}</span><button type="button" aria-label={liveLabels.dismiss} onClick={()=>setNewFriends(0)}>×</button></div>}{liveState!=='ok'&&<p className="friends-live-status" role="status">{liveLabels[liveState]}</p>}{tree.results.length?tree.results.map((r,i)=><div className="listrow friends-rank" key={r.id}><div className="friends-rank-person"><span className="friends-rank-number">{i+1}</span><span className={'friends-avatar friends-avatar-'+(i%4)} aria-hidden="true">{avatarInitials(r.nickname)}</span><span className="friends-rank-name">{r.nickname}</span></div><strong>{r.score}/10</strong></div>):<p>{t.empty}</p>}<button disabled={busy} onClick={()=>void run(()=>refresh(tree.id))}>{t.refresh}</button></section>{own&&<button className="friends-delete" disabled={busy} onClick={()=>{if(!tree||!window.confirm(t.confirm))return;void run(async()=>{await api('/api/friends/trees/'+tree.id,token,'DELETE');setTree(null);setPhase('intro');setResult(null)})}}>{t.remove}</button>}</>}
  {busy&&<p role="status">…</p>}{error&&<p className="error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  </>}

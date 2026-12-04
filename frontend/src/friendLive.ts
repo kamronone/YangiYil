@@ -1,0 +1,13 @@
+export type FriendResult={id:string;nickname:string;score:number}
+export type FriendTree={id:string;nickname:string;results:FriendResult[];is_owner:boolean;my_score:number|null}
+export function friendPollDelay(failures:number,random:number,status?:number){
+ const base=failures===0?45000:Math.min(300000,60000*2**Math.min(3,Math.max(0,failures-1)))
+ return Math.max(status===429?60000:0,base)+Math.floor(Math.max(0,Math.min(1,random))*15000)
+}
+export function addedFriends(previous:readonly FriendResult[],next:readonly FriendResult[]){
+ const known=new Set(previous.map(r=>r.id))
+ return next.filter(r=>!known.has(r.id)).length
+}
+export function sameFriendTree(a:FriendTree,b:FriendTree){
+ return a.id===b.id&&a.nickname===b.nickname&&a.is_owner===b.is_owner&&a.my_score===b.my_score&&a.results.length===b.results.length&&a.results.every((r,i)=>r.id===b.results[i].id&&r.nickname===b.results[i].nickname&&r.score===b.results[i].score)
+}

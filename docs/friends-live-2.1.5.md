@@ -1,0 +1,2 @@
+# Friends live refresh 2.1.5
+Visible boards poll the existing authenticated endpoint every 45–60 seconds with jitter. Polling pauses while hidden, offline, during quizzes or manual actions, and cleans up on unmount. Failed requests back off, 401/404 stop; no schema changes. Owners get an in-app new participant counter without sending Telegram push messages. The existing shared server rate limit remains; review capacity before public launch. Added helper regression tests. Real device and full build verification remain required.
