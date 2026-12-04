@@ -38,7 +38,7 @@ def score_answers(expected,actual):
 
 @router.get("/status")
 def friends_status(conn=Depends(connection)):
-    row=conn.execute("SELECT count(*)=3 AS ready FROM information_schema.columns WHERE table_schema='public' AND (table_name,column_name) IN (('friend_trees','owner_user_id'),('friend_results','participant_user_id'),('sessions','telegram_authenticated'))").fetchone()
+    row=conn.execute("SELECT count(*)=8 AS ready FROM information_schema.columns WHERE table_schema='public' AND (table_name,column_name) IN (('friend_trees','owner_user_id'),('friend_results','participant_user_id'),('sessions','telegram_authenticated'),('friend_game_progress','tree_id'),('friend_game_progress','user_id'),('friend_game_progress','attempt_id'),('friend_game_progress','nickname'),('friend_game_progress','guesses'))").fetchone()
     if not row or not row["ready"]: raise HTTPException(503,"Friends schema not ready")
     return {"status":"ready"}
 
@@ -91,7 +91,7 @@ def attempt(tree_id:UUID,data:Attempt,user=Depends(current_user),conn=Depends(co
     if existing: return existing
     progress=conn.execute("SELECT 1 FROM friend_game_progress WHERE tree_id=%s AND user_id=%s",(tree_id,user)).fetchone()
     if progress: raise HTTPException(409,"Finish the game already started")
-    count=conn.execute("SELECT count(*) AS n FROM friend_results WHERE tree_id=%s",(tree_id,)).fetchone()["n"]
+    count=conn.execute("SELECT count(*) AS n FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL",(tree_id,)).fetchone()["n"]
     if count>=100: raise HTTPException(409,"Tree is full")
     score=score_answers(tree["answers"],data.answers)
     row=conn.execute("INSERT INTO friend_results(tree_id,attempt_id,nickname,score,participant_user_id) VALUES (%s,%s,%s,%s,%s) ON CONFLICT(tree_id,attempt_id) DO NOTHING RETURNING id,score",(tree_id,data.attempt_id,data.nickname,score,user)).fetchone()
