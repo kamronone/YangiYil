@@ -90,3 +90,62 @@
 .guest-language:focus-within{outline:2px solid var(--gold);outline-offset:2px}
 .guest-sound{padding:0;width:42px;flex:none}.guest-sound[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 .guest-sound-error{flex-basis:100%;font-size:12px;color:var(--muted);margin:0;text-align:right}
+
+/* YangiYil winter portrait: evergreen, warm brass, individual answer rows. */
+.guest-shell{--guest-ink:#f7f0dc;--guest-muted:#b5c9ba;--guest-gold:#e1bf7a;--guest-card:#17392f;--guest-line:#537260;color:var(--guest-ink);background:radial-gradient(ellipse at 50% 25%,#254d3b 0,transparent 54%),#102c26}
+.guest-shell .guest-controls{padding:0 3px 10px}
+.guest-shell .guest-language,.guest-shell .guest-sound{background:#1a3d32;border-color:#567563;color:var(--guest-ink);border-radius:14px}
+.guest-shell .guest-sound[aria-pressed=true]{color:var(--guest-gold);border-color:var(--guest-gold)}
+.guest-shell .climb-game{background:transparent;border:0;border-radius:0;gap:10px;overflow:visible}
+.guest-shell .climb-scene{min-height:0;padding:10px 12px 6px;align-content:start;justify-items:stretch;gap:4px;background:radial-gradient(ellipse at 50% 62%,#39604470,transparent 67%);border:1px solid #bca56d40;border-radius:22px}
+.guest-shell .climb-stars{background-image:radial-gradient(circle,#f1d69b9c 1px,transparent 1.6px),radial-gradient(circle,#c3d5ca70 1px,transparent 1.8px);background-size:79px 73px,103px 97px;opacity:.48;animation:guest-glimmer 5s ease-in-out infinite alternate}
+@keyframes guest-glimmer{from{opacity:.25}to{opacity:.58}}
+.guest-shell .climb-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
+.guest-shell .climb-heading>div:first-child{min-width:0}
+.guest-shell .climb-kicker{display:block;letter-spacing:1.4px;font-size:10px;color:var(--guest-gold);font-weight:650}
+.guest-shell .climb-heading .climb-owner{border:0;padding:0;margin:2px 0 0;text-align:left;background:none;color:var(--guest-ink);font-size:clamp(20px,5.8vw,27px);line-height:1.15;max-width:none;overflow-wrap:anywhere}
+.guest-shell .climb-score{position:static;flex:none;text-align:right;background:none;padding:0;color:var(--guest-gold);border-radius:0}
+.guest-shell .climb-score small{display:block;font-size:10px;color:var(--guest-muted)}
+.guest-shell .climb-score strong{font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+.guest-shell .climb-score strong span{font-size:13px;font-weight:500}
+.guest-shell .climb-tree{width:min(100%,290px,33dvh);align-self:center;justify-self:center;margin:auto}
+.guest-shell .climb-player,.guest-shell .guest-result-bauble{position:absolute;transform:translate(-50%,-7%);display:grid;place-items:center;width:30px;height:36px;filter:drop-shadow(0 2px 3px #071810aa);z-index:2}
+.guest-shell .climb-player img,.guest-shell .guest-result-bauble img{width:100%;height:100%;object-fit:contain;display:block}
+.guest-shell .climb-player{transition:top .6s cubic-bezier(.2,.85,.25,1),left .6s cubic-bezier(.2,.85,.25,1);transform-origin:50% 5%}
+.guest-shell .climb-feedback{bottom:0;background:#e6d7ae;color:#193a2d}
+.guest-shell .climb-feedback.wrong{color:#8f332f}
+.guest-shell .climb-sheet{background:#193b31;color:var(--guest-ink);border:1px solid #bca56d66;border-radius:20px;padding:12px;gap:9px;text-align:left}
+.guest-shell .climb-question-number{font-size:12px;letter-spacing:.45px;font-weight:650;color:var(--guest-gold)}
+.guest-shell .climb-progress{gap:4px}
+.guest-shell .climb-progress span{height:3px;background:#426254}
+.guest-shell .climb-progress .current{background:#e6c77c}
+.guest-shell .climb-progress .correct{background:#8bd0a0}
+.guest-shell .climb-progress .wrong{background:#c27c75}
+.guest-shell .climb-sheet h1{color:var(--guest-ink);font-size:clamp(17px,4.7vw,21px);font-weight:680;line-height:1.3}
+.guest-shell .climb-sheet p,.guest-shell .climb-sheet small,.guest-shell .climb-sheet label{color:var(--guest-muted)}
+.guest-shell .climb-choices{grid-template-columns:1fr;gap:6px}
+.guest-shell .climb-choices button{display:grid;grid-template-columns:38px minmax(0,1fr) 22px;align-items:center;justify-items:start;align-content:center;gap:10px;min-height:48px;padding:5px 10px;border-radius:11px;border:1px solid #5d7966;background:#244a3c;color:var(--guest-ink);text-align:left;font-size:14px;font-weight:600}
+.guest-shell .climb-choices button strong{font-weight:650;overflow-wrap:anywhere}
+.guest-shell .climb-choices .friends-answer-art{width:36px;height:36px}
+.guest-shell .climb-choice-mark{justify-self:end;font-size:11px;color:var(--guest-gold);border:1px solid #bca56d50;border-radius:7px;display:grid;place-items:center;width:22px;height:22px;font-weight:700}
+.guest-shell .climb-choices button.correct{background:#286444;border-color:#96d9a7}
+.guest-shell .climb-choices button.wrong{background:#663b36;border-color:#d49389}
+.guest-shell .climb-choices button.pending{border-color:var(--guest-gold)}
+.guest-shell .climb-sheet .primary{background:#e2c17e;color:#19352b;font-weight:750;border:0}
+.guest-shell .climb-sheet .error{color:#ffb7ad}
+.guest-shell .guest-finished{background:radial-gradient(ellipse at 50% 30%,#315842,#17362e 65%);border:1px solid #bca56d66;border-radius:22px;color:var(--guest-ink)}
+.guest-shell .guest-finished .ux-board-title{text-align:left;padding:2px 4px}
+.guest-shell .guest-finished .ux-board-title span,.guest-shell .guest-completed-note{color:var(--guest-muted)}
+.guest-shell .guest-finished .ux-board-title h1{color:var(--guest-ink)}
+.guest-shell .guest-finished .friend-finale{background:#16362d;border-color:#bca56d66}
+.guest-shell .finale-sheet{background:#193b31;color:var(--guest-ink)}
+.guest-shell .finale-sheet h2{color:var(--guest-ink)}
+.guest-shell .finale-sheet p,.guest-shell .finale-metrics small{color:var(--guest-muted)}
+.guest-shell .finale-metrics>div{background:#244a3c;border-color:#5d7966}
+.guest-shell .finale-metrics strong{color:var(--guest-gold)}
+.guest-shell .finale-meter{background:#446454}
+.guest-shell .finale-meter span{background:#b3cf93}
+@media(min-width:600px){.guest-shell .climb-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:700px){.guest-shell .climb-tree{width:min(100%,235px,29dvh)}.guest-shell .climb-scene{padding:8px 10px}.guest-shell .climb-sheet{padding:10px}.guest-shell .climb-choices button{min-height:45px;gap:8px}.guest-shell .climb-choices .friends-answer-art{width:32px;height:32px}}
+@media(prefers-reduced-motion:reduce){.guest-shell .climb-stars{animation:none}.guest-shell .climb-player{transition:none}}
+:root[data-motion=off] .guest-shell .climb-stars{animation:none}
