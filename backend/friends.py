@@ -1,9 +1,9 @@
 """Telegram-authenticated friendship quizzes; ownership is account-bound."""
 import secrets
 from uuid import UUID
-from typing import Annotated
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 from backend.auth import digest, current_user, account_budget
 from backend.db import connection
 from backend.security import reserve_auth
@@ -16,6 +16,24 @@ Nickname=Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_
 class Quiz(BaseModel):
     nickname:Nickname
     answers:list[Answer]=Field(min_length=10,max_length=10)
+
+class CreateTree(BaseModel):
+    nickname:Nickname
+    theme:Literal["classic","newyear","gifts"]="classic"
+    answers:list[Answer]=Field(default_factory=list,max_length=10)
+    gift_options:list[Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=60)]]=Field(default_factory=list,max_length=4)
+
+    @model_validator(mode="after")
+    def validate_theme(self):
+        if self.theme=="gifts":
+            if self.answers or not 2<=len(self.gift_options)<=4 or len({v.casefold() for v in self.gift_options})!=len(self.gift_options):
+                raise ValueError("Provide two to four distinct gifts")
+        elif len(self.answers)!=10 or self.gift_options:
+            raise ValueError("Ten answers required")
+        return self
+
+class GiftVote(BaseModel):
+    choice:Answer
 
 class Attempt(Quiz):
     attempt_id:UUID
@@ -44,10 +62,10 @@ def friends_status(conn=Depends(connection)):
     return {"status":"ready"}
 
 def read_tree(conn,tree_id,user):
-    row=conn.execute("SELECT id,nickname,owner_user_id=%s AS is_owner FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL",(user,tree_id)).fetchone()
+    row=conn.execute("SELECT id,nickname,owner_user_id=%s AS is_owner,theme,gift_options FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL",(user,tree_id)).fetchone()
     if row is None: raise HTTPException(404,"Tree not found")
-    results=conn.execute("SELECT id,nickname,score FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL ORDER BY score DESC,created_at,id LIMIT 100",(tree_id,)).fetchall()
-    mine=conn.execute("""SELECT id,score,EXISTS(SELECT 1 FROM friend_game_progress p WHERE p.tree_id=r.tree_id AND p.user_id=r.participant_user_id AND cardinality(p.guesses)=10) AS completed_game FROM friend_results r WHERE tree_id=%s AND participant_user_id=%s""",(tree_id,user)).fetchone()
+    results=conn.execute("SELECT id,nickname,score,gift_choice FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL ORDER BY score DESC,created_at,id LIMIT 100",(tree_id,)).fetchall()
+    mine=conn.execute("""SELECT id,score,gift_choice,EXISTS(SELECT 1 FROM friend_game_progress p WHERE p.tree_id=r.tree_id AND p.user_id=r.participant_user_id AND cardinality(p.guesses)=10) AS completed_game FROM friend_results r WHERE tree_id=%s AND participant_user_id=%s""",(tree_id,user)).fetchone()
     enabled=avatars_enabled()
     mine_share=False
     can_share=False
@@ -61,7 +79,7 @@ def read_tree(conn,tree_id,user):
         consent=conn.execute("SELECT share_avatar FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
         mine_share=bool(consent and consent["share_avatar"])
     my_rank=next((i+1 for i,r in enumerate(results) if mine and r["id"]==mine["id"]),None)
-    return {**row,"results":results,"my_score":mine["score"] if mine else None,"my_rank":my_rank,"my_result_id":mine["id"] if mine else None,"legacy_result":bool(mine and not mine.get("completed_game",True)),"avatars_enabled":enabled,"can_share_avatar":can_share,"my_avatar_shared":mine_share}
+    return {**row,"results":results,"my_gift_choice":mine.get("gift_choice") if mine else None,"my_score":mine["score"] if mine and row.get("theme")!="gifts" else None,"my_rank":my_rank if row.get("theme")!="gifts" else None,"my_result_id":mine["id"] if mine else None,"legacy_result":bool(mine and row.get("theme")!="gifts" and not mine.get("completed_game",True)),"avatars_enabled":enabled,"can_share_avatar":can_share,"my_avatar_shared":mine_share}
 
 @router.get("/me")
 def my_tree(user=Depends(current_user),conn=Depends(connection)):
@@ -69,9 +87,9 @@ def my_tree(user=Depends(current_user),conn=Depends(connection)):
     return read_tree(conn,row["id"],user) if row else None
 
 @router.post("/trees",status_code=201)
-def create_tree(data:Quiz,user=Depends(current_user),conn=Depends(connection)):
+def create_tree(data:CreateTree,user=Depends(current_user),conn=Depends(connection)):
     reserve_auth("friends:create",conn,30)
-    row=conn.execute("INSERT INTO friend_trees(owner_hash,nickname,answers,owner_user_id) VALUES (%s,%s,%s::smallint[],%s) ON CONFLICT(owner_user_id) WHERE owner_user_id IS NOT NULL DO NOTHING RETURNING id",(digest(secrets.token_urlsafe(32)),data.nickname,data.answers,user)).fetchone()
+    row=conn.execute("INSERT INTO friend_trees(owner_hash,nickname,answers,owner_user_id,theme,gift_options) VALUES (%s,%s,%s::smallint[],%s,%s,%s::text[]) ON CONFLICT(owner_user_id) WHERE owner_user_id IS NOT NULL DO NOTHING RETURNING id",(digest(secrets.token_urlsafe(32)),data.nickname,data.answers if data.theme!='gifts' else [0]*10,user,data.theme,data.gift_options)).fetchone()
     if row is None:
         row=conn.execute("SELECT id FROM friend_trees WHERE owner_user_id=%s",(user,)).fetchone()
     conn.commit()
@@ -85,9 +103,10 @@ def get_tree(tree_id:UUID,user=Depends(current_user),conn=Depends(connection)):
 @router.post("/trees/{tree_id}/attempts",status_code=201)
 def attempt(tree_id:UUID,data:Attempt,user=Depends(current_user),conn=Depends(connection)):
     reserve_auth("friends:attempt",conn,120)
-    tree=conn.execute("SELECT answers,owner_user_id FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL FOR UPDATE",(tree_id,)).fetchone()
+    tree=conn.execute("SELECT answers,owner_user_id,theme FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL FOR UPDATE",(tree_id,)).fetchone()
     if tree is None: raise HTTPException(404,"Tree not found")
     if tree["owner_user_id"]==user: raise HTTPException(403,"Owner cannot participate")
+    if tree.get("theme")=="gifts": raise HTTPException(409,"Choose a gift instead")
     existing=conn.execute("SELECT id,score FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
     if existing: return existing
     progress=conn.execute("SELECT 1 FROM friend_game_progress WHERE tree_id=%s AND user_id=%s",(tree_id,user)).fetchone()
@@ -101,6 +120,26 @@ def attempt(tree_id:UUID,data:Attempt,user=Depends(current_user),conn=Depends(co
         conn.execute("UPDATE friend_results SET share_avatar=true WHERE id=%s AND participant_user_id=%s",(row["id"],user))
     conn.commit()
     return row
+
+@router.post("/trees/{tree_id}/gift")
+def choose_gift(tree_id:UUID,data:GiftVote,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("friends:gift:"+str(user),conn,30)
+    tree=conn.execute("SELECT owner_user_id,theme,gift_options FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL FOR UPDATE",(tree_id,)).fetchone()
+    if not tree: raise HTTPException(404,"Tree not found")
+    if tree["owner_user_id"]==user: raise HTTPException(403,"Owner cannot participate")
+    if tree["theme"]!="gifts" or data.choice>=len(tree["gift_options"]): raise HTTPException(422,"Invalid gift")
+    existing=conn.execute("SELECT gift_choice FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
+    if existing:
+        if existing["gift_choice"]!=data.choice: raise HTTPException(409,"Gift already chosen")
+        return {"choice":data.choice}
+    count=conn.execute("SELECT count(*) AS n FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL",(tree_id,)).fetchone()["n"]
+    if count>=100: raise HTTPException(409,"Tree is full")
+    # A gift is a preference, not a score. Zero only satisfies the legacy non-null score column.
+    profile=conn.execute("SELECT display_name FROM users WHERE id=%s",(user,)).fetchone()
+    nickname=(str(profile.get("display_name") or "Guest")[:40] if profile else "Guest")
+    conn.execute("INSERT INTO friend_results(tree_id,attempt_id,nickname,score,participant_user_id,gift_choice) VALUES (%s,gen_random_uuid(),%s,0,%s,%s)",(tree_id,nickname,user,data.choice))
+    conn.commit()
+    return {"choice":data.choice}
 
 @router.put("/trees/{tree_id}/avatar")
 def update_avatar(tree_id:UUID,data:AvatarConsent,user=Depends(current_user),conn=Depends(connection)):
@@ -125,9 +164,10 @@ def game_snapshot(expected,guesses):
     return {"answered":len(guesses),"correct":sum(feedback),"feedback":feedback,"complete":len(guesses)==10}
 
 def locked_game_tree(conn,tid,user):
-    tree=conn.execute("SELECT answers,owner_user_id FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL FOR UPDATE",(tid,)).fetchone()
+    tree=conn.execute("SELECT answers,owner_user_id,theme FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL FOR UPDATE",(tid,)).fetchone()
     if not tree: raise HTTPException(404,"Tree not found")
     if tree["owner_user_id"]==user: raise HTTPException(403,"Owner cannot participate")
+    if tree.get("theme")=="gifts": raise HTTPException(409,"Choose a gift instead")
     return tree
 
 @router.post("/trees/{tree_id}/game/start")
