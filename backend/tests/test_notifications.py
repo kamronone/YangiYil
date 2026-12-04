@@ -40,3 +40,23 @@ def test_friends_enqueue_is_deduplicated_and_recent():
     assert "p.enabled AND p.friends" in sql
     assert "r.created_at>=p.updated_at" in sql
     assert "24 hours" in sql
+
+def test_preview_worker_does_not_open_database_or_send(monkeypatch):
+    monkeypatch.setenv("NOTIFICATIONS_ENABLED","true")
+    monkeypatch.setenv("VERCEL_ENV","preview")
+    import backend.notification_worker as worker
+    def forbidden():
+        raise AssertionError("Preview worker must not access database")
+    monkeypatch.setattr(worker,"connection",forbidden)
+    assert run_once()=={"enabled":True,"processed":0,"mode":"test_only"}
+
+def test_delivery_modes(monkeypatch):
+    from backend.notifications import delivery_mode
+    monkeypatch.setenv("NOTIFICATIONS_ENABLED","true")
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN",raising=False)
+    assert delivery_mode()=="disabled"
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN","mock")
+    monkeypatch.setenv("VERCEL_ENV","preview")
+    assert delivery_mode()=="test"
+    monkeypatch.setenv("VERCEL_ENV","production")
+    assert delivery_mode()=="worker"

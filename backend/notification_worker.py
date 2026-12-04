@@ -63,6 +63,9 @@ def deliver(client,token,chat_id,text):
 def run_once():
     if os.environ.get("NOTIFICATIONS_ENABLED")!="true":
         return {"enabled":False,"processed":0}
+    # Preview never scans/enqueues/sends notifications to copied or real accounts.
+    if os.environ.get("VERCEL_ENV")=="preview":
+        return {"enabled":True,"processed":0,"mode":"test_only"}
     token=os.environ.get("TELEGRAM_BOT_TOKEN")
     if not token:
         raise RuntimeError("Telegram bot not configured")

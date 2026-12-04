@@ -1,8 +1,10 @@
+import os
 from typing import Literal
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from backend.auth import current_user
+from backend.auth import current_user, recent_user
 from backend.db import connection
+from backend.security import reserve_auth
 
 router=APIRouter(prefix="/api/notifications")
 class Preferences(BaseModel):
@@ -38,3 +40,39 @@ def message(lang:str,kind:str)->str:
 
 def allowed(p,kind:str)->bool:
     return bool(p and p["enabled"] and p.get("santa" if kind in ("santa","gift") else kind,False))
+
+def delivery_mode():
+    if os.getenv("NOTIFICATIONS_ENABLED")!="true" or not os.getenv("TELEGRAM_BOT_TOKEN"):
+        return "disabled"
+    if os.getenv("VERCEL_ENV")=="preview":
+        return "test"
+    return "worker"
+
+@router.get("/status")
+def delivery_status(user=Depends(current_user)):
+    return {"mode":delivery_mode()}
+
+TEST_MESSAGES={
+    "ru":"🎄 YangiYil: тестовое уведомление. Доставка работает!",
+    "uz":"🎄 YangiYil: sinov bildirişnomasi. Yetkaziş işlayapti!",
+    "en":"🎄 YangiYil: test notification. Delivery works!"
+}
+
+@router.post("/test")
+def test_notification(user=Depends(recent_user),conn=Depends(connection)):
+    # Only the signed-in recipient can request this fixed message, never a supplied chat ID.
+    if delivery_mode()!="test":
+        raise HTTPException(404,"Test delivery unavailable")
+    p=conn.execute("""SELECT p.enabled,p.lang,u.telegram_id
+        FROM notification_preferences p JOIN users u ON u.id=p.user_id
+        WHERE p.user_id=%s""",(user,)).fetchone()
+    if not p or not p["enabled"] or not p["telegram_id"]:
+        raise HTTPException(403,"Enable notifications first")
+    # Reserve before making the external call. A failed/ambiguous send is not retried.
+    reserve_auth("notifications:test:global",conn,5)
+    reserve_auth("notifications:test:"+str(user),conn,1)
+    from backend.notification_worker import deliver
+    import httpx
+    with httpx.Client(timeout=8,follow_redirects=False) as client:
+        status=deliver(client,os.environ["TELEGRAM_BOT_TOKEN"],p["telegram_id"],TEST_MESSAGES.get(p["lang"],TEST_MESSAGES["uz"]))
+    return {"status":status}
