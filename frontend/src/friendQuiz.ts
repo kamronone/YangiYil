@@ -93,3 +93,11 @@ export function branchLevel(score:number){return scoreSummary(score).correct}
 export function branchTitle(score:number):'base'|'middle'|'high'|'star'{
  const n=branchLevel(score);return n===10?'star':n>=7?'high':n>=4?'middle':'base'
 }
+
+// Single guest ornament: the top hook is anchored to an actual branch,
+// rather than centering a gift and a floating name over the trunk.
+export function guestOrnamentPosition(score:number){
+ const anchors=[[35,76],[64,71],[42,66],[61,61],[38,56],[56,51],[43,46],[57,41],[46,36],[53,31],[50,25]] as const
+ const i=Math.max(0,Math.min(10,Math.floor(Number.isFinite(score)?score:0)))
+ const [x,y]=anchors[i];return {x,y}
+}
