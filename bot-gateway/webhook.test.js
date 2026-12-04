@@ -1,0 +1,8 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import handler,{reply} from './api/webhook.js'
+function m(text,type='private'){return {message:{chat:{id:1,type},text}}}
+test('all commands use expected target',()=>{for(const [cmd,page] of Object.entries({archa:'tree',dostlar:'friends',santa:'santa',advent:'advent',kapsula:'capsule',oyinlar:'games'}))assert.equal(reply(m('/'+cmd)).reply_markup.inline_keyboard[0][0].url,'https://t.me/YangiYil202Bot?startapp=page_'+page)})
+test('private commands only',()=>{for(const x of [m('/start','group'),m('/start@OtherBot'),m('/unknown'),m('/__proto__'),{}])assert.deepEqual(reply(x),{ok:true})})
+test('invite and help',()=>{assert.match(reply(m('/start friends_12345678-1234-1234-1234-123456789abc')).reply_markup.inline_keyboard[0][0].url,/friends_12345678/);assert.match(reply(m('/help')).text,/\/archa/);assert.equal(reply(m('/start page_admin')).reply_markup.inline_keyboard[0][0].url,'https://t.me/YangiYil202Bot?startapp')})
+test('authentication',()=>{process.env.TELEGRAM_GATEWAY_SECRET='a'.repeat(64);function invoke(method,header,body){let status,result;const res={setHeader(){},status(n){status=n;return this},json(v){result=v}};handler({method,headers:{'x-telegram-bot-api-secret-token':header},body},res);return {status,result}}assert.equal(invoke('POST','wrong',{}).status,403);assert.equal(invoke('GET','a'.repeat(64),{}).status,405);assert.deepEqual(invoke('POST','a'.repeat(64),{}),{status:200,result:{ok:true}});assert.equal(invoke('POST','a'.repeat(64),m('/archa')).result.method,'sendMessage');delete process.env.TELEGRAM_GATEWAY_SECRET})

@@ -1,0 +1,9 @@
+{
+  "name": "yangiyil-telegram-gateway",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test webhook.test.js",
+    "build": "npm test"
+  }
+}
