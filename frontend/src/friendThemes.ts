@@ -1,0 +1,50 @@
+import type {Lang} from './i18n'
+import {questions,guestQuestions} from './friendQuiz'
+export type TreeTheme='classic'|'newyear'|'gifts'
+export const themes:TreeTheme[]=['classic','newyear','gifts']
+export const themeCopy={
+ ru:{label:'Тема ёлки',classic:'Кто меня лучше знает?',classicHint:'10 вопросов о себе',newyear:'Новый год',newyearHint:'10 праздничных вопросов',gifts:'Что мне подаришь?',giftsHint:'Друзья выбирают подарок',options:'Варианты подарков',option:'Подарок',hint:'Укажите от 2 до 4 разных вариантов.',choose:'Что подаришь',confirm:'Выбрать подарок',saved:'Ваш выбор сохранён!',chosen:'Выбранный подарок',votes:'Выбор друзей',none:'Пока никто не выбрал подарок.',privacy:'Это пожелание, а не покупка или обещание.',send:'Отправить открытку',retry:'Не удалось сохранить выбор. Повторите.',delete:'Удалить ёлку',manage:'Управление ёлкой',deleteConfirm:'Удалить ёлку и все её результаты?'},
+ uz:{label:'Arça mavzusi',classic:'Meni kim yaxşiroq biladi?',classicHint:'Oʻzingiz haqingizda 10 ta savol',newyear:'Yangi yil',newyearHint:'10 ta bayram savoli',gifts:'Menga nima sovğa qilasiz?',giftsHint:'Doʻstlar sovğa tanlaydi',options:'Sovğa variantlari',option:'Sovğa',hint:'2 tadan 4 tagaca turli sovğa yozing.',choose:'Qanday sovğa tanlaysiz',confirm:'Sovğani tanlaş',saved:'Tanlovingiz saqlandi!',chosen:'Tanlangan sovğa',votes:'Doʻstlar tanlovi',none:'Hali heç kim sovğa tanlamadi.',privacy:'Bu faqat istak, xarid yoki vaʼda emas.',send:'Tabriknoma yuboriş',retry:'Tanlov saqlanmadi. Qayta urining.',delete:'Arçani oʻçiriş',manage:'Arçani boşqariş',deleteConfirm:'Arça va barça natijalar oʻçirilsinmi?'},
+ en:{label:'Tree theme',classic:'Who knows me best?',classicHint:'10 questions about you',newyear:'New Year',newyearHint:'10 festive questions',gifts:'What would you give me?',giftsHint:'Friends choose a gift',options:'Gift choices',option:'Gift',hint:'Enter 2 to 4 different gifts.',choose:'What would you give',confirm:'Choose gift',saved:'Your choice is saved!',chosen:'Chosen gift',votes:'Friends’ choices',none:'No gifts chosen yet.',privacy:'A preference, not a purchase or commitment.',send:'Send invitation card',retry:'Could not save your choice. Try again.',delete:'Delete tree',manage:'Manage tree',deleteConfirm:'Delete your tree and all results?'}
+}
+const winter:Record<Lang,string[][]>={
+ ru:[
+ ['Любимое новогоднее блюдо?','Оливье','Плов','Мандарины','Торт'],
+ ['Где встречать Новый год?','Дома','У друзей','В путешествии','В ресторане'],
+ ['Какую ёлку выбрать?','Живую','Искусственную','Мини-ёлку','Не ставить'],
+ ['Любимый цвет украшений?','Золото','Серебро','Красный','Разноцветный'],
+ ['Лучший зимний день?','Снегопад','Солнце','Мороз','Тепло'],
+ ['Что смотреть на праздник?','Комедию','Мультфильм','Концерт','Ничего'],
+ ['Любимая праздничная музыка?','Колокольчики','Поп','Классика','Без музыки'],
+ ['Что делать в полночь?','Загадать желание','Обнять близких','Позвонить друзьям','Смотреть салют'],
+ ['Лучший зимний отдых?','Каток','Горы','Дома с чаем','Прогулка'],
+ ['Главное желание на 2027?','Здоровье','Успех','Путешествия','Семейное счастье']],
+ uz:[
+ ['Sevimli bayram taomim?','Olivye','Oş','Mandarin','Tort'],
+ ['Yangi yilni qayerda kutib olaman?','Uyda','Doʻstlar bilan','Sayohatda','Restoranda'],
+ ['Qanday arça tanlayman?','Tabiiy','Sunʼiy','Kiçik arça','Arçasiz'],
+ ['Bezaklarning sevimli rangi?','Oltin','Kumuş','Qizil','Rang-barang'],
+ ['Eng yaxşi qiş kuni?','Qorli','Quyoşli','Sovuq','Iliq'],
+ ['Bayramda nima koʻraman?','Komediya','Multfilm','Konsert','Heç narsa'],
+ ['Sevimli bayram musiqam?','Qoʻnğiroqlar','Pop','Klassika','Musiqasiz'],
+ ['Yarim tunda nima qilaman?','Tilak bildiraman','Yaqinlarimni quçoqlayman','Doʻstlarimga qoʻnğiroq qilaman','Muşakbozlikni koʻraman'],
+ ['Qişda qanday dam olaman?','Muz maydoni','Toğlar','Uyda çoy bilan','Sayr'],
+ ['2027 yilgi asosiy tilagim?','Salomatlik','Muvaffaqiyat','Sayohat','Oilaviy baxt']],
+ en:[
+ ['Favorite holiday food?','Olivier salad','Plov','Tangerines','Cake'],
+ ['Where to celebrate New Year?','At home','With friends','On a trip','At a restaurant'],
+ ['Which tree?','Real','Artificial','Mini tree','No tree'],
+ ['Favorite ornament color?','Gold','Silver','Red','Multicolor'],
+ ['Best winter day?','Snowy','Sunny','Frosty','Warm'],
+ ['What to watch?','Comedy','Cartoon','Concert','Nothing'],
+ ['Favorite festive music?','Bells','Pop','Classical','No music'],
+ ['What to do at midnight?','Make a wish','Hug loved ones','Call friends','Watch fireworks'],
+ ['Best winter break?','Ice skating','Mountains','Tea at home','A walk'],
+ ['Biggest wish for 2027?','Health','Success','Travel','Family happiness']]
+}
+export function themeQuestions(theme:TreeTheme,lang:Lang){return theme==='newyear'?winter[lang]:questions[lang]}
+export function themeGuestQuestion(theme:TreeTheme,lang:Lang,index:number){
+ return theme==='newyear'?winter[lang][index]?.[0]:guestQuestions[lang][index]
+}
+export function normalizeGifts(values:string[]){return values.map(v=>v.trim()).filter(Boolean)}
+export function validGifts(values:string[]){const a=normalizeGifts(values);return a.length>=2&&a.length<=4&&a.every(v=>v.length<=60)&&new Set(a.map(v=>v.toLocaleLowerCase())).size===a.length}
