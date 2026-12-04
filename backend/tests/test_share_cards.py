@@ -81,3 +81,21 @@ def test_invitation_button_describes_quiz_in_each_language():
     for lang,label in (("uz","Testni boşlaş"),("ru","Пройти тест"),("en","Take the quiz")):
         r=photo_result("YangiYil202Bot",TID,"Test",lang,"https://example.invalid/photo")
         assert label in r["reply_markup"]["inline_keyboard"][0][0]["text"]
+
+def test_theme_art_and_invitation_variants():
+    from backend.share_cards import public_theme_art
+    images=[public_theme_art(t) for t in ("newyear","gifts")]
+    assert images[0]!=images[1]
+    for raw in images:
+        with Image.open(io.BytesIO(raw)) as im:
+            assert im.size==(420,388) and im.mode=="RGBA" and im.format=="WEBP"
+    for lang in ("uz","ru","en"):
+        themes=("classic","newyear","gifts")
+        cards=[render_card("Test",lang,3,t) for t in themes]
+        assert len(set(cards))==3
+        for card in cards:
+            with Image.open(io.BytesIO(card)) as im:
+                assert im.size==(900,1125) and im.format=="JPEG"
+        messages=[photo_result("YangiYil202Bot",TID,"Test",lang,"https://example.invalid/photo",t) for t in themes]
+        assert len({m["caption"] for m in messages})==3
+        assert len({m["reply_markup"]["inline_keyboard"][0][0]["text"] for m in messages})==3
