@@ -191,3 +191,5 @@ dialog #message-title:focus{outline:none}
 @media(max-width:360px){.wish-tree-scene .wish.wish-unique{width:30px;height:36px}.friends-scene .friends-unique img{width:26px;height:31px}}
 
 .friends-avatar{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border-radius:50%;overflow:hidden;background:#385f4b;color:#fff6df;font-size:12px;font-weight:750}.friends-avatar img{width:100%;height:100%;object-fit:cover;display:block}.friends-avatar-1{background:#905058}.friends-avatar-2{background:#866a30}.friends-avatar-3{background:#365e84}
+
+.advent-progress{margin:8px 0 14px}.advent-progress-label{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px;margin-bottom:6px}.advent-progress-label strong{color:var(--gold);font-variant-numeric:tabular-nums}.advent-progress-track{height:6px;overflow:hidden;background:var(--line);border-radius:8px}.advent-progress-track span{display:block;height:100%;background:var(--gold);border-radius:8px}

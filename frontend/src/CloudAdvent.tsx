@@ -4,6 +4,7 @@ import {translations} from './i18n'
 import type {Lang} from './i18n'
 import {SectionIntro,GiftReveal} from './HolidayArt'
 import {adventDate} from './domain'
+import {taskForDay} from './adventTasks'
 import {availableDays,importableDays,normalizeAdvent} from './adventModel'
 import type {AdventSnapshot} from './adventModel'
 const copy={
@@ -51,9 +52,9 @@ export default function CloudAdvent({lang,token,legacy,onImported,onOpened}:{lan
  }
  return <><SectionIntro name="advent" title={t.advent} description={t.calendarIntro}/>
  <section className="panel calendar festive-calendar">{Array.from({length:31},(_,i)=>i+1).map(day=><button type="button" key={day} disabled={!unlocked.has(day)||busy} className={(opened.has(day)?'opened ':'')+(snapshot?.today===adventDate(day)?'today':'')} aria-label={!unlocked.has(day)?day+' '+t.locked:String(day)} onClick={()=>openDay(day)}><span className="calendar-number">{day}</span><span className={'calendar-state '+(opened.has(day)?'done':'')} aria-hidden="true">{opened.has(day)?'✓':!unlocked.has(day)?'·':'✧'}</span></button>)}</section>
- {snapshot&&<p>{t.done}: {opened.size}/31</p>}
+ {snapshot&&<div className="advent-progress"><div className="advent-progress-label"><span>{t.done}</span><strong>{opened.size}/31</strong></div><div className="advent-progress-track" role="progressbar" aria-label={t.done} aria-valuemin={0} aria-valuemax={31} aria-valuenow={opened.size}><span style={{width:opened.size/31*100+'%'}}/></div></div>}
  {legacy.length>0&&<section className="panel stack"><p>{c.remaining}: {legacy.length}</p><button type="button" disabled={busy||!transferable.length} onClick={transfer}>{c.transfer}</button></section>}
  <button className="cloud-wish-refresh" type="button" disabled={busy} onClick={()=>void run(refresh)}>{c.refresh}</button>
  {busy&&<p role="status">{c.loading}</p>}{error&&<p className="error" role="alert">{c[error]}</p>}
- <dialog ref={dialog} className="message-dialog" aria-labelledby="advent-title" onClose={()=>setSelected(null)}>{selected!==null&&<><GiftReveal name="advent"/><h2 id="advent-title">{t.challenge} · {selected}</h2><p>{t.tasks[(selected-1)%t.tasks.length]}</p><div className="dialog-actions"><button className="message-close" onClick={()=>setSelected(null)}>{c.close}</button></div></>}</dialog></>
+ <dialog ref={dialog} className="message-dialog" aria-labelledby="advent-title" onClose={()=>setSelected(null)}>{selected!==null&&<><GiftReveal name="advent"/><h2 id="advent-title">{t.challenge} · {selected}</h2><p>{taskForDay(lang,selected)}</p><div className="dialog-actions"><button className="message-close" onClick={()=>setSelected(null)}>{c.close}</button></div></>}</dialog></>
 }
