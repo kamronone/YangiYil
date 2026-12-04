@@ -46,7 +46,7 @@ def delivery_mode():
         return "disabled"
     if os.getenv("VERCEL_ENV")=="preview":
         return "test"
-    return "worker"
+    return "worker" if os.getenv("VERCEL_ENV")=="production" and len(os.getenv("CRON_SECRET",""))>=32 else "disabled"
 
 @router.get("/status")
 def delivery_status(user=Depends(current_user)):
@@ -61,7 +61,7 @@ TEST_MESSAGES={
 @router.post("/test")
 def test_notification(user=Depends(recent_user),conn=Depends(connection)):
     # Only the signed-in recipient can request this fixed message, never a supplied chat ID.
-    if delivery_mode()!="test":
+    if delivery_mode() not in ("test","worker"):
         raise HTTPException(404,"Test delivery unavailable")
     p=conn.execute("""SELECT p.enabled,p.lang,u.telegram_id
         FROM notification_preferences p JOIN users u ON u.id=p.user_id
