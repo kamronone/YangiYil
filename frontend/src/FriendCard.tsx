@@ -25,19 +25,23 @@ export default function FriendCard({lang,nickname,count,link,score,owner}:{lang:
  async function create(){
   const id=++generation.current;setBusy(true);setError('')
   try{
-   const [tree,brand]=await Promise.all([image('/wish-tree.webp'),image('/icon-192.png')])
+   const [tree,brand]=await Promise.all([image('/wish-tree-empty.webp'),image('/icon-192.png')])
    const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1440
    const c=canvas.getContext('2d');if(!c)throw Error('Canvas unavailable')
-   const bg=c.createRadialGradient(540,650,80,540,650,850);bg.addColorStop(0,'#315846');bg.addColorStop(1,'#0b211d');c.fillStyle=bg;c.fillRect(0,0,1080,1440)
-   c.strokeStyle='#c7a466';c.lineWidth=3;c.strokeRect(28,28,1024,1384)
+   const bg=c.createRadialGradient(540,650,80,540,650,850);bg.addColorStop(0,'#244767');bg.addColorStop(1,'#08172b');c.fillStyle=bg;c.fillRect(0,0,1080,1440)
+   c.strokeStyle='#c7a466';c.lineWidth=3;c.beginPath();c.roundRect(28,28,1024,1384,42);c.stroke()
    for(let i=0;i<76;i++){c.fillStyle='rgba(255,248,221,'+(0.15+(i%5)*0.12)+')';c.beginPath();c.arc(48+(i*137)%984,48+(i*193)%1344,1+i%4,0,Math.PI*2);c.fill()}
    c.drawImage(brand,486,66,108,108)
    fitted(c,'YangiYil 2027',212,940,44,'#f9d996')
    fitted(c,nickname,310,920,68,'#fff8e7')
-   fitted(c,text.headline,385,940,42,'#f9d996')
-   const scale=Math.min(900/tree.width,820/tree.height);const w=tree.width*scale,h=tree.height*scale;c.drawImage(tree,(1080-w)/2,435+(820-h)/2,w,h)
-   fitted(c,resultMode?text.detail:t.count+' · '+count,1310,940,38,'#fff8e7')
-   if(!link)fitted(c,t.local,1365,940,24,'#b5cbbf')
+   fitted(c,text.headline,385,940,48,'#f9d996')
+   const scale=Math.min(900/tree.width,820/tree.height);const w=tree.width*scale,h=tree.height*scale;const x=(1080-w)/2,y=435+(820-h)/2;c.drawImage(tree,x,y,w,h)
+   const slots=[[.50,.24],[.41,.36],[.59,.36],[.34,.49],[.50,.49],[.66,.49],[.27,.64],[.42,.64],[.58,.64],[.73,.64]]
+   const colors=['#f6c35d','#e56a75','#55bca3','#87c7ff']
+   slots.slice(0,Math.min(10,Math.max(0,count))).forEach(([sx,sy],i)=>{const px=x+sx*w,py=y+sy*h;c.strokeStyle='#f5d58b';c.lineWidth=3;c.beginPath();c.moveTo(px,py-32);c.lineTo(px,py-20);c.stroke();c.fillStyle=colors[i%4];c.beginPath();c.arc(px,py,20,0,Math.PI*2);c.fill();c.stroke();c.fillStyle='#fff7df';c.beginPath();c.arc(px-7,py-7,4,0,Math.PI*2);c.fill()})
+   fitted(c,text.detail,1290,940,36,'#fff8e7')
+   if(!resultMode)fitted(c,t.count+' · '+count,1350,940,28,'#c8dded')
+   if(!link)fitted(c,t.local,1390,940,20,'#b5cbbf')
    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(v=>v?resolve(v):reject(Error('PNG failed')),'image/png'))
    const url=await dataUrl(blob)
    if(generation.current!==id)return
