@@ -17,7 +17,7 @@ export type Wish={id:string;body:string}
 export type Capsule={id:string;open_on:string;can_open:boolean}
 export type Group={id:string;name:string;budget:number;drawn_at:string|null;is_owner:boolean;member_count:number;wishlist?:string}
 export type Session={access_token:string;expires_at:string}
-export type TelegramWebApp={initData:string;initDataUnsafe?:{start_param?:string};ready:()=>void;expand?:()=>void;BackButton?:{show:()=>void;hide:()=>void;onClick:(fn:()=>void)=>void;offClick:(fn:()=>void)=>void};openTelegramLink?:(url:string)=>void;switchInlineQuery?:(query:string,choose_chat_types?:string[])=>void}
+export type TelegramWebApp={initData:string;initDataUnsafe?:{start_param?:string};ready:()=>void;expand?:()=>void;BackButton?:{show:()=>void;hide:()=>void;onClick:(fn:()=>void)=>void;offClick:(fn:()=>void)=>void};openTelegramLink?:(url:string)=>void;shareMessage?:(id:string,callback?:(sent:boolean)=>void)=>void;isVersionAtLeast?:(version:string)=>boolean;switchInlineQuery?:(query:string,choose_chat_types?:string[])=>void}
 export function telegram():TelegramWebApp|undefined{
  return (window as Window&{Telegram?:{WebApp?:TelegramWebApp}}).Telegram?.WebApp
 }

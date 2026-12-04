@@ -1,0 +1,142 @@
+"""Owner-initiated Telegram prepared photo invitations; signed public image URLs."""
+import hashlib
+import hmac
+import io
+import os
+import re
+import time
+from pathlib import Path
+from uuid import UUID, uuid4
+from urllib.parse import urlencode
+from typing import Literal
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel
+from PIL import Image, ImageDraw, ImageFont
+from backend.auth import current_user, account_budget, configured_bot_username
+from backend.db import connection
+from backend.security import reserve_auth
+
+router=APIRouter(prefix="/api/share")
+TTL=3600
+ORIGIN="https://yangiyil-preview.vercel.app"
+COPY={
+ "uz":("Yangi yil arçasi","Meni kim yaxşiroq biladi?","Testdan oʻting va arçani bezang!","🎄 Arçaga çiqiş","Doʻstlar"),
+ "ru":("Новогодняя ёлка","Кто знает меня лучше всех?","Пройди тест и укрась ёлку!","🎄 Открыть ёлку","Друзья"),
+ "en":("New Year tree","Who knows me best?","Take the quiz and decorate the tree!","🎄 Open the tree","Friends"),
+}
+class Prepare(BaseModel):
+    lang:Literal["uz","ru","en"]="uz"
+
+def sign(token,tid,lang,expires):
+    return hmac.new(token.encode(),f"yangiyil-share-card-v1:{tid}:{lang}:{expires}".encode(),hashlib.sha256).hexdigest()
+
+def valid_signature(token,tid,lang,expires,sig,now=None):
+    now=int(time.time()) if now is None else now
+    return bool(token and lang in COPY and now<expires<=now+TTL and re.fullmatch(r"[a-f0-9]{64}",sig) and hmac.compare_digest(sign(token,tid,lang,expires),sig))
+
+def clean_name(value):
+    # Single-line plain text, no markup, no direction controls.
+    import unicodedata
+    return "".join(c for c in str(value) if not unicodedata.category(c).startswith("C")).strip()[:40] or "YangiYil"
+
+def photo_result(bot,tid,name,lang,url):
+    heading,question,challenge,button,_=COPY[lang]
+    return {"type":"photo","id":uuid4().hex,"photo_url":url,"thumbnail_url":url,
+      "photo_width":900,"photo_height":1125,"title":heading,
+      "caption":f"🎄 {clean_name(name)} · {heading}\n{question}\n{challenge}",
+      "reply_markup":{"inline_keyboard":[[{"text":button,"url":f"https://t.me/{bot}?startapp=friends_{tid}"}]]}}
+
+def card_font(size):
+    for name in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf","DejaVuSans-Bold.ttf"):
+        try: return ImageFont.truetype(name,size),True
+        except OSError: pass
+    return ImageFont.load_default(size=size),False
+
+def render_card(name,lang,count):
+    w,h=900,1125
+    img=Image.new("RGB",(w,h))
+    d=ImageDraw.Draw(img)
+    for y in range(h):
+        t=y/h
+        d.line((0,y,w,y),fill=(int(8+11*t),int(23+30*t),int(53+36*t)))
+    for i in range(96):
+        x=30+(i*137)%840; y=28+(i*193)%1060; r=1+i%4
+        d.ellipse((x-r,y-r,x+r,y+r),fill=(111+i%5*23,145+i%5*18,179+i%5*13))
+    d.rounded_rectangle((236,42,664,108),radius=33,fill="#153459",outline="#dfbb70",width=2)
+    def text(value,y,size,color,max_width=820):
+        f,unicode_ok=card_font(size)
+        while d.textlength(value,font=f)>max_width and size>18:
+            size-=2; f,_=card_font(size)
+        d.text((450,y),value,font=f,fill=color,anchor="mm")
+    text("YangiYil 2027",75,36,"#fff3d2")
+    # The caption always carries the full name, even when the runtime lacks Unicode fonts.
+    _,unicode_ok=card_font(40)
+    heading,question,challenge,button,people=COPY[lang]
+    if unicode_ok:
+        text(clean_name(name),160,50,"#ffffff")
+        text(heading,218,38,"#ffe3a0")
+        text(question,275,28,"#dcecff")
+    else:
+        text(clean_name(name) if clean_name(name).isascii() else "YangiYil",160,48,"#ffffff")
+        text("2027",218,42,"#ffe3a0")
+    art_path=Path(__file__).parent/"share_assets"/"tree.webp"
+    with Image.open(art_path) as source:
+        art=source.convert("RGBA")
+        art.thumbnail((720,720),Image.Resampling.LANCZOS)
+    x=(w-art.width)//2;y=300+(720-art.height)//2
+    img.paste(art,(x,y),art)
+    # The actual result count determines the number of decorative ornaments.
+    slots=((.50,.24),(.41,.36),(.59,.36),(.34,.49),(.50,.49),(.66,.49),(.27,.64),(.42,.64),(.58,.64),(.73,.64))
+    colors=("#f6c35d","#e56a75","#55bca3","#87c7ff")
+    for i,(sx,sy) in enumerate(slots[:min(10,max(0,count))]):
+        px=int(x+sx*art.width);py=int(y+sy*art.height);r=17
+        d.line((px,py-28,px,py-r),fill="#f5d58b",width=3)
+        d.ellipse((px-r,py-r,px+r,py+r),fill=colors[i%4],outline="#ffe9b3",width=2)
+        d.ellipse((px-8,py-10,px-2,py-4),fill="#fff7df")
+    d.rounded_rectangle((95,1012,805,1090),radius=30,fill="#102d49",outline="#dfbb70",width=2)
+    text((people+" · " if unicode_ok else "")+str(count),1051,32,"#ffe3a0")
+    out=io.BytesIO();img.save(out,"JPEG",quality=88,optimize=True)
+    return out.getvalue()
+
+@router.post("/friends/{tid}/prepare",dependencies=[Depends(account_budget)])
+def prepare(tid:UUID,data:Prepare,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("share:"+str(user),conn,6)
+    row=conn.execute("""SELECT t.nickname,u.telegram_id FROM friend_trees t
+        JOIN users u ON u.id=t.owner_user_id WHERE t.id=%s AND t.owner_user_id=%s""",(tid,user)).fetchone()
+    if not row: raise HTTPException(404,"Tree not found")
+    token=os.getenv("TELEGRAM_BOT_TOKEN","")
+    bot=configured_bot_username()
+    if not token or not bot: raise HTTPException(503,"Sharing unavailable")
+    # Protected previews cannot serve photos to Telegram; production is the public origin.
+    if os.getenv("VERCEL_ENV")!="production": raise HTTPException(503,"Sharing unavailable in preview")
+    expires=int(time.time())+TTL
+    url=ORIGIN+"/api/share/friends/"+str(tid)+"/photo?"+urlencode({"lang":data.lang,"expires":expires,"sig":sign(token,tid,data.lang,expires)})
+    payload={"user_id":int(row["telegram_id"]),"result":photo_result(bot,tid,row["nickname"],data.lang,url),
+        "allow_user_chats":True,"allow_group_chats":True,"allow_bot_chats":False,"allow_channel_chats":False}
+    try:
+        r=httpx.post("https://api.telegram.org/bot"+token+"/savePreparedInlineMessage",json=payload,timeout=8,follow_redirects=False)
+        body=r.json()
+        if r.status_code!=200 or body.get("ok") is not True: raise ValueError()
+        result=body["result"]
+        if not isinstance(result["id"],str) or not result["id"] or len(result["id"])>256: raise ValueError()
+    except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError):
+        raise HTTPException(503,"Telegram sharing unavailable") from None
+    return {"id":result["id"]}
+
+@router.get("/friends/{tid}/photo")
+def photo(tid:UUID,lang:Literal["uz","ru","en"],expires:int,sig:str):
+    token=os.getenv("TELEGRAM_BOT_TOKEN","")
+    if os.getenv("VERCEL_ENV")!="production" or not valid_signature(token,tid,lang,expires,sig):
+        raise HTTPException(404,"Card not found")
+    gen=connection()
+    conn=next(gen)
+    try:
+        reserve_auth("share:photo",conn,240)
+        row=conn.execute("""SELECT t.nickname,(SELECT count(*) FROM friend_results r
+            WHERE r.tree_id=t.id AND r.participant_user_id IS NOT NULL) AS count
+            FROM friend_trees t WHERE t.id=%s AND t.owner_user_id IS NOT NULL""",(tid,)).fetchone()
+        if not row: raise HTTPException(404,"Card not found")
+        return Response(render_card(row["nickname"],lang,min(100,int(row["count"]))),media_type="image/jpeg")
+    finally:
+        gen.close()

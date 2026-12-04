@@ -1,0 +1,2 @@
+# Native invitation cards
+Prepared photo message for the authenticated tree owner; Telegram chooses destination and user confirms. Actual name and friend count from DB; no answers or participant names in photo. Signed 1h URL, rate limits, JPEG image, no raw link in caption; real URL button. Uses existing empty tree art with up to ten actual result ornaments. Explicit plain-link fallback. Protected preview cannot expose the signed image to Telegram; real send verification requires production and actual Telegram client.
