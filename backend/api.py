@@ -177,9 +177,29 @@ def recipient(group_id:UUID,user=Depends(current_user),conn=Depends(connection))
         raise HTTPException(404,"Not found")
     return row
 
+class AdventImport(BaseModel):
+    days: list[int] = Field(min_length=1,max_length=31)
+
+def advent_snapshot(conn,user):
+    today=tashkent_date()
+    return {"today":today.isoformat(),"opened":[r["day"] for r in conn.execute("SELECT day FROM advent_openings WHERE user_id=%s ORDER BY day",(user,)).fetchall()]}
+
 @router.get("/advent")
 def advent(user=Depends(current_user),conn=Depends(connection)):
-    return {"opened":[r["day"] for r in conn.execute("SELECT day FROM advent_openings WHERE user_id=%s ORDER BY day",(user,)).fetchall()]}
+    return advent_snapshot(conn,user)
+
+@router.post("/advent/import")
+def import_advent(data:AdventImport,user=Depends(current_user),conn=Depends(connection)):
+    today=tashkent_date()
+    days=sorted(set(data.days))
+    if any(not 1<=day<=31 for day in days):
+        raise HTTPException(422,"Invalid day")
+    if any(date(2026,12,day)>today for day in days):
+        raise HTTPException(403,"Day is locked")
+    for day in days:
+        conn.execute("INSERT INTO advent_openings(user_id,day) VALUES (%s,%s) ON CONFLICT DO NOTHING",(user,day))
+    conn.commit()
+    return advent_snapshot(conn,user)
 
 @router.post("/advent/{day}")
 def open_day(day:int,user=Depends(current_user),conn=Depends(connection)):
@@ -189,7 +209,7 @@ def open_day(day:int,user=Depends(current_user),conn=Depends(connection)):
         raise HTTPException(403,"Day is locked")
     conn.execute("INSERT INTO advent_openings(user_id,day) VALUES (%s,%s) ON CONFLICT DO NOTHING",(user,day))
     conn.commit()
-    return {"day":day,"opened":True}
+    return {"day":day,"opened":True,"calendar":advent_snapshot(conn,user)}
 
 @router.put("/santa/groups/{group_id}/wishlist")
 def update_wishlist(group_id:UUID,data:Wishlist,user=Depends(current_user),conn=Depends(connection)):

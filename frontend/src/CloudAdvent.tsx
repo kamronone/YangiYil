@@ -1,0 +1,59 @@
+import {useEffect,useRef,useState} from 'react'
+import {api,ApiError} from './api'
+import {translations} from './i18n'
+import type {Lang} from './i18n'
+import {SectionIntro,GiftReveal} from './HolidayArt'
+import {adventDate} from './domain'
+import {availableDays,importableDays,normalizeAdvent} from './adventModel'
+import type {AdventSnapshot} from './adventModel'
+const copy={
+ ru:{loading:'Загрузка календаря…',refresh:'Обновить',failed:'Не удалось загрузить или сохранить данные. Повторите.',offline:'Нет подключения к интернету.',transfer:'Перенести открытые дни',confirm:'Перенести прогресс с этого устройства в ваш аккаунт?',remaining:'Осталось перенести',close:'Закрыть',locked:'Этот день ещё не наступил.'},
+ uz:{loading:'Taqvim yuklanmoqda…',refresh:'Yangilash',failed:'Maʼlumotni yuklash yoki saqlash imkoni boʻlmadi. Qayta urining.',offline:'Internetga ulanish yoʻq.',transfer:'Ochilgan kunlarni koʻchirish',confirm:'Shu qurilmadagi natijalarni hisobingizga koʻchirasizmi?',remaining:'Koʻchirilmagan kunlar',close:'Yopish',locked:'Bu kun hali kelmadi.'},
+ en:{loading:'Loading calendar…',refresh:'Refresh',failed:'Could not load or save data. Try again.',offline:'No internet connection.',transfer:'Import opened days',confirm:'Import progress from this device into your account?',remaining:'Days left to import',close:'Close',locked:'This day has not arrived yet.'}
+}
+export default function CloudAdvent({lang,token,legacy,onImported,onOpened}:{lang:Lang;token:string;legacy:readonly number[];onImported:(days:readonly number[])=>void;onOpened:(days:number[])=>void}){
+ const t=translations[lang],c=copy[lang]
+ const [snapshot,setSnapshot]=useState<AdventSnapshot|null>(null)
+ const [selected,setSelected]=useState<number|null>(null)
+ const [busy,setBusy]=useState(false),[error,setError]=useState<''|'failed'|'offline'|'locked'>('')
+ const active=useRef(false),pending=useRef(false),callback=useRef(onOpened),dialog=useRef<HTMLDialogElement>(null)
+ callback.current=onOpened
+ function apply(next:AdventSnapshot){if(active.current){const normalized=normalizeAdvent(next);setSnapshot(normalized);callback.current(normalized.opened)}}
+ async function refresh(){apply(await api<AdventSnapshot>('/api/advent',token))}
+ async function run(action:()=>Promise<void>,quiet=false){
+  if(!active.current||pending.current)return
+  if(!navigator.onLine){if(!quiet)setError('offline');return}
+  pending.current=true;setBusy(true);if(!quiet)setError('')
+  try{await action();if(active.current)setError('')}
+  catch(e){if(active.current)setError(e instanceof ApiError&&e.status===403?'locked':'failed')}
+  finally{pending.current=false;if(active.current)setBusy(false)}
+ }
+ useEffect(()=>{
+  active.current=true
+  const reload=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void run(refresh,true)}
+  reload()
+  const timer=window.setInterval(reload,60000)
+  document.addEventListener('visibilitychange',reload);window.addEventListener('online',reload)
+  return()=>{active.current=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',reload);window.removeEventListener('online',reload)}
+ },[token])
+ useEffect(()=>{const d=dialog.current;if(!d)return;if(selected!==null&&!d.open)d.showModal();else if(selected===null&&d.open)d.close()},[selected])
+ const unlocked=new Set(snapshot?availableDays(snapshot.today):[])
+ const opened=new Set(snapshot?.opened??[])
+ const transferable=snapshot?importableDays(legacy,snapshot.today):[]
+ function openDay(day:number){
+  if(!unlocked.has(day)||busy)return
+  if(opened.has(day)){setSelected(day);return}
+  void run(async()=>{const response=await api<{calendar:AdventSnapshot}>('/api/advent/'+day,token,'POST');if(active.current){apply(response.calendar);setSelected(day)}})
+ }
+ function transfer(){
+  if(!transferable.length||!window.confirm(c.confirm))return
+  void run(async()=>{const next=await api<AdventSnapshot>('/api/advent/import',token,'POST',{days:transferable});if(active.current){apply(next);onImported(transferable)}})
+ }
+ return <><SectionIntro name="advent" title={t.advent} description={t.calendarIntro}/>
+ <section className="panel calendar festive-calendar">{Array.from({length:31},(_,i)=>i+1).map(day=><button type="button" key={day} disabled={!unlocked.has(day)||busy} className={(opened.has(day)?'opened ':'')+(snapshot?.today===adventDate(day)?'today':'')} aria-label={!unlocked.has(day)?day+' '+t.locked:String(day)} onClick={()=>openDay(day)}><span className="calendar-number">{day}</span><span className={'calendar-state '+(opened.has(day)?'done':'')} aria-hidden="true">{opened.has(day)?'✓':!unlocked.has(day)?'·':'✧'}</span></button>)}</section>
+ {snapshot&&<p>{t.done}: {opened.size}/31</p>}
+ {legacy.length>0&&<section className="panel stack"><p>{c.remaining}: {legacy.length}</p><button type="button" disabled={busy||!transferable.length} onClick={transfer}>{c.transfer}</button></section>}
+ <button className="cloud-wish-refresh" type="button" disabled={busy} onClick={()=>void run(refresh)}>{c.refresh}</button>
+ {busy&&<p role="status">{c.loading}</p>}{error&&<p className="error" role="alert">{c[error]}</p>}
+ <dialog ref={dialog} className="message-dialog" aria-labelledby="advent-title" onClose={()=>setSelected(null)}>{selected!==null&&<><GiftReveal name="advent"/><h2 id="advent-title">{t.challenge} · {selected}</h2><p>{t.tasks[(selected-1)%t.tasks.length]}</p><div className="dialog-actions"><button className="message-close" onClick={()=>setSelected(null)}>{c.close}</button></div></>}</dialog></>
+}
