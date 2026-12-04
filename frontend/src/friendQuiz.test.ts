@@ -31,3 +31,6 @@ it('reports all correct, incorrect and percent values including zero',()=>{expec
 import {branchLevel,branchTitle} from './friendQuiz'
 it('keeps branch level independent from first place and preserves zero',()=>{expect(branchLevel(4)).toBe(4);expect(branchLevel(0)).toBe(0);expect(branchTitle(4)).toBe('middle');expect(branchTitle(10)).toBe('star');expect(branchTitle(8)).toBe('high');expect(branchTitle(2)).toBe('base')})
 it('places stronger scores higher even on later pages',()=>{const r=[{id:'best',score:10},{id:'middle',score:4},{id:'last',score:0}];const {items}=friendOrnaments(r);expect(items[0].y).toBeLessThan(items[1].y);expect(items[1].y).toBeLessThan(items[2].y);expect(items[0].rank).toBe(1)})
+
+import {guestOrnamentPosition} from './friendQuiz'
+it('uses eleven distinct descending branch anchors and clamps the score',()=>{const slots=Array.from({length:11},(_,i)=>guestOrnamentPosition(i));expect(new Set(slots.map(v=>v.x+':'+v.y)).size).toBe(11);expect(slots.slice(1).every((v,i)=>v.y<slots[i].y)).toBe(true);expect(guestOrnamentPosition(-1)).toEqual(slots[0]);expect(guestOrnamentPosition(99)).toEqual(slots[10])})
