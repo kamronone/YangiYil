@@ -27,3 +27,9 @@ describe('Guest fullscreen',()=>{
   expect(openGuestFullscreen({initData:'signed',ready:()=>{},requestFullscreen:()=>{throw Error('unsupported')}})).toBe(false)
  })
 })
+
+import {bellMelody,noteFrequency} from './guestAudio'
+describe('Guest holiday music',()=>{
+ it('uses valid MIDI pitches and positive beat lengths',()=>{expect(bellMelody.length).toBeGreaterThan(40);expect(bellMelody.every(([pitch,beats])=>(pitch===0||pitch>=60&&pitch<=72)&&beats>0)).toBe(true)})
+ it('tunes notes with standard A440',()=>{expect(noteFrequency(69)).toBe(440);expect(noteFrequency(81)).toBe(880)})
+})
