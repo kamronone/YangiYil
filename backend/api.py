@@ -1,5 +1,6 @@
 import os
 import secrets
+import hmac
 from datetime import date
 from uuid import UUID, uuid5, NAMESPACE_URL
 from cryptography.fernet import Fernet, InvalidToken
@@ -46,6 +47,12 @@ def insert_wish(conn,user,body,wish_id=None):
 class Letter(BaseModel):
     letter: str = Field(min_length=1,max_length=4000)
     open_on: date
+    request_id: UUID | None = None
+
+class LegacyLetter(BaseModel):
+    letter: str = Field(min_length=1,max_length=4000)
+    open_on: date
+    occurrence: int = Field(ge=0,le=100000)
 
 class Group(BaseModel):
     name: str = Field(min_length=1,max_length=80)
@@ -97,19 +104,65 @@ def delete_wish(wish_id:UUID,user=Depends(current_user),conn=Depends(connection)
         raise HTTPException(404,"Not found")
     conn.commit()
 
+def capsule_rows(conn,user,today):
+    rows=conn.execute("SELECT id,open_on,created_at FROM capsules WHERE user_id=%s ORDER BY created_at DESC,id DESC LIMIT 200",(user,)).fetchall()
+    return [{**row,"can_open":row["open_on"]<=today} for row in rows]
+
+def capsule_key(user,kind,value):
+    return uuid5(NAMESPACE_URL,f"yangiyil:capsule:{user}:{kind}:{value}")
+
+def legacy_capsule_key(user,open_on,body,occurrence):
+    # Do not embed a guessable plaintext-derived fingerprint in the public ID.
+    cipher()
+    key=os.environ["CAPSULE_ENCRYPTION_KEY"].encode()
+    fingerprint=hmac.new(key,f"{open_on.isoformat()}:{occurrence}:{body}".encode(),"sha256").hexdigest()
+    return capsule_key(user,"legacy",fingerprint)
+
+def store_capsule(conn,user,body,open_on,ident=None,legacy=False):
+    lock_wishes(conn,user)
+    encryption=cipher()
+    if ident is not None:
+        existing=conn.execute("SELECT id,open_on,created_at,ciphertext FROM capsules WHERE id=%s AND user_id=%s",(ident,user)).fetchone()
+        if existing:
+            try:
+                matches=hmac.compare_digest(encryption.decrypt(bytes(existing["ciphertext"])),body.encode())
+            except InvalidToken:
+                raise HTTPException(503,"Capsule unavailable") from None
+            if not matches or existing["open_on"]!=open_on:
+                raise HTTPException(409,"Capsule request already used")
+            return {k:existing[k] for k in ("id","open_on","created_at")}
+    if not legacy and open_on<=tashkent_date():
+        raise HTTPException(422,"Opening date must be in the future")
+    if conn.execute("SELECT count(*) AS n FROM capsules WHERE user_id=%s",(user,)).fetchone()["n"]>=200:
+        raise HTTPException(409,"Capsule limit reached")
+    payload=encryption.encrypt(body.encode())
+    if ident is None:
+        return conn.execute("INSERT INTO capsules(user_id,open_on,ciphertext) VALUES (%s,%s,%s) RETURNING id,open_on,created_at",(user,open_on,payload)).fetchone()
+    return conn.execute("INSERT INTO capsules(id,user_id,open_on,ciphertext) VALUES (%s,%s,%s,%s) RETURNING id,open_on,created_at",(ident,user,open_on,payload)).fetchone()
+
 @router.get("/capsules")
 def capsules(user=Depends(current_user),conn=Depends(connection)):
-    rows=conn.execute("SELECT id,open_on,created_at FROM capsules WHERE user_id=%s ORDER BY created_at DESC LIMIT 200",(user,)).fetchall()
-    return [{**row,"can_open":capsule_can_open(row["open_on"])} for row in rows]
+    return capsule_rows(conn,user,tashkent_date())
+
+@router.get("/capsules/snapshot")
+def capsule_snapshot(user=Depends(current_user),conn=Depends(connection)):
+    today=tashkent_date()
+    return {"today":today.isoformat(),"items":capsule_rows(conn,user,today)}
 
 @router.post("/capsules",status_code=201)
 def seal(data:Letter,user=Depends(current_user),conn=Depends(connection)):
-    if data.open_on<=tashkent_date():
-        raise HTTPException(422,"Opening date must be in the future")
-    payload=cipher().encrypt(clean(data.letter).encode())
-    row=conn.execute("INSERT INTO capsules(user_id,open_on,ciphertext) VALUES (%s,%s,%s) RETURNING id,open_on,created_at",(user,data.open_on,payload)).fetchone()
+    ident=capsule_key(user,"request",data.request_id) if data.request_id else None
+    row=store_capsule(conn,user,clean(data.letter),data.open_on,ident)
     conn.commit()
-    return {**row,"can_open":False}
+    return {**row,"can_open":capsule_can_open(row["open_on"])}
+
+@router.post("/capsules/import")
+def import_capsule(data:LegacyLetter,user=Depends(current_user),conn=Depends(connection)):
+    body=clean(data.letter)
+    ident=legacy_capsule_key(user,data.open_on,body,data.occurrence)
+    row=store_capsule(conn,user,body,data.open_on,ident,legacy=True)
+    conn.commit()
+    return {**row,"can_open":capsule_can_open(row["open_on"])}
 
 @router.get("/capsules/{capsule_id}")
 def open_capsule(capsule_id:UUID,user=Depends(current_user),conn=Depends(connection)):
