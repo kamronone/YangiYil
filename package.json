@@ -1,0 +1,9 @@
+{
+  "name": "yangiyil",
+  "version": "3.0.4",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix frontend test && npm --prefix frontend run test:images && npm --prefix frontend run build",
+    "test": "npm --prefix frontend test && npm --prefix frontend run test:images"
+  }
+}

@@ -7,7 +7,7 @@ from backend.api import router as api_router
 from backend.notifications import router as notification_router
 from backend.admin import router as admin_router
 
-app=FastAPI(title="YangiYil API",version="3.0.1",docs_url=None,redoc_url=None,openapi_url=None)
+app=FastAPI(title="YangiYil API",version="3.0.4",docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(ApiPrivacyMiddleware)
 
 @app.exception_handler(RequestValidationError)
@@ -28,4 +28,4 @@ app.include_router(bot_router)
 @app.get("/api/health")
 @app.get("/health")
 def health() -> dict[str,str]:
-    return {"status":"ok","service":"yangi-yil","version":"3.0.1"}
+    return {"status":"ok","service":"yangi-yil","version":"3.0.4"}

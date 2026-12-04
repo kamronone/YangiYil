@@ -1,0 +1,2 @@
+# Repository-root Preview packaging
+Vercel root config builds frontend with its own npm scripts, routes API requests to the FastAPI entrypoint, and bundles backend source. Frontend tests and lossless image tests run before the Vite build. Deploy only develop to Preview; no production promotion. The root legacy HTML is not the deployed output. No credentials are included. Backend health version matches frontend package. Full build verification pending.
