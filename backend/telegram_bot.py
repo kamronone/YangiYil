@@ -11,7 +11,7 @@ router=APIRouter(prefix="/api/bot")
 BOT_NAME=re.compile(r"[A-Za-z0-9_]{2,29}bot",re.I)
 SECRET=re.compile(r"[A-Za-z0-9_-]{32,256}")
 COPY={
- "uz":("YangiYil 2027! Doʻstlaringiz bilan bayramni kutib oling.","Ilovani ochish","archasiga taklif qiladi! Siz uni qanchalik yaxshi bilasiz?","Testni boshlash"),
+ "uz":("YangiYil 2027! Doʻstlaringiz bilan bayramni kutib oling.","Ilovani oçiş","arçasiga taklif qiladi! Siz uni qançalik yaxşi bilasiz?","Testni boşlaş"),
  "ru":("YangiYil 2027! Встречайте праздник вместе с друзьями.","Открыть приложение","приглашает на свою ёлку! Насколько хорошо вы знаете друг друга?","Пройти тест"),
  "en":("YangiYil 2027! Celebrate with your friends.","Open app","invites you to their tree! How well do you know them?","Take the quiz")
 }

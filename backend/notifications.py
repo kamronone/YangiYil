@@ -30,7 +30,7 @@ def update_preferences(data:Preferences,user=Depends(current_user),conn=Depends(
 
 MESSAGES={
  "ru":{"friends":"🎄 Новый друг украсил вашу ёлку! Откройте YangiYil, чтобы посмотреть результат.","santa":"🎁 Жеребьёвка завершена! Откройте YangiYil, чтобы узнать своего получателя.","gift":"🎁 Новый год близко. Не забудьте подготовить подарок!","capsule":"💌 Наступила дата открытия капсулы времени. Загляните в YangiYil.","advent":"❄️ Сегодня доступно новое задание в YangiYil."},
- "uz":{"friends":"🎄 Yangi doʻst archangizni bezadi! Natijani YangiYil ilovasida koʻring.","santa":"🎁 Qurʼa yakunlandi! Sovgʻa oluvchini YangiYil ilovasida koʻring.","gift":"🎁 Yangi yil yaqin. Sovgʻa tayyorlashni unutmang!","capsule":"💌 Vaqt kapsulasini ochish kuni keldi. YangiYil ilovasini oching.","advent":"❄️ Bugun YangiYil ilovasida yangi topshiriq bor."},
+ "uz":{"friends":"🎄 Yangi doʻst arçangizni bezadi! Natijani YangiYil ilovasida koʻring.","santa":"🎁 Qurʼa yakunlandi! Sovğa oluvçini YangiYil ilovasida koʻring.","gift":"🎁 Yangi yil yaqin. Sovğa tayyorlaşni unutmang!","capsule":"💌 Vaqt kapsulasini oçiş kuni keldi. YangiYil ilovasini oçing.","advent":"❄️ Bugun YangiYil ilovasida yangi topşiriq bor."},
  "en":{"friends":"🎄 A new friend decorated your tree! Open YangiYil to see the result.","santa":"🎁 The draw is complete! Open YangiYil to see your recipient.","gift":"🎁 New Year is close. Remember to prepare your gift!","capsule":"💌 Your time capsule is ready to open. Visit YangiYil.","advent":"❄️ A new daily challenge is available in YangiYil."}
 }
 def message(lang:str,kind:str)->str:

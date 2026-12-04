@@ -4,7 +4,7 @@ import {friendCardText,friendTelegramShare} from './friendPresentation'
 import {telegram} from './api'
 const copy={
  ru:{create:'Создать открытку',save:'Сохранить PNG',share:'Отправить открытку',close:'Закрыть',headline:'Кто знает меня лучше всех?',count:'Друзей прошли тест',fail:'Не удалось создать или отправить открытку.',local:'Тренировочный режим'},
- uz:{create:'Otkritka yaratish',save:'PNG saqlash',share:'Otkritkani yuborish',close:'Yopish',headline:'Meni kim yaxshiroq biladi?',count:'Testdan oʻtgan doʻstlar',fail:'Otkritkani yaratish yoki yuborish imkoni boʻlmadi.',local:'Mashq rejimi'},
+ uz:{create:'Otkritka yaratiş',save:'PNG saqlaş',share:'Otkritkani yuboriş',close:'Yopiş',headline:'Meni kim yaxşiroq biladi?',count:'Testdan oʻtgan doʻstlar',fail:'Otkritkani yaratiş yoki yuboriş imkoni boʻlmadi.',local:'Maşq rejimi'},
  en:{create:'Create invitation card',save:'Save PNG',share:'Share card',close:'Close',headline:'Who knows me best?',count:'Friends took the quiz',fail:'Could not create or share the card.',local:'Practice mode'}
 }
 function dataUrl(blob:Blob){return new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(Error('PNG failed'));reader.onerror=()=>reject(Error('PNG failed'));reader.readAsDataURL(blob)})}
@@ -17,7 +17,7 @@ function fitted(ctx:CanvasRenderingContext2D,text:string,y:number,max:number,siz
 export default function FriendCard({lang,nickname,count,link,score,owner}:{lang:Lang;nickname:string;count:number;link:string;score?:number;owner?:string}){
  const t=copy[lang],text=friendCardText(lang,owner??nickname,score)
  const resultMode=score!==undefined
- const action={ru:{create:'Создать открытку результата',send:'Отправить ссылку в Telegram'},uz:{create:'Natija tabriknomasini yaratish',send:'Havolani Telegram orqali yuborish'},en:{create:'Create result card',send:'Send link in Telegram'}}[lang]
+ const action={ru:{create:'Создать открытку результата',send:'Отправить ссылку в Telegram'},uz:{create:'Natija tabriknomasini yaratiş',send:'Havolani Telegram orqali yuboriş'},en:{create:'Create result card',send:'Send link in Telegram'}}[lang]
  const [card,setCard]=useState<{url:string;file:File}|null>(null)
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
  const generation=useRef(0)

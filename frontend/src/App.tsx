@@ -31,7 +31,7 @@ type Page='friends'|'home'|'santa'|'tree'|'advent'|'capsule'|'games'|'cloud'|'se
 const sections=['home','santa','tree','advent','capsule'] as const
 const holidayCards:{id:CardName;sub:TextKey;color:string}[]=[
 {id:'santa',color:'red',sub:'santaSub'},{id:'tree',color:'green',sub:'treeSub'},{id:'advent',color:'blue',sub:'adventSub'},{id:'capsule',color:'brown',sub:'capsuleSub'},{id:'games',color:'red',sub:'gamesSub'},{id:'awards',color:'blue',sub:'awardsSub'}]
-const labels={uz:{storage:'Saqlash imkonsiz. Oʻzgarishlar vaqtinchalik.',language:'Til',close:'Yopish'},ru:{storage:'Хранилище недоступно. Изменения временные.',language:'Язык',close:'Закрыть'},en:{storage:'Storage unavailable. Changes are temporary.',language:'Language',close:'Close'}}
+const labels={uz:{storage:'Saqlaş imkonsiz. Oʻzgarişlar vaqtinçalik.',language:'Til',close:'Yopiş'},ru:{storage:'Хранилище недоступно. Изменения временные.',language:'Язык',close:'Закрыть'},en:{storage:'Storage unavailable. Changes are temporary.',language:'Language',close:'Close'}}
 export default function App({session}:{session:TelegramSession}){
  const accountStorage=STORAGE_KEY+':'+session.user_id
  const [state,setState]=useState<State>(()=>loadState(accountStorage))

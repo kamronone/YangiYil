@@ -18,7 +18,7 @@ async function establish(init:string):Promise<TelegramSession>{
 }
 function login(init:string){if(pending?.init===init)return pending.promise;const promise=establish(init).catch(e=>{pending=null;throw e});pending={init,promise};return promise}
 const messages={
- uz:{outside:'YangiYil faqat Telegram ichida ishlaydi.',loading:'Telegram orqali kirilmoqda…',error:'Kirish imkoni boʻlmadi. Mini Appʼni qayta oching.',retry:'Qayta urinish',open:'Telegramda ochish'},
+ uz:{outside:'YangiYil faqat Telegram içida işlaydi.',loading:'Telegram orqali kirilmoqda…',error:'Kiriş imkoni boʻlmadi. Mini Appʼni qayta oçing.',retry:'Qayta uriniş',open:'Telegramda oçiş'},
  ru:{outside:'YangiYil работает только в Telegram.',loading:'Входим через Telegram…',error:'Не удалось войти. Откройте Mini App заново.',retry:'Повторить',open:'Открыть в Telegram'},
  en:{outside:'YangiYil is available only inside Telegram.',loading:'Signing in with Telegram…',error:'Unable to sign in. Reopen the Mini App.',retry:'Retry',open:'Open in Telegram'}
 }

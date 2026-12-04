@@ -1,7 +1,7 @@
 import type {Lang} from './i18n'
 const labels={
  ru:{result:'Мой результат',invite:'Кто знает меня лучше всех?',challenge:'Пройди тест и укрась ёлку!',matched:'Совпадений',friend:'Ёлка друга'},
- uz:{result:'Mening natijam',invite:'Meni kim yaxshiroq biladi?',challenge:'Testdan oʻting va archani bezang!',matched:'Mos javoblar',friend:'Doʻst archasi'},
+ uz:{result:'Mening natijam',invite:'Meni kim yaxşiroq biladi?',challenge:'Testdan oʻting va arçani bezang!',matched:'Mos javoblar',friend:'Doʻst arçasi'},
  en:{result:'My result',invite:'Who knows me best?',challenge:'Take the quiz and decorate the tree!',matched:'Matching answers',friend:'Friend’s tree'}
 }
 export function avatarInitials(name:string){

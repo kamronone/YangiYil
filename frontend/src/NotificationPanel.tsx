@@ -4,7 +4,7 @@ import {api} from './api'
 type Pref={enabled:boolean;santa:boolean;capsule:boolean;advent:boolean;friends:boolean;lang:Lang}
 const copy={
 ru:{title:'Уведомления Telegram',load:'Загрузить настройки',enabled:'Получать уведомления',santa:'Жеребьёвка и подарки',capsule:'Открытие капсулы',advent:'Ежедневные задания',friends:'Новые друзья на ёлке',save:'Сохранить',saved:'Настройки сохранены',note:'Для доставки нужно разрешить боту отправлять сообщения. Отправка пока не активирована.'},
-uz:{title:'Telegram bildirishnomalari',load:'Sozlamalarni yuklash',enabled:'Bildirishnomalarni olish',santa:'Qurʼa va sovgʻalar',capsule:'Kapsulani ochish',advent:'Kunlik topshiriqlar',friends:'Archadagi yangi doʻstlar',save:'Saqlash',saved:'Sozlamalar saqlandi',note:'Yetkazish uchun botga xabar yuborishga ruxsat bering. Yuborish hali faollashtirilmagan.'},
+uz:{title:'Telegram bildirişnomalari',load:'Sozlamalarni yuklaş',enabled:'Bildirişnomalarni oliş',santa:'Qurʼa va sovğalar',capsule:'Kapsulani oçiş',advent:'Kunlik topşiriqlar',friends:'Arçadagi yangi doʻstlar',save:'Saqlaş',saved:'Sozlamalar saqlandi',note:'Yetkaziş uçun botga xabar yuborişga ruxsat bering. Yuboriş hali faollaştirilmagan.'},
 en:{title:'Telegram notifications',load:'Load preferences',enabled:'Receive notifications',santa:'Draw and gifts',capsule:'Capsule opening',advent:'Daily challenges',friends:'New friends on your tree',save:'Save',saved:'Preferences saved',note:'Allow the bot to message you. Delivery is not enabled yet.'}}
 export default function NotificationPanel({lang,token,busy,run}:{lang:Lang;token:string;busy:boolean;run:(f:()=>Promise<void>)=>Promise<void>}){
  const t=copy[lang], [pref,setPref]=useState<Pref|null>(null),[saved,setSaved]=useState(false)

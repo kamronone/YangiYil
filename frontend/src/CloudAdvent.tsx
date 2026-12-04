@@ -9,7 +9,7 @@ import {availableDays,importableDays,normalizeAdvent} from './adventModel'
 import type {AdventSnapshot} from './adventModel'
 const copy={
  ru:{loading:'Загрузка календаря…',refresh:'Обновить',failed:'Не удалось загрузить или сохранить данные. Повторите.',offline:'Нет подключения к интернету.',transfer:'Перенести открытые дни',confirm:'Перенести прогресс с этого устройства в ваш аккаунт?',remaining:'Осталось перенести',close:'Закрыть',locked:'Этот день ещё не наступил.'},
- uz:{loading:'Taqvim yuklanmoqda…',refresh:'Yangilash',failed:'Maʼlumotni yuklash yoki saqlash imkoni boʻlmadi. Qayta urining.',offline:'Internetga ulanish yoʻq.',transfer:'Ochilgan kunlarni koʻchirish',confirm:'Shu qurilmadagi natijalarni hisobingizga koʻchirasizmi?',remaining:'Koʻchirilmagan kunlar',close:'Yopish',locked:'Bu kun hali kelmadi.'},
+ uz:{loading:'Taqvim yuklanmoqda…',refresh:'Yangilaş',failed:'Maʼlumotni yuklaş yoki saqlaş imkoni boʻlmadi. Qayta urining.',offline:'Internetga ulaniş yoʻq.',transfer:'Oçilgan kunlarni koʻçiriş',confirm:'Şu qurilmadagi natijalarni hisobingizga koʻçirasizmi?',remaining:'Koʻçirilmagan kunlar',close:'Yopiş',locked:'Bu kun hali kelmadi.'},
  en:{loading:'Loading calendar…',refresh:'Refresh',failed:'Could not load or save data. Try again.',offline:'No internet connection.',transfer:'Import opened days',confirm:'Import progress from this device into your account?',remaining:'Days left to import',close:'Close',locked:'This day has not arrived yet.'}
 }
 export default function CloudAdvent({lang,token,legacy,onImported,onOpened}:{lang:Lang;token:string;legacy:readonly number[];onImported:(days:readonly number[])=>void;onOpened:(days:number[])=>void}){
