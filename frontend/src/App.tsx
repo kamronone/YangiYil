@@ -49,17 +49,19 @@ export default function App({session}:{session:TelegramSession}){
  const ux=uxCopy[state.lang]
  const backPage=backDestination(page,trail) as Page
  const nativeBack=Boolean(telegram()?.BackButton)
+ const guestOnly=Boolean(incomingFriend&&page==='friends')
  function clearInvites(){setIncomingFriend('');setIncomingInvite('')}
  function goBack(){clearInvites();setTrail(old=>old.slice(0,-1));setPage(backPage);window.scrollTo({top:0,behavior:'auto'})}
  useEffect(()=>{try{localStorage.setItem(accountStorage,JSON.stringify(state));setStorageError(false)}catch{setStorageError(true)}},[state])
  useEffect(()=>{document.documentElement.lang=state.lang},[state.lang])
  useEffect(()=>{if(page!=='awards')return;let alive=true;api<Wish[]>('/api/wishes',session.access_token).then(w=>{if(alive)setCloudWishCount(w.length)}).catch(()=>{});api<Group[]>('/api/santa/groups',session.access_token).then(g=>{if(alive)setCloudSantaCount(g.length)}).catch(()=>{});api<AdventSnapshot>('/api/advent',session.access_token).then(v=>{if(alive)setCloudOpened(v.opened)}).catch(()=>{});api<Capsule[]>('/api/capsules',session.access_token).then(v=>{if(alive)setCloudCapsuleCount(v.length)}).catch(()=>{});return()=>{alive=false}},[page,session.access_token])
  useEffect(()=>{document.documentElement.dataset.motion=preferences.snow?'on':'off'},[preferences.snow])
- useEffect(()=>{const back=telegram()?.BackButton;if(!back)return;const home=goBack;try{if(page==='home')back.hide();else back.show();back.onClick(home)}catch{}return()=>{try{back.offClick(home);back.hide()}catch{}}},[page,backPage,trail])
+ useEffect(()=>{const back=telegram()?.BackButton;if(!back)return;const home=goBack;try{if(page==='home'||guestOnly)back.hide();else back.show();back.onClick(home)}catch{}return()=>{try{back.offClick(home);back.hide()}catch{}}},[page,backPage,trail,guestOnly])
  useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: light)');const apply=()=>{document.documentElement.dataset.theme=preferences.theme==='system'?(media.matches?'light':'dark'):preferences.theme;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',document.documentElement.dataset.theme==='light'?'#f6f5ed':'#102c28')};apply();media.addEventListener('change',apply);try{localStorage.setItem('yangiyil-preferences',JSON.stringify(preferences));setPreferencesError(false)}catch{setPreferencesError(true)}return()=>media.removeEventListener('change',apply)},[preferences])
  function navigate(next:Page){if(next===page)return;clearInvites();setTrail(old=>[...old.slice(-7),page]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
  function selectTab(next:Page){clearInvites();setTrail([]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
  function change(patch:Partial<State>){setState(s=>({...s,...patch}))}
+ if(guestOnly)return <div className="wrap app-shell guest-shell"><main className="app-page page-friends guest-page"><ScreenBoundary lang={state.lang}><Suspense fallback={<ScreenLoading lang={state.lang}/>}><Friends key={incomingFriend} lang={state.lang} invite={incomingFriend} session={session} guestOnly onOwnTree={()=>{setIncomingFriend('');window.scrollTo({top:0,behavior:'auto'})}}/></Suspense></ScreenBoundary></main></div>
  return <><div className={'wrap app-shell '+(page==='home'?'home-wrap':'')}><header className="app-header"><button className="brand brand-button" aria-label="YangiYil" onClick={()=>selectTab('home')}><BrandMark/><span className="brand-word">Yangi<span>Yil</span></span></button>{page==='home'?<span className="app-greeting">2027</span>:!nativeBack&&<button className="ux-back" onClick={goBack} aria-label={t('back')}>‹ <span>{t('back')}</span></button>}</header>
  <main key={page} className={'app-page page-'+page}><ScreenBoundary key={page} lang={state.lang} onBack={page==='home'?undefined:goBack}><Suspense fallback={<ScreenLoading lang={state.lang}/>}>
  {page==='home'&&<HomeGuide lang={state.lang} snow={preferences.snow} onNavigate={navigate}/>}
