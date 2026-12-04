@@ -5,7 +5,6 @@ import type {Wish} from './api'
 import {translations} from './i18n'
 import type {Lang} from './i18n'
 import {SectionIntro} from './HolidayArt'
-import {treePositions} from './wishTree'
 import {ornamentSrc} from './ornamentArt'
 import {cloudWishPage,legacyWishItems,mergeWish} from './cloudWishModel'
 const copy={
@@ -15,6 +14,7 @@ const copy={
 }
 export default function CloudWishTree({lang,token,legacy,onImported,onCount}:{lang:Lang;token:string;legacy:readonly string[];onImported:(values:readonly string[])=>void;onCount:(n:number)=>void}){
  const t=translations[lang],c=copy[lang]
+ const ux={ru:{placeholder:'Например: больше путешествовать',add:'Повесить игрушку',list:'Все желания',total:'Желаний на ёлке',saved:'Игрушка добавлена!'},uz:{placeholder:'Masalan: koʻproq sayohat qiliş',add:'Bezak qoʻşiş',list:'Barça tilaklar',total:'Arçadagi tilaklar',saved:'Bezak qoʻşildi!'},en:{placeholder:'For example: travel more',add:'Hang an ornament',list:'All wishes',total:'Wishes on the tree',saved:'Ornament added!'}}[lang]
  const [items,setItems]=useState<Wish[]|null>(null),[page,setPage]=useState(0)
  const [busy,setBusy]=useState(false),[error,setError]=useState<''|'failed'|'limit'|'invalid'|'offline'>('')
  const [selected,setSelected]=useState<Wish|null>(null),[fresh,setFresh]=useState('')
@@ -82,14 +82,15 @@ export default function CloudWishTree({lang,token,legacy,onImported,onCount}:{la
   })
  }
  return <><SectionIntro name="tree" title={t.tree} description={t.treeIntro}/><section className="panel">
-  <div className="wish-tree-toolbar"><span>{t.ornaments}</span><strong aria-live="polite">{board.items.length}/{treePositions.length}</strong></div>
+  <div className="wish-tree-toolbar"><span>{ux.total}</span><strong aria-live="polite">{items===null?'…':items.length}</strong></div>
   <div className="tree wish-tree-scene"><img className="wish-tree-image" src="/wish-tree-empty.webp" decoding="async" alt={t.tree} width={420} height={388}/>{board.items.map(({wish,index,x,y})=><button type="button" className={'wish wish-unique '+(fresh===wish.id?'wish-new':'')} key={wish.id} style={{left:x+'%',top:y+'%'}} aria-label={t.wish+' '+(index+1)} title={t.viewWish} onClick={()=>setSelected(wish)}><img src={ornamentSrc(wish.id)} alt="" width={80} height={96} draggable={false}/></button>)}</div>
   {board.pageCount>1&&<div className="wish-pagination"><button type="button" disabled={board.page===0} aria-label={t.newerWishes} onClick={()=>{setFresh('');setPage(board.page-1)}}>‹</button><span aria-live="polite">{board.page+1}/{board.pageCount} · {t.wishes}: {items?.length??0}</span><button type="button" disabled={board.page===board.pageCount-1} aria-label={t.olderWishes} onClick={()=>{setFresh('');setPage(board.page+1)}}>›</button></div>}
   {items!==null&&<p className="wish-tree-hint">{t[items.length?'tapOrnament':'firstOrnament']}</p>}
-  <form className="stack" onSubmit={add}><label>{t.wish}<input name="wish" maxLength={200} required value={draft} disabled={busy} onChange={e=>{setDraft(e.target.value);if(request.current?.body!==e.target.value.trim())request.current=null}}/></label><button className="primary" disabled={busy||!online||items===null||!draft.trim()}>{t.add}</button></form>
-  <button className="cloud-wish-refresh" type="button" disabled={busy||!online} onClick={()=>void run(fetchTree)}>{c.retry}</button>
+  <form className="stack ux-wish-form" onSubmit={add}><label>{t.wish}<input name="wish" placeholder={ux.placeholder} maxLength={200} required value={draft} disabled={busy} onChange={e=>{setDraft(e.target.value);if(request.current?.body!==e.target.value.trim())request.current=null}}/></label><button className="primary" disabled={busy||!online||items===null||!draft.trim()}>{ux.add}</button></form>{fresh&&<p className="ux-success" role="status">✓ {ux.saved}</p>}
+  {error&&<button className="cloud-wish-refresh" type="button" disabled={busy||!online} onClick={()=>void run(fetchTree)}>{c.retry}</button>}
   {busy&&<p className="wish-tree-hint" role="status">{c.loading}</p>}{!online&&<p className="error" role="status">{c.offline}</p>}{error&&<p className="error" role="alert">{c[error]}</p>}
  </section>
+ {items&&items.length>0&&<details className="panel ux-disclosure"><summary>{ux.list} · {items.length}</summary><div className="ux-wish-list">{items.map(w=><button key={w.id} onClick={()=>setSelected(w)}><img src={ornamentSrc(w.id)} alt="" width={26} height={32}/><span>{w.body}</span><span aria-hidden="true">›</span></button>)}</div></details>}
  {legacy.length>0&&<section className="panel stack"><p>{c.transferHint}: {legacy.length}</p><button type="button" disabled={busy||!online||items===null} onClick={transfer}>{c.transfer}</button></section>}
  <dialog ref={dialog} className="wish-dialog" onClose={()=>setSelected(null)} aria-labelledby="cloud-wish-title" aria-describedby="message">{selected&&<img className="wish-dialog-art" src={ornamentSrc(selected.id)} alt="" width={80} height={96}/>}<h2 id="cloud-wish-title">{t.wish}</h2><div id="message">{selected?.body}</div><div className="dialog-actions"><button className="wish-delete" disabled={busy||!online} onClick={()=>selected&&remove(selected)}>{t.remove}</button><button className="message-close" onClick={()=>setSelected(null)}>{c.close}</button></div></dialog></>
 }

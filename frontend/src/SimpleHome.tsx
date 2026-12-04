@@ -1,0 +1,33 @@
+import type {Lang} from './i18n'
+import {translations} from './i18n'
+import Countdown from './Countdown'
+import {HolidayIcon,Mascot} from './HolidayArt'
+type Tab='home'|'tree'|'friends'|'more'
+type Destination=Tab|'santa'|'advent'|'capsule'|'games'|'awards'|'settings'
+export function primaryTab(page:string):Tab{
+ return page==='home'||page==='tree'||page==='friends'?page:'more'
+}
+export const uxCopy={
+ uz:{hello:'Yangi yil muborak!',title:'Bayramni birga kutamiz!',sub:'Arçangizni bezang yoki doʻstlaringiz bilan oʻynang.',wish:'Tilak bildiring',wishText:'Tilak yozing, arçangizda bezak paydo boʻladi.',wishAction:'Arçani bezaş',friends:'Doʻstlar bilan oʻynang',friendsText:'10 ta savolga javob bering va doʻstlaringizni taklif qiling.',friendsAction:'Doʻstlar arçasi',extra:'Yana nimalar bor?',more:'Barça boʻlimlar',moreTitle:'Yana',moreSub:'Oʻyinlar, sovğalar va sozlamalar.',tabs:{home:'Boş sahifa',tree:'Tilaklar',friends:'Doʻstlar',more:'Yana'},settingsSub:'Til, mavzu va bildirişnomalar'},
+ ru:{hello:'С Новым годом!',title:'Встречаем Новый год!',sub:'Украсьте свою ёлку или поиграйте с друзьями.',wish:'Загадайте желание',wishText:'Напишите желание, и на вашей ёлке появится игрушка.',wishAction:'Украсить ёлку',friends:'Поиграйте с друзьями',friendsText:'Ответьте на 10 вопросов и пригласите друзей пройти ваш тест.',friendsAction:'Ёлка друзей',extra:'Ещё развлечения',more:'Все разделы',moreTitle:'Ещё',moreSub:'Игры, подарки и настройки.',tabs:{home:'Главная',tree:'Желания',friends:'Друзья',more:'Ещё'},settingsSub:'Язык, тема и уведомления'},
+ en:{hello:'Happy New Year!',title:'Celebrate together!',sub:'Decorate your tree or play with friends.',wish:'Make a wish',wishText:'Write a wish and a new ornament appears on your tree.',wishAction:'Decorate my tree',friends:'Play with friends',friendsText:'Answer 10 questions and invite friends to take your quiz.',friendsAction:'Friends tree',extra:'More activities',more:'All activities',moreTitle:'More',moreSub:'Games, gifts and settings.',tabs:{home:'Home',tree:'Wishes',friends:'Friends',more:'More'},settingsSub:'Language, theme and notifications'}
+}
+export function NavIcon({name}:{name:Tab}){
+ return <svg className="ux-nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{name==='home'?<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>:name==='tree'?<><path d="m12 2 5 7h-3l5 6h-4l5 5H4l5-5H5l5-6H7z"/><path d="M12 20v2"/></>:name==='friends'?<><circle cx="9" cy="7" r="3"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m1 4a5 5 0 0 1 5 5v2"/></>:<><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></>}</svg>
+}
+const extras=[{id:'santa',sub:'santaSub'},{id:'advent',sub:'adventSub'},{id:'capsule',sub:'capsuleSub'},{id:'games',sub:'gamesSub'},{id:'awards',sub:'awardsSub'}] as const
+function FeatureRow({name,label,description,onClick}:{name:typeof extras[number]['id']|'settings';label:string;description:string;onClick:()=>void}){
+ return <button className="ux-feature-row" onClick={onClick}><HolidayIcon name={name}/><span className="ux-row-text"><strong>{label}</strong><small>{description}</small></span><span className="ux-chevron" aria-hidden="true">›</span></button>
+}
+export function HomeGuide({lang,snow,onNavigate}:{lang:Lang;snow:boolean;onNavigate:(p:Destination)=>void}){
+ const c=uxCopy[lang],t=translations[lang]
+ return <div className="ux-home"><Countdown lang={lang} snow={snow}/><div className="ux-welcome"><h1>{c.title}</h1><p>{c.sub}</p></div>
+ <section className="ux-action-card ux-wish-card"><div className="ux-action-copy"><h2>{c.wish}</h2><p>{c.wishText}</p></div><img src="/wish-header.webp" alt="" width={96} height={96}/><button className="primary ux-main-action" onClick={()=>onNavigate('tree')}>{c.wishAction}<span aria-hidden="true">›</span></button></section>
+ <section className="ux-action-card ux-friend-card"><div className="ux-action-copy"><h2>{c.friends}</h2><p>{c.friendsText}</p></div><Mascot name="snowman"/><button className="ux-main-action" onClick={()=>onNavigate('friends')}>{c.friendsAction}<span aria-hidden="true">›</span></button></section>
+ <div className="ux-section-heading"><h2>{c.extra}</h2><button onClick={()=>onNavigate('more')}>{c.more} ›</button></div><div className="ux-feature-list">{extras.slice(0,2).map(v=><FeatureRow key={v.id} name={v.id} label={t[v.id]} description={t[v.sub]} onClick={()=>onNavigate(v.id)}/>)}</div>
+ </div>
+}
+export function MoreMenu({lang,onNavigate}:{lang:Lang;onNavigate:(p:Destination)=>void}){
+ const c=uxCopy[lang],t=translations[lang]
+ return <><h1 className="ux-page-title">{c.moreTitle}</h1><p>{c.moreSub}</p><div className="ux-feature-list">{extras.map(v=><FeatureRow key={v.id} name={v.id} label={t[v.id]} description={t[v.sub]} onClick={()=>onNavigate(v.id)}/>)}</div><div className="ux-feature-list ux-settings-list"><FeatureRow name="settings" label={t.settings} description={c.settingsSub} onClick={()=>onNavigate('settings')}/></div></>
+}

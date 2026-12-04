@@ -17,6 +17,7 @@ export default function CloudSanta({lang,session,incomingInvite,legacy,onCount}:
  const [busy,setBusy]=useState(false),[error,setError]=useState<''|'error'|'conflict'|'missing'|'invalid'>('')
  const [notice,setNotice]=useState<''|'saved'|'joined'>('')
  const [code,setCode]=useState(incomingInvite)
+ const [entry,setEntry]=useState<'create'|'join'|null>(incomingInvite?'join':null)
  const [invites,setInvites]=useState<Record<string,string>>({})
  const [recipient,setRecipient]=useState<{groupId:string;display_name:string;wishlist:string}|null>(null)
  const active=useRef(false),pending=useRef(false),countRef=useRef(onCount)
@@ -33,12 +34,12 @@ export default function CloudSanta({lang,session,incomingInvite,legacy,onCount}:
   e.preventDefault();const form=e.currentTarget,data=new FormData(form)
   const name=String(data.get('name')).trim(),budget=Number(data.get('budget'))
   if(!name||!Number.isInteger(budget)||budget<0||budget>1000000000){setError('invalid');return}
-  void run(async()=>{const result=await api<{id:string;invite_token:string}>('/api/santa/groups',token,'POST',{name,budget});if(!active.current)return;setInvites(old=>({...old,[result.id]:result.invite_token}));form.reset();await refresh()})
+  void run(async()=>{const result=await api<{id:string;invite_token:string}>('/api/santa/groups',token,'POST',{name,budget});if(!active.current)return;setInvites(old=>({...old,[result.id]:result.invite_token}));form.reset();setEntry(null);await refresh()})
  }
  function join(e:FormEvent<HTMLFormElement>){
   e.preventDefault();const invite=santaInviteCode(code)
   if(!invite){setError('invalid');return}
-  void run(async()=>{await api('/api/santa/join',token,'POST',{token:invite});if(!active.current)return;setCode('');setNotice('joined');await refresh()})
+  void run(async()=>{await api('/api/santa/join',token,'POST',{token:invite});if(!active.current)return;setCode('');setEntry(null);setNotice('joined');await refresh()})
  }
  function rotate(g:Group){
   if(!window.confirm(c.rotateConfirm))return
@@ -56,8 +57,9 @@ export default function CloudSanta({lang,session,incomingInvite,legacy,onCount}:
  }
  return <><SectionIntro name="santa" title={t.santa} description={t.drawNote}/>
  {legacy&&<p className="wish-tree-hint">{c.legacy}</p>}
- <form className="panel stack" onSubmit={create}><label>{t.group}<input name="name" maxLength={80} required disabled={busy}/></label><label>{t.budget}<input name="budget" type="number" min={0} max={1000000000} step={1} defaultValue={0} required disabled={busy}/></label><button className="primary" disabled={busy||groups===null}>{c.create}</button></form>
- <form className="panel stack" onSubmit={join}><label>{c.code}<input value={code} onChange={e=>setCode(e.target.value)} required maxLength={512} autoComplete="off" disabled={busy}/></label><button disabled={busy||!code.trim()}>{c.join}</button></form>
+ <div className="ux-segment" aria-label={t.santa}><button type="button" className={entry==='create'?'primary':''} aria-pressed={entry==='create'} onClick={()=>setEntry(v=>v==='create'?null:'create')}>{c.create}</button><button type="button" className={entry==='join'?'primary':''} aria-pressed={entry==='join'} onClick={()=>setEntry(v=>v==='join'?null:'join')}>{c.join}</button></div>
+ {entry==='create'&&<form className="panel stack" onSubmit={create}><label>{t.group}<input name="name" maxLength={80} required disabled={busy}/></label><label>{t.budget}<input name="budget" type="number" min={0} max={1000000000} step={1} defaultValue={0} required disabled={busy}/></label><button className="primary" disabled={busy||groups===null}>{c.create}</button></form>}
+ {entry==='join'&&<form className="panel stack" onSubmit={join}><label>{c.code}<input value={code} onChange={e=>setCode(e.target.value)} required maxLength={512} autoComplete="off" disabled={busy}/></label><button disabled={busy||!code.trim()}>{c.join}</button></form>}
  {groups?.map(g=>{const link=invites[g.id]?miniAppLink(session.bot_username,'santa_'+invites[g.id]):'';return <section className="panel stack santa-group" key={g.id}>
  <div className="santa-group-heading"><strong>{g.name}</strong>{g.is_owner&&<small>{c.owner}</small>}</div>
  <div className="santa-group-meta"><span>{c.members}: {g.member_count}/50</span><span>{g.drawn_at?c.drawn:c.waiting}</span></div>

@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest'
+import {primaryTab,uxCopy} from './SimpleHome'
+describe('simple navigation',()=>{it('groups all secondary pages under more',()=>{for(const p of ['santa','advent','capsule','games','settings','cloud','admin','awards','more'])expect(primaryTab(p)).toBe('more')});it('keeps primary destinations distinct',()=>{for(const p of ['home','tree','friends'])expect(primaryTab(p)).toBe(p)});it('provides four concise tabs and two distinct actions for all languages',()=>{for(const c of Object.values(uxCopy)){expect(Object.keys(c.tabs)).toEqual(['home','tree','friends','more']);expect(c.wishAction).not.toBe(c.friendsAction)}})})

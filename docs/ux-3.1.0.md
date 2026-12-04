@@ -1,0 +1,2 @@
+# UX 3.1.0
+Four primary tabs (home, wishes, friends, more), two clearly explained tasks, compact timer, secondary feature list, explicit wish action and list, friend instructions and invite-first UI, simplified Santa entry, daily challenge CTA. Preserve account/API behavior, existing data and artwork. All languages retained. Preview first. No claim of actual device usability testing until performed.
