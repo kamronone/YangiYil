@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, AwareDatetime
 from backend.auth import current_user, account_budget, configured_bot_username
 from backend.admin import admin_budget
-from backend.db import connection
+from backend.db import connection, sync_connection
 from backend.security import reserve_auth
 from backend.notification_worker import deliver
 
@@ -283,7 +283,7 @@ def run_scheduled(max_jobs=60,seconds=40):
         return {"enabled":False,"processed":0}
     processed=0
     deadline=time.monotonic()+seconds
-    for conn in connection():
+    with sync_connection() as conn:
         # Manual drafts remain untouched.
         conn.execute("""UPDATE admin_broadcast_recipients r SET status='uncertain'
             FROM admin_broadcasts b WHERE b.id=r.broadcast_id AND b.scheduled_at IS NOT NULL

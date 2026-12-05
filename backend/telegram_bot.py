@@ -5,7 +5,7 @@ import re
 from uuid import UUID
 from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request
-from backend.db import connection
+from backend.db import sync_connection
 
 router=APIRouter(prefix="/api/bot")
 BOT_NAME=re.compile(r"[A-Za-z0-9_]{2,29}bot",re.I)
@@ -84,12 +84,8 @@ def start_reply(message,bot):
     return {"method":"sendMessage","chat_id":chat["id"],"text":welcome,"reply_markup":{"inline_keyboard":[[{"text":button,"url":link,"style":"success"}]]}}
 def lookup_invitation(tid):
     # The public UUID is already a share capability. Only nickname is selected.
-    gen=connection()
-    conn=next(gen)
-    try:
+    with sync_connection() as conn:
         return conn.execute("SELECT nickname FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL",(tid,)).fetchone()
-    finally:
-        gen.close()
 @router.post("/webhook")
 async def webhook(request:Request):
     secret,bot,origin=config()

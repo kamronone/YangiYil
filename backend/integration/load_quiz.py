@@ -24,6 +24,7 @@ def main():
     os.environ["FRIEND_AVATARS_ENABLED"]="false"
     from backend.main import app
     from backend.auth import digest
+    from backend.db import get_pool, POOL_MAX
     root=Path(__file__).resolve().parents[1]/"migrations"
     stages=(100,250,500)
     fixture={}
@@ -104,7 +105,9 @@ def main():
                     return round(ordered[max(0,math.ceil(len(ordered)*p)-1)],1) if ordered else None
                 with psycopg.connect(dsn) as db:
                     counts=db.execute("SELECT count(*),count(DISTINCT (tree_id,participant_user_id)) FROM friend_results WHERE tree_id=ANY(%s::uuid[])",(trees,)).fetchone()
-                report={"users":n,"trees":len(trees),"peak_in_flight":peak,"completed":completed,"requests":len(all_ms),"seconds":round(elapsed,2),"rps":round(len(all_ms)/elapsed,1),"p50_ms":percentile(all_ms,.5),"p95_ms":percentile(all_ms,.95),"p99_ms":percentile(all_ms,.99),"failures":dict(failures),"stored_results":counts[0],"unique_results":counts[1],"by_endpoint":{k:{"requests":len(v),"p95_ms":percentile(v,.95)} for k,v in timings.items()}}
+                pool_stats=get_pool(dsn).get_stats()
+                assert pool_stats.get('pool_size',0)<=POOL_MAX
+                report={"pool_max":POOL_MAX,"pool_size":pool_stats.get('pool_size',0),"pool_waits":pool_stats.get('requests_queued',0),"users":n,"trees":len(trees),"peak_in_flight":peak,"completed":completed,"requests":len(all_ms),"seconds":round(elapsed,2),"rps":round(len(all_ms)/elapsed,1),"p50_ms":percentile(all_ms,.5),"p95_ms":percentile(all_ms,.95),"p99_ms":percentile(all_ms,.99),"failures":dict(failures),"stored_results":counts[0],"unique_results":counts[1],"by_endpoint":{k:{"requests":len(v),"p95_ms":percentile(v,.95)} for k,v in timings.items()}}
                 print("CI_LOAD_REPORT "+json.dumps(report,separators=(",",":")),flush=True)
                 assert completed==n and not failures and counts==(n,n),report
     asyncio.run(run())
