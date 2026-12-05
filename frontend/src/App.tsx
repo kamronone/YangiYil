@@ -16,6 +16,7 @@ import {loadPreferences} from './preferences'
 import type {Preferences} from './preferences'
 import {readInvite} from './invite'
 import {api} from './api'
+import {useDailyActivity} from './dailyActivity'
 import {translations} from './i18n'
 import type {TextKey} from './i18n'
 import {loadState,STORAGE_KEY} from './domain'
@@ -44,6 +45,7 @@ export default function App({session}:{session:TelegramSession}){
  // A public tree UUID may also arrive in the Telegram launch URL. It grants no account privileges.
  const [incomingFriend,setIncomingFriend]=useState(()=>friendLaunch('',window.location.search,session.start_param))
  const [page,setPage]=useState<Page>(incomingFriend?'friends':incomingInvite?'santa':commandPage(session.start_param))
+ useDailyActivity(page,session.access_token,session.start_param)
  const [trail,setTrail]=useState<Page[]>([])
  const [preferences,setPreferences]=useState<Preferences>(loadPreferences)
  const [preferencesError,setPreferencesError]=useState(false)

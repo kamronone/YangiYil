@@ -2,6 +2,7 @@ import os
 import secrets
 import hmac
 from datetime import date
+from typing import Literal
 from uuid import UUID, uuid5, NAMESPACE_URL
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, HTTPException
@@ -326,3 +327,24 @@ def rotate_invite(group_id:UUID,user=Depends(current_user),conn=Depends(connecti
         raise HTTPException(404,"Not found")
     conn.commit()
     return {"invite_token":token}
+
+
+# Minimal first-party daily activity. No raw start parameters, messages or device identifiers.
+class DailyVisit(BaseModel):
+    section:Literal["home","tree","friends","cards","santa","advent","capsule","games","predictions","shared","awards","more","settings","cloud"]
+    source:Literal["direct","friend_invite","santa_invite","shared_invite","section_link","other"]|None=None
+
+@router.post("/activity/visit",status_code=204)
+def daily_visit(data:DailyVisit,user=Depends(current_user),conn=Depends(connection)):
+    ready=conn.execute("SELECT to_regclass('public.daily_activity') IS NOT NULL AS ready").fetchone()
+    if not ready or not ready["ready"]:
+        return
+    today=tashkent_date()
+    conn.execute("""INSERT INTO daily_activity(day,user_id,kind) VALUES (%s,%s,%s)
+        ON CONFLICT DO NOTHING""",(today,user,"section:"+data.section))
+    if data.source:
+        conn.execute("""INSERT INTO daily_activity(day,user_id,kind) VALUES (%s,%s,%s)
+            ON CONFLICT DO NOTHING""",(today,user,"source:"+data.source))
+    # Retain at most the current and previous 29 dates during ongoing use.
+    conn.execute("DELETE FROM daily_activity WHERE day<%s::date-29",(today,))
+    conn.commit()

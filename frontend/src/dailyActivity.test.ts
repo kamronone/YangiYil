@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest'
+import {launchSource,trackedSections} from './dailyActivity'
+describe('minimal visit classification',()=>{it('classifies without returning link identifiers',()=>{expect(launchSource('friends_00000000-0000-4000-8000-000000000001')).toBe('friend_invite');expect(launchSource('shared_00000000-0000-4000-8000-000000000001')).toBe('shared_invite');expect(launchSource('santa_'+'a'.repeat(32))).toBe('santa_invite');expect(launchSource('page_cards')).toBe('section_link');expect(launchSource('page_admin')).toBe('other');expect(launchSource()).toBe('direct');expect(trackedSections).not.toContain('admin')})})

@@ -139,3 +139,55 @@ def analytics(days:Literal["7","30"]="7",user=Depends(admin_budget),conn=Depends
     delivery.update({r["status"]:r["total"] for r in conn.execute("SELECT status,count(*) AS total FROM admin_broadcast_recipients GROUP BY status").fetchall()})
     return {"period":period,"activity":activity,"audience":audience,"campaigns":campaigns,"delivery":delivery,
         "generated_at":datetime.now(timezone.utc)}
+
+
+@router.get("/growth")
+def growth(days:Literal["7","30"]="7",user=Depends(admin_budget),conn=Depends(connection)):
+    ready=conn.execute("SELECT to_regclass('public.daily_activity') IS NOT NULL AS ready").fetchone()
+    if not ready or not ready["ready"]:
+        return {"available":False,"period":int(days)}
+    row=conn.execute("""WITH bounds AS (
+        SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date AS today
+    ), dates AS (
+        SELECT today,today-(%s-1) AS first_day FROM bounds
+    ), observed AS (
+        SELECT day,user_id,kind FROM daily_activity,dates WHERE day BETWEEN first_day AND today
+    ), visits AS (
+        SELECT DISTINCT day,user_id FROM observed WHERE kind LIKE 'section:%%'
+    ), per_user AS (
+        SELECT user_id,count(*) AS days FROM visits GROUP BY user_id
+    ), invites AS (
+        SELECT DISTINCT user_id FROM observed
+        WHERE kind IN ('source:friend_invite','source:santa_invite','source:shared_invite')
+    ), quiz_invites AS (
+        SELECT DISTINCT user_id FROM observed WHERE kind='source:friend_invite'
+    ), quiz_players AS (
+        SELECT DISTINCT r.participant_user_id AS user_id FROM friend_results r
+        JOIN friend_trees t ON t.id=r.tree_id CROSS JOIN dates
+        WHERE r.participant_user_id IS NOT NULL AND t.theme<>'gifts'
+        AND (r.created_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN first_day AND today
+    ), sections AS (
+        SELECT substring(kind from 9) AS name,count(DISTINCT user_id)::int AS total
+        FROM observed WHERE kind LIKE 'section:%%' GROUP BY kind
+    ), sources AS (
+        SELECT substring(kind from 8) AS name,count(DISTINCT user_id)::int AS total
+        FROM observed WHERE kind LIKE 'source:%%' GROUP BY kind
+    ), daily AS (
+        SELECT day,count(*)::int AS total FROM visits GROUP BY day
+    ), calendar AS (
+        SELECT generate_series(first_day,today,interval '1 day')::date AS day FROM dates
+    ) SELECT
+        (SELECT count(*)::int FROM per_user) AS visitors,
+        (SELECT count(*)::int FROM per_user WHERE days>=2) AS returning,
+        (SELECT count(*)::int FROM invites) AS invited,
+        (SELECT count(*)::int FROM quiz_invites) AS quiz_invited,
+        (SELECT count(*)::int FROM quiz_invites JOIN quiz_players USING(user_id)) AS quiz_invited_completed,
+        (SELECT count(*)::int FROM per_user p JOIN users u ON u.id=p.user_id CROSS JOIN dates
+          WHERE (u.created_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN first_day AND today) AS new_visitors,
+        (SELECT min(day) FROM daily_activity) AS observed_from,
+        COALESCE((SELECT jsonb_object_agg(name,total) FROM sections),'{}'::jsonb) AS sections,
+        COALESCE((SELECT jsonb_object_agg(name,total) FROM sources),'{}'::jsonb) AS sources,
+        (SELECT jsonb_agg(jsonb_build_object('day',c.day,'total',coalesce(d.total,0)) ORDER BY c.day)
+         FROM calendar c LEFT JOIN daily d USING(day)) AS daily
+    """,(int(days),)).fetchone()
+    return {"available":True,"period":int(days),**row}
