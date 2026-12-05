@@ -262,7 +262,7 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
         if method in ("sendWidget","sendPoll") and definitive_rejection(r):
             category=rejection_category(r)
             logger.warning("Telegram native rejected: method=%s category=%s",method,category)
-            if category not in ("permission","widget_disabled"):
+            if category != "permission":
                 # Explicit self-send, one standard link instead of the rejected native format.
                 fallback=httpx.post("https://api.telegram.org/bot"+token+"/sendMessage",
                     json=standard_message(row["telegram_id"],bot,data),timeout=4,follow_redirects=False)
@@ -270,8 +270,6 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
                 if fallback_result["status"]=="sent":
                     return {"status":"sent","format":"link"}
                 return fallback_result
-            if category=="widget_disabled":
-                return {"status":"failed","reason":"rejected"}
         if result["status"]!="sent":
             logger.warning("Telegram self-send: method=%s status=%s reason=%s",method,r.status_code,result.get("reason","unknown"))
         if data.standard and result["status"]=="sent":
