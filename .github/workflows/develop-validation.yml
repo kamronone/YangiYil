@@ -38,9 +38,38 @@ jobs:
           unset DATABASE_URL YANGIYIL_PREVIEW_DATABASE_URL TELEGRAM_BOT_TOKEN CRON_SECRET
           python3 -m pytest backend/tests -q
 
+  postgres-concurrency:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: yy_ci
+          POSTGRES_PASSWORD: yy_ci_local_only
+          POSTGRES_DB: yy_ci
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U yy_ci -d yy_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      YANGIYIL_CI_INTEGRATION: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install backend dependencies
+        run: python3 -m pip install -r requirements.txt
+      - name: Concurrent quiz and retry against disposable PostgreSQL
+        run: python3 -m pytest backend/integration/test_quiz_concurrency.py -q -s
+
   preview-deploy:
     if: github.ref == 'refs/heads/develop' && vars.ENABLE_PREVIEW_DEPLOY == 'true'
-    needs: [frontend, backend]
+    needs: [frontend, backend, postgres-concurrency]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: preview-deploy

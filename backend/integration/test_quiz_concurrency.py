@@ -1,0 +1,110 @@
+"""Real HTTP-handler/PostgreSQL concurrency test, only on the disposable CI service."""
+import os
+import secrets
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Barrier
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg.rows import dict_row
+from backend.auth import digest
+from backend.main import app
+
+DSN = "postgresql://yy_ci:yy_ci_local_only@127.0.0.1:55432/yy_ci"
+N = 12
+
+@pytest.mark.skipif(os.getenv("YANGIYIL_CI_INTEGRATION") != "1", reason="requires disposable CI PostgreSQL")
+def test_concurrent_quiz_and_retry(monkeypatch):
+    assert not os.getenv("VERCEL_ENV") and not os.getenv("VERCEL")
+    monkeypatch.setenv("DATABASE_URL", DSN)
+    monkeypatch.setenv("FRIEND_AVATARS_ENABLED", "false")
+    with psycopg.connect(DSN, autocommit=True, row_factory=dict_row) as db:
+        assert db.execute("SELECT current_database() AS db").fetchone()["db"] == "yy_ci"
+        assert db.execute("SELECT count(*) AS n FROM information_schema.tables WHERE table_schema='public'").fetchone()["n"] == 0
+        root = Path(__file__).resolve().parents[1] / "migrations"
+        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql"):
+            db.execute((root / migration).read_text())
+        accounts = []
+        for i in range(N + 1):
+            uid = db.execute("INSERT INTO users(telegram_id,display_name) VALUES (%s,%s) RETURNING id", (9000000000+i, f"CI guest {i}")).fetchone()["id"]
+            token = secrets.token_urlsafe(32)
+            db.execute("INSERT INTO sessions(token_hash,user_id,expires_at,telegram_authenticated) VALUES (%s,%s,now()+interval '1 hour',true)", (digest(token), uid))
+            accounts.append((uid, {"Authorization": "Bearer " + token}))
+
+    def request(client, method, url, headers, status=200, **kwargs):
+        response = client.request(method, url, headers=headers, **kwargs)
+        assert response.status_code == status, (method, url, response.status_code, response.text[:200])
+        return response.json()
+
+    with TestClient(app) as client:
+        tree = request(client, "POST", "/api/friends/trees", accounts[0][1], 201, json={"nickname":"CI owner","answers":[0]*10})
+    base = "/api/friends/trees/" + tree["id"]
+    barrier = Barrier(N, timeout=45)
+
+    def play(i):
+        headers = accounts[i+1][1]
+        first = i % 11
+        second = 10 if i % 2 == 0 else 0
+        with TestClient(app) as client:
+            barrier.wait()
+            def post(suffix, data, status=200):
+                return request(client, "POST", base+suffix, headers, status, json=data)
+            assert post("/game/start", {"nickname":f"CI guest {i+1}"})["answered"] == 0
+            for q in range(10):
+                payload = {"question":q,"choice":int(q>=first)}
+                if i == 0 and q == 9:
+                    # Two real requests with the same account and same final answer.
+                    both = Barrier(2, timeout=15)
+                    def duplicate():
+                        with TestClient(app) as other:
+                            both.wait()
+                            return request(other, "POST", base+"/game/answer", headers, json=payload)
+                    with ThreadPoolExecutor(max_workers=2) as pair:
+                        a, b = list(pair.map(lambda _: duplicate(), range(2)))
+                    assert a == b
+                    result = a
+                else:
+                    result = post("/game/answer", payload)
+                assert result["answered"] == q+1
+            assert result["complete"] and result["correct"] == first
+            if first == 10:
+                post("/retry/start", {}, 409)
+                expected = [first]
+            else:
+                assert post("/retry/start", {})["answered"] == 0
+                for q in range(10):
+                    payload = {"question":q,"choice":int(q>=second)}
+                    result = post("/retry/answer", payload)
+                    assert result["answered"] == q+1
+                assert result["complete"] and result["correct"] == second
+                assert post("/retry/answer", payload) == result
+                post("/retry/answer", {"question":9,"choice":1-payload["choice"]}, 409)
+                assert post("/retry/start", {})["complete"]
+                expected = [first,second]
+            own = request(client, "GET", base, headers)
+            assert own["my_attempt_scores"] == expected
+            assert own["my_score"] == max(expected)
+            assert not own["my_can_retry"]
+            assert "answers" not in own
+            assert sum("attempt_scores" in r for r in own["results"]) == 1
+            return expected
+
+    with ThreadPoolExecutor(max_workers=N) as pool:
+        histories = list(pool.map(play, range(N)))
+    with TestClient(app) as client:
+        board = request(client, "GET", base, accounts[0][1])
+        assert len(board["results"]) == N
+        assert sorted(r["attempt_scores"] for r in board["results"]) == sorted(histories)
+        scores = [r["score"] for r in board["results"]]
+        assert scores == sorted(scores, reverse=True)
+        assert "answers" not in board
+    with psycopg.connect(DSN, row_factory=dict_row) as db:
+        rows = db.execute("SELECT r.score AS first,q.score AS second,cardinality(p.guesses) AS first_count,cardinality(q.guesses) AS retry_count FROM friend_results r JOIN friend_game_progress p ON p.tree_id=r.tree_id AND p.user_id=r.participant_user_id LEFT JOIN friend_quiz_retries q ON q.result_id=r.id").fetchall()
+        assert len(rows) == N
+        assert all(r["first_count"] == 10 and (r["retry_count"] is None or r["retry_count"] == 10) for r in rows)
+        assert sorted([r["first"]] + ([r["second"]] if r["second"] is not None else []) for r in rows) == sorted(histories)
+        retries = db.execute("SELECT count(*) AS n FROM friend_quiz_retries").fetchone()["n"]
+        assert retries == N-1
+    print(f"CI_POSTGRES_CONCURRENCY_OK participants={N} first_attempts={N} retries={retries} answers={(N+retries)*10} duplicate_final=1")
