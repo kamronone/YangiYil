@@ -102,3 +102,9 @@ export function guestOrnamentPosition(score:number,theme:'classic'|'newyear'|'gi
  if(i===10)return {x:50,y:theme==='newyear'?4:5}
  const [x,y]=anchors[i];return {x,y}
 }
+
+// Review edits replace exactly one local answer; never change the question order or saved scores.
+export function replaceReviewedAnswer(answers:number[],index:number,choice:number):number[]{
+ if(!Number.isInteger(index)||index<0||index>=answers.length||!Number.isInteger(choice)||choice<0||choice>3)return answers
+ return answers.map((value,i)=>i===index?choice:value)
+}

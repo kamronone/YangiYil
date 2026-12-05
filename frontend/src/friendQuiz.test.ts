@@ -34,3 +34,12 @@ it('places stronger scores higher even on later pages',()=>{const r=[{id:'best',
 
 import {guestOrnamentPosition} from './friendQuiz'
 it('uses eleven distinct descending branch anchors and clamps the score',()=>{const slots=Array.from({length:11},(_,i)=>guestOrnamentPosition(i));expect(new Set(slots.map(v=>v.x+':'+v.y)).size).toBe(11);expect(slots.slice(1).every((v,i)=>v.y<slots[i].y)).toBe(true);expect(guestOrnamentPosition(-1)).toEqual(slots[0]);expect(guestOrnamentPosition(99)).toEqual(slots[10])})
+
+import {replaceReviewedAnswer} from './friendQuiz'
+it('edits any reviewed answer without discarding later answers or mutating the original',()=>{
+ const original=[0,1,2,3,0,1,2,3,0,1];const next=replaceReviewedAnswer(original,2,0)
+ expect(next).toEqual([0,1,0,3,0,1,2,3,0,1]);expect(original[2]).toBe(2)
+ expect(replaceReviewedAnswer(next,9,3)[9]).toBe(3)
+ expect(replaceReviewedAnswer(next,-1,2)).toBe(next);expect(replaceReviewedAnswer(next,10,2)).toBe(next)
+ expect(replaceReviewedAnswer(next,0,4)).toBe(next);expect(replaceReviewedAnswer(next,0,NaN)).toBe(next)
+})
