@@ -205,7 +205,7 @@ def test_production_chat_tree_delivery(monkeypatch,mode):
             assert filename=="tree.png" and mime=="image/png" and png.startswith(b"\x89PNG\r\n\x1a\n")
             if mode=="photo_timeout":raise httpx.ConnectTimeout("synthetic")
             if mode=="photo_forbidden":return httpx.Response(403,json={"ok":False,"description":"Forbidden"})
-            if mode=="photo_rejected":return httpx.Response(400,json={"ok":False,"description":"Bad Request: invalid photo"})
+            if mode=="photo_rejected":return httpx.Response(400,json={"ok":False,"error_code":400,"description":"Bad Request: invalid photo"})
             return httpx.Response(200,json={"ok":True,"result":{"message_id":42,"photo":[{"file_id":"synthetic"}]}})
         assert method=="sendMessage"
         assert kw["json"]["chat_id"]==123
