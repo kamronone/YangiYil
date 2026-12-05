@@ -1,0 +1,6 @@
+.yy-greetings{min-width:0;margin-top:10px;text-align:left}
+.yy-greetings h2{margin:0;font-size:17px}
+.yy-greetings textarea{width:100%;min-width:0;font-size:16px;resize:vertical}
+.yy-greeting-item{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:8px;min-width:0}
+.yy-greeting-item p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.yy-greeting-item button{justify-self:end;min-height:44px;font-size:12px}

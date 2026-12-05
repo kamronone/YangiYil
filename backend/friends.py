@@ -267,3 +267,58 @@ def retry_answer(tree_id:UUID,data:GameAnswer,user=Depends(current_user),conn=De
     if result["complete"]:
         notify_completed(conn,tree["owner_user_id"],user,tree_id,tree["answers"],guesses,2)
     return result
+
+
+# The sender's account is used for anti-spam only; it is never returned to recipients.
+class AnonymousGreeting(BaseModel):
+    body:Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=300)]
+    sealed:bool=False
+
+def greeting_tree(conn,tid,user,lock=False):
+    ready=conn.execute("SELECT to_regclass('public.friend_greetings') IS NOT NULL AS ready").fetchone()
+    if not ready or not ready["ready"]:
+        raise HTTPException(503,"Greetings not available")
+    row=conn.execute("SELECT owner_user_id FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL"+(" FOR UPDATE" if lock else ""),(tid,)).fetchone()
+    if not row:
+        raise HTTPException(404,"Tree not found")
+    return row["owner_user_id"]==user
+
+@router.get("/trees/{tree_id}/greetings")
+def get_greetings(tree_id:UUID,user=Depends(current_user),conn=Depends(connection)):
+    own=greeting_tree(conn,tree_id,user)
+    if not own:
+        sent=conn.execute("SELECT 1 FROM friend_greetings WHERE tree_id=%s AND sender_user_id=%s",(tree_id,user)).fetchone()
+        return {"owner":False,"sent":bool(sent),"items":[]}
+    rows=conn.execute("""SELECT g.id, g.unlock_at>now() AS sealed,
+        CASE WHEN g.unlock_at<=now() THEN g.body ELSE NULL END AS body
+        FROM friend_greetings g JOIN friend_trees t ON t.id=g.tree_id
+        WHERE g.tree_id=%s AND t.owner_user_id=%s ORDER BY g.id LIMIT 100""",(tree_id,user)).fetchall()
+    return {"owner":True,"sent":False,"items":rows}
+
+@router.post("/trees/{tree_id}/greetings",status_code=201)
+def send_greeting(tree_id:UUID,data:AnonymousGreeting,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("friends:greeting:"+str(user),conn,8)
+    if greeting_tree(conn,tree_id,user,lock=True):
+        raise HTTPException(403,"Owner cannot send greetings")
+    existing=conn.execute("SELECT 1 FROM friend_greetings WHERE tree_id=%s AND sender_user_id=%s",(tree_id,user)).fetchone()
+    if existing:
+        return {"sent":True}
+    count=conn.execute("SELECT count(*) AS n FROM friend_greetings WHERE tree_id=%s",(tree_id,)).fetchone()["n"]
+    if count>=100:
+        raise HTTPException(409,"Greeting limit reached")
+    conn.execute("""INSERT INTO friend_greetings(tree_id,sender_user_id,body,unlock_at)
+        VALUES (%s,%s,%s,CASE WHEN %s THEN GREATEST(now(),TIMESTAMPTZ '2027-01-01 00:00:00+05') ELSE now() END)
+        ON CONFLICT(tree_id,sender_user_id) DO NOTHING""",(tree_id,user,data.body,data.sealed))
+    conn.commit()
+    return {"sent":True}
+
+@router.delete("/trees/{tree_id}/greetings/{greeting_id}",status_code=204)
+def delete_greeting(tree_id:UUID,greeting_id:UUID,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("friends:greeting-delete:"+str(user),conn,30)
+    if not greeting_tree(conn,tree_id,user):
+        raise HTTPException(403,"Owner only")
+    row=conn.execute("""DELETE FROM friend_greetings g USING friend_trees t
+        WHERE g.id=%s AND g.tree_id=%s AND t.id=g.tree_id AND t.owner_user_id=%s RETURNING g.id""",(greeting_id,tree_id,user)).fetchone()
+    if not row:
+        raise HTTPException(404,"Greeting not found")
+    conn.commit()
