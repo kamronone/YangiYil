@@ -97,7 +97,7 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert campaign["counts"]["pending"]==1
         assert request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=payload)==campaign
         assert client.post("/api/admin/broadcasts/"+payload["id"]+"/send",headers=owner_headers).status_code==403
-        assert request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":False})=={"enabled":False}
+        assert request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":False})=={"enabled":False,"opted_out":True}
         assert request(client,"GET","/api/admin/broadcasts",owner_headers)["eligible"]==0
         assert client.post("/api/admin/broadcasts/test",headers=guest_headers,json={"body":"test"}).status_code==403
         assert client.post("/api/admin/broadcasts/test",headers=owner_headers,json={"body":"test"}).status_code==403
