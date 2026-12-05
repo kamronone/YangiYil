@@ -1,3 +1,5 @@
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 // Explicit one-off bot profile setup; never invoked by the normal build.
 const expected='YangiYil202Bot'
 const name='❄️ Qorça 2027'
@@ -6,6 +8,10 @@ const profiles={'':uz,uz,ru:{short:'🎄 Украшайте ёлку, загад
 const commands=[{"command":"start","uz":"Qorçaʼni işga tuşiriş","ru":"Открыть Qorça"},{"command":"archa","uz":"🎄 Tilaklar arçasi","ru":"🎄 Ёлка желаний"},{"command":"dostlar","uz":"🧩 Doʻstlik testi","ru":"🧩 Тест для друзей"},{"command":"santa","uz":"🎁 Qurʼa taşlaş","ru":"🎁 Жеребьёвка"},{"command":"advent","uz":"📅 Kunlik sovğalar","ru":"📅 Ежедневные задания"},{"command":"tabrik","uz":"💌 Tabriknoma yaratiş","ru":"💌 Создать открытку"}]
 async function main(){
  if(process.argv[2]!=='--apply'||process.env.VERCEL_ENV!=='preview')throw new Error('Explicit Preview invocation required')
+ const avatar=process.argv.includes('--avatar')
+ if(avatar&&process.argv.includes('--commands-only'))throw new Error('Choose full profile or commands only')
+ const jpeg=avatar?execFileSync('python3',[fileURLToPath(new URL('./qorcha_avatar.py',import.meta.url))],{maxBuffer:1048576,env:{PATH:process.env.PATH??'/usr/bin:/bin'}}):null
+ if(jpeg&&(jpeg.length<3||jpeg[0]!==255||jpeg[1]!==216||jpeg[2]!==255))throw new Error('Invalid avatar JPEG')
  const token=process.env.TELEGRAM_BOT_TOKEN
  if(!token||process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/,'').toLowerCase()!==expected.toLowerCase())throw new Error('Bot configuration mismatch')
  async function call(method,payload={}){
@@ -39,6 +45,19 @@ async function main(){
    if(JSON.stringify(actual)!==JSON.stringify(value))throw new Error(get+' verification mismatch')
    console.log('VERIFIED '+set+' '+(language_code||'default'))
   }
+ }
+ if(jpeg){
+  const form=new FormData()
+  form.set('photo',JSON.stringify({type:'static',photo:'attach://avatar'}))
+  form.set('avatar',new Blob([jpeg],{type:'image/jpeg'}),'qorcha.jpg')
+  let response,body
+  try{response=await fetch('https://api.telegram.org/bot'+token+'/setMyProfilePhoto',{method:'POST',body:form,redirect:'error',signal:AbortSignal.timeout(15000)});body=await response.json()}catch{throw new Error('setMyProfilePhoto network failure')}
+  if(!response.ok||body.ok!==true||body.result!==true)throw new Error('setMyProfilePhoto failed; HTTP '+response.status)
+  // Read back the bot's current photo through getUserProfilePhotos.
+  const photos=await call('getUserProfilePhotos',{user_id:me.id,limit:1})
+  const sizes=photos.photos?.[0]
+  if(!Array.isArray(sizes)||!sizes.some(p=>typeof p.file_unique_id==='string'))throw new Error('Avatar readback unavailable')
+  console.log('BOT_AVATAR_PRESENT '+sizes.length)
  }
  console.log('BOT_PROFILE_VERIFIED 16/16; menu URL and webhook unchanged')
 }
