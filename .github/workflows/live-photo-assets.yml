@@ -19,10 +19,8 @@ jobs:
         with:
           python-version-file: '.python-version'
       - run: |
-          python3 -m pip install Pillow==13.0.0
-          command -v ffmpeg
+          python3 -m pip install Pillow==13.0.0 imageio-ffmpeg==0.6.0
           python3 scripts/generate-live-photo.py
-          ffprobe -v error -show_entries stream=codec_name,pix_fmt,width,height:format=duration,size -of json backend/share_assets/holiday-live.mp4
       - name: Export public generated assets for review
         run: |
           python3 - <<'PY'

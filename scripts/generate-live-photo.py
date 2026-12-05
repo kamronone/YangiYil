@@ -1,7 +1,7 @@
 """Generate original short LivePhoto from the project's existing raster tree.
 Run with Pillow and FFmpeg; output files are public generic holiday art."""
 from pathlib import Path
-import io, math, random, subprocess
+import io, math, random, subprocess, shutil
 from PIL import Image, ImageDraw, ImageFont
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/"backend"/"share_assets"
@@ -34,7 +34,12 @@ def frame(i):
     d.text((W//2,H-36),"2027",font=title,anchor="mm",fill="#ffe7a0")
     return im
 frame(0).save(OUT/"holiday-live.jpg","JPEG",quality=88,optimize=True)
-cmd=["ffmpeg","-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","-","-an","-c:v","libx264","-pix_fmt","yuv420p","-crf","28","-movflags","+faststart",str(OUT/"holiday-live.mp4")]
+ffmpeg=shutil.which("ffmpeg")
+if not ffmpeg:
+    from imageio_ffmpeg import get_ffmpeg_exe
+    ffmpeg=get_ffmpeg_exe()
+cmd=[ffmpeg,"-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","-","-an","-c:v","libx264","-pix_fmt","yuv420p","-crf","28","-movflags","+faststart",str(OUT/"holiday-live.mp4")]
 subprocess.run(cmd,input=b"".join(frame(i).tobytes() for i in range(FPS*SECONDS)),check=True)
+subprocess.run([ffmpeg,"-hide_banner","-i",str(OUT/"holiday-live.mp4"),"-f","null","-"],check=True)
 for name in ("holiday-live.jpg","holiday-live.mp4"):
     assert 0<(OUT/name).stat().st_size<1_000_000
