@@ -12,7 +12,7 @@ const root=await mkdtemp(join(tmpdir(),'qorcha-layout-'))
 const uid='00000000-0000-4000-8000-000000000001'
 const tid='00000000-0000-4000-8000-000000000002'
 const rid='00000000-0000-4000-8000-000000000003'
-const localScript="const q=new URLSearchParams(location.search);localStorage.setItem('yangiyil-v01:"+uid+"',JSON.stringify({lang:q.get('lang')||'uz',wishes:[],opened:[],capsules:[],group:null}));localStorage.setItem('yangiyil-preferences',JSON.stringify({theme:q.get('theme')||'dark',snow:false}));window.Telegram={WebApp:{initData:'synthetic-local-only',ready(){},expand(){},BackButton:{show(){},hide(){},onClick(){},offClick(){}}}};"
+const localScript="const q=new URLSearchParams(location.search);localStorage.setItem('yangiyil-v01:"+uid+"',JSON.stringify({lang:q.get('lang')||'uz',wishes:[],opened:[],capsules:[],group:null}));localStorage.setItem('yangiyil-preferences',JSON.stringify({theme:q.get('theme')||'dark',snow:false}));window.Telegram={WebApp:{initData:'synthetic-local-only:'+q.get('case')+':'+q.get('lang')+':'+q.get('theme'),ready(){},expand(){},BackButton:{show(){},hide(){},onClick(){},offClick(){}}}};"
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.wav':'audio/wav'}
 let fixtureStart=''
 const unexpected=[]
@@ -22,6 +22,7 @@ const server=createServer(async(req,res)=>{
  const json=(value,status=200)=>{res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(value))}
  if(path==='/ci-telegram.js'){res.writeHead(200,{'content-type':'text/javascript'});res.end(localScript);return}
  if(path==='/api/auth/telegram')return json({user_id:uid,display_name:'CI fixture',bot_username:'YangiYil202Bot',access_token:'fixture-only',expires_at:'2099-01-01T00:00:00Z',start_param:fixtureStart})
+ if(path==='/api/auth/me')return json({user_id:uid,display_name:'CI fixture',bot_username:'YangiYil202Bot',start_param:fixtureStart})
  if(path==='/api/activity/visit'){res.writeHead(204);res.end();return}
  if(path==='/api/wishes'&&req.method==='GET')return json([{id:rid,body:'CI test wish'},{id:tid,body:'Second test wish'}])
  if(path==='/api/advent')return json({today:'2026-12-05',opened:[1,2,3]})
@@ -71,11 +72,11 @@ try{
  }
  const waitFor=async expression=>{
   for(let i=0;i<100;i++){try{if(await evaluate(expression))return}catch{}await delay(100)}
-  throw Error('Screen did not settle: '+expression)
+  const diagnostic=await evaluate('({url:location.pathname,title:document.title,text:document.body.innerText.slice(0,500)})').catch(()=>null)
+  throw Error('Screen did not settle: '+expression+' '+JSON.stringify(diagnostic))
  }
  await cdp('Page.enable');await cdp('Runtime.enable');await cdp('Network.enable')
- await cdp('Network.setBlockedURLs',{urls:['https://*','http://*']}).catch(()=>{})
- // Allow only localhost by replacing the broad HTTP pattern. External HTTPS is blocked.
+ // Block external HTTPS requests. All fixture requests are served by localhost.
  await cdp('Network.setBlockedURLs',{urls:['https://*']})
  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
  const outdir=resolve(process.env.QORCHA_SCREENSHOT_DIR||join(tmpdir(),'qorcha-layout-screenshots'))

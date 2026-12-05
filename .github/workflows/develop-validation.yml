@@ -24,7 +24,17 @@ jobs:
       - name: Telegram gateway tests
         run: node --test bot-gateway/webhook.test.js
       - name: Isolated mobile browser layout smoke test
+        env:
+          QORCHA_SCREENSHOT_DIR: ${{ runner.temp }}/qorcha-layout-screenshots
         run: node frontend/scripts/check-mobile-layout.mjs
+      - name: Retain synthetic layout screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qorcha-layout-screenshots
+          path: ${{ runner.temp }}/qorcha-layout-screenshots/*.png
+          retention-days: 3
+          if-no-files-found: warn
   backend:
     if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
