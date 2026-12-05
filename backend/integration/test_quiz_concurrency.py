@@ -38,7 +38,20 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert response.status_code == status, (method, url, response.status_code, response.text[:200])
         return response.json()
 
+    # Verify the single aggregate endpoint against real migrated tables, scoped to the session.
+    with psycopg.connect(DSN, autocommit=True) as db:
+        owner, guest = accounts[0][0], accounts[1][0]
+        db.execute("INSERT INTO wishes(user_id,body) VALUES (%s,'CI wish 1'),(%s,'CI wish 2'),(%s,'other account')", (owner,owner,guest))
+        db.execute("INSERT INTO capsules(user_id,open_on,ciphertext) VALUES (%s,DATE '2027-12-31',%s)", (owner,b"ci-only"))
+        db.execute("INSERT INTO advent_openings(user_id,day) VALUES (%s,1),(%s,3),(%s,2)", (owner,owner,guest))
+        group = db.execute("INSERT INTO santa_groups(owner_id,name,budget,invite_hash) VALUES (%s,'CI group',0,%s) RETURNING id", (owner,digest('ci-awards-group'))).fetchone()[0]
+        db.execute("INSERT INTO santa_members(group_id,user_id) VALUES (%s,%s)", (group,owner))
     with TestClient(app) as client:
+        summary = request(client, "GET", "/api/awards/summary", accounts[0][1])
+        assert summary == {"wish_count":2,"santa_count":1,"capsule_count":1,"opened":[1,3]}
+        assert request(client, "GET", "/api/awards/summary", accounts[1][1]) == {"wish_count":1,"santa_count":0,"capsule_count":0,"opened":[2]}
+        assert client.get("/api/awards/summary").status_code == 401
+        print("CI_AWARDS_SUMMARY_OK accounts=2 private_payload=counts_only")
         tree = request(client, "POST", "/api/friends/trees", accounts[0][1], 201, json={"nickname":"CI owner","answers":[0]*10})
     base = "/api/friends/trees/" + tree["id"]
     barrier = Barrier(N, timeout=45)

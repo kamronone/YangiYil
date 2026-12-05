@@ -83,6 +83,18 @@ def capsule_encryption_ready():
     except HTTPException:
         return False
 
+
+@router.get("/awards/summary")
+def awards_summary(user=Depends(current_user),conn=Depends(connection)):
+    # Only the account's aggregate progress is needed by the achievement screen.
+    return conn.execute("""
+        SELECT
+            LEAST((SELECT count(*) FROM wishes WHERE user_id=%s),200)::int AS wish_count,
+            (SELECT count(*) FROM santa_members WHERE user_id=%s)::int AS santa_count,
+            LEAST((SELECT count(*) FROM capsules WHERE user_id=%s),200)::int AS capsule_count,
+            ARRAY(SELECT day FROM advent_openings WHERE user_id=%s ORDER BY day) AS opened
+    """,(user,user,user,user)).fetchone()
+
 @router.get("/wishes")
 def wishes(user=Depends(current_user),conn=Depends(connection)):
     return conn.execute("SELECT id,body,created_at FROM wishes WHERE user_id=%s ORDER BY created_at DESC,id DESC LIMIT 200",(user,)).fetchall()

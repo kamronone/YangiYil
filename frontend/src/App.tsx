@@ -11,9 +11,7 @@ import {HomeGuide,MoreMenu,NavIcon,uxCopy,primaryTab,backDestination} from './Si
 import {loadPreferences} from './preferences'
 import type {Preferences} from './preferences'
 import {readInvite} from './invite'
-import type {AdventSnapshot} from './adventModel'
 import {api} from './api'
-import type {Wish,Group,Capsule} from './api'
 import {translations} from './i18n'
 import type {TextKey} from './i18n'
 import {loadState,STORAGE_KEY} from './domain'
@@ -57,7 +55,7 @@ export default function App({session}:{session:TelegramSession}){
  function goBack(){clearInvites();setTrail(old=>old.slice(0,-1));setPage(backPage);window.scrollTo({top:0,behavior:'auto'})}
  useEffect(()=>{try{localStorage.setItem(accountStorage,JSON.stringify(state));setStorageError(false)}catch{setStorageError(true)}},[state])
  useEffect(()=>{document.documentElement.lang=state.lang},[state.lang])
- useEffect(()=>{if(page!=='awards')return;let alive=true;api<Wish[]>('/api/wishes',session.access_token).then(w=>{if(alive)setCloudWishCount(w.length)}).catch(()=>{});api<Group[]>('/api/santa/groups',session.access_token).then(g=>{if(alive)setCloudSantaCount(g.length)}).catch(()=>{});api<AdventSnapshot>('/api/advent',session.access_token).then(v=>{if(alive)setCloudOpened(v.opened)}).catch(()=>{});api<Capsule[]>('/api/capsules',session.access_token).then(v=>{if(alive)setCloudCapsuleCount(v.length)}).catch(()=>{});return()=>{alive=false}},[page,session.access_token])
+ useEffect(()=>{if(page!=='awards')return;let alive=true;api<{wish_count:number;santa_count:number;capsule_count:number;opened:number[]}>('/api/awards/summary',session.access_token).then(v=>{if(alive){setCloudWishCount(v.wish_count);setCloudSantaCount(v.santa_count);setCloudCapsuleCount(v.capsule_count);setCloudOpened(v.opened)}}).catch(()=>{});return()=>{alive=false}},[page,session.access_token])
  useEffect(()=>{document.documentElement.dataset.motion=preferences.snow?'on':'off'},[preferences.snow])
  useEffect(()=>{const back=telegram()?.BackButton;if(!back)return;const home=goBack;try{if(page==='home'||guestOnly)back.hide();else back.show();back.onClick(home)}catch{}return()=>{try{back.offClick(home);back.hide()}catch{}}},[page,backPage,trail,guestOnly])
  useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: light)');const apply=()=>{document.documentElement.dataset.theme=preferences.theme==='system'?(media.matches?'light':'dark'):preferences.theme;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',document.documentElement.dataset.theme==='light'?'#f6f5ed':'#102c28')};apply();media.addEventListener('change',apply);try{localStorage.setItem('yangiyil-preferences',JSON.stringify(preferences));setPreferencesError(false)}catch{setPreferencesError(true)}return()=>media.removeEventListener('change',apply)},[preferences])
