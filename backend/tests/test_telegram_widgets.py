@@ -92,3 +92,28 @@ def test_public_emoji_pack_is_filtered_and_cached(monkeypatch):
     assert w.available_emojis("fake-token")==[{"id":"123","emoji":"🎄"}]
     assert len(calls)==3
     assert w.available_emojis("fake-token")==[{"id":"123","emoji":"🎄"}] and len(calls)==3
+
+@pytest.mark.parametrize("code,expected",[(400,{"status":"failed","reason":"rejected"}),(403,{"status":"failed","reason":"chat_unavailable"}),(429,{"status":"failed","reason":"rate_limited"}),(503,{"status":"uncertain","reason":"telegram_unavailable"}),(200,{"status":"sent"})])
+def test_delivery_diagnostics_safe(code,expected):
+    import httpx
+    from backend.telegram_widgets import delivery_result
+    assert delivery_result(httpx.Response(code,json={"ok":code==200,"description":"private data"}))==expected
+
+def test_diagnostics_only_getme(monkeypatch):
+    import httpx
+    from backend import telegram_widgets as w
+    monkeypatch.setenv("VERCEL_ENV","production")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN","fake-token")
+    monkeypatch.setattr(w,"configured_bot_username",lambda:"CIYangiYilBot")
+    calls=[]
+    def post(url,**kw):
+        calls.append(url.rsplit("/",1)[1])
+        return httpx.Response(200,json={"ok":True,"result":{"id":123,"is_bot":True,"username":"CIYangiYilBot"}})
+    monkeypatch.setattr(w.httpx,"post",post)
+    result=w.telegram_diagnostics(None)
+    assert calls==["getMe"] and result["bot"]=="connected"
+    assert result["widget_templates"] and result["delivery_verified"] is False
+    assert "fake-token" not in str(result) and "123" not in str(result)
+    monkeypatch.setenv("VERCEL_ENV","preview")
+    assert w.telegram_diagnostics(None)["bot"]=="unavailable"
+    assert calls==["getMe"]

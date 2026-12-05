@@ -137,6 +137,52 @@ def holiday_options(user=Depends(current_user)):
         return {"live":False,"emoji":[]}
     return {"live":bool(live_media() or local_live_media()),"emoji":available_emojis(token)}
 
+@router.get("/diagnostics",dependencies=[Depends(account_budget)])
+def telegram_diagnostics(user=Depends(current_user)):
+    # Read-only, no delivery probe and no disclosure of token, user or raw API response.
+    token=os.getenv("TELEGRAM_BOT_TOKEN","")
+    bot=configured_bot_username()
+    production=os.getenv("VERCEL_ENV")=="production"
+    configured=bool(production and token and bot)
+    result={"bot":"unavailable","widget_templates":False,"live_media":False,
+            "private_widgets_only":True,"delivery_verified":False}
+    if not configured:
+        return result
+    result["live_media"]=bool(live_media() or local_live_media())
+    try:
+        result["widget_templates"]=all(bool(widget_html(kind,lang))
+            for kind in ("tree","quiz","timer","card") for lang in COPY)
+    except ValueError:
+        pass
+    try:
+        r=httpx.post("https://api.telegram.org/bot"+token+"/getMe",json={},timeout=3,follow_redirects=False)
+        if r.status_code==429:
+            result["bot"]="rate_limited"
+        elif r.status_code==200:
+            data=r.json()
+            if data.get("ok") is True:
+                identity=data.get("result",{})
+                result["bot"]="connected" if identity.get("is_bot") is True and str(identity.get("username","")).lower()==bot.lower() else "mismatch"
+    except (httpx.HTTPError,ValueError,AttributeError,TypeError):
+        pass
+    return result
+
+def delivery_result(response):
+    # Never expose or persist Telegram descriptions: they may contain identifiers.
+    if response.status_code==429:
+        return {"status":"failed","reason":"rate_limited"}
+    if response.status_code>=500:
+        return {"status":"uncertain","reason":"telegram_unavailable"}
+    if response.status_code==403:
+        return {"status":"failed","reason":"chat_unavailable"}
+    if response.status_code==400:
+        return {"status":"failed","reason":"rejected"}
+    if response.status_code==200:
+        if response.json().get("ok") is True:
+            return {"status":"sent"}
+        return {"status":"uncertain","reason":"telegram_unavailable"}
+    return {"status":"failed","reason":"rejected"}
+
 def message_payload(chat_id,bot,data):
     t=COPY[data.lang]
     markup={"inline_keyboard":[[{"text":t["open"],"url":"https://t.me/"+bot+"?startapp","style":"success"}]]}
@@ -173,10 +219,6 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
                 r=httpx.post(url,data=fields,files={"video":("holiday.mp4",video,"video/mp4"),"still":("holiday.jpg",photo,"image/jpeg")},timeout=10,follow_redirects=False)
         else:
             r=httpx.post(url,json=payload,timeout=8,follow_redirects=False)
-        if r.status_code==200 and r.json().get("ok") is True:
-            return {"status":"sent"}
-        if r.status_code==429 or r.status_code>=500:
-            return {"status":"uncertain"}
-        return {"status":"failed"}
+        return delivery_result(r)
     except (httpx.HTTPError,ValueError,AttributeError,OSError):
-        return {"status":"uncertain"}
+        return {"status":"uncertain","reason":"telegram_unavailable"}
