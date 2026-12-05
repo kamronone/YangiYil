@@ -64,7 +64,7 @@ def friends_status(conn=Depends(connection)):
 def read_tree(conn,tree_id,user):
     row=conn.execute("SELECT id,nickname,owner_user_id=%s AS is_owner,theme,gift_options FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL",(user,tree_id)).fetchone()
     if row is None: raise HTTPException(404,"Tree not found")
-    results=conn.execute("SELECT id,nickname,score,gift_choice,(SELECT score FROM friend_quiz_retries q WHERE q.result_id=friend_results.id) AS retry_score FROM friend_results WHERE tree_id=%s AND participant_user_id IS NOT NULL ORDER BY GREATEST(score,COALESCE((SELECT score FROM friend_quiz_retries q WHERE q.result_id=friend_results.id),score)) DESC,created_at,id LIMIT 100",(tree_id,)).fetchall()
+    results=conn.execute("SELECT id,nickname,score,gift_choice,retry_score FROM (SELECT r.id,r.nickname,r.score,r.gift_choice,r.created_at,q.score AS retry_score FROM friend_results r LEFT JOIN friend_quiz_retries q ON q.result_id=r.id WHERE r.tree_id=%s AND r.participant_user_id IS NOT NULL) ranked ORDER BY GREATEST(score,COALESCE(retry_score,score)) DESC,created_at,id LIMIT 100",(tree_id,)).fetchall()
     mine=conn.execute("""SELECT id,score,gift_choice,(SELECT score FROM friend_quiz_retries q WHERE q.result_id=r.id) AS retry_score,EXISTS(SELECT 1 FROM friend_quiz_retries q WHERE q.result_id=r.id AND q.score IS NULL) AS retry_in_progress,EXISTS(SELECT 1 FROM friend_game_progress p WHERE p.tree_id=r.tree_id AND p.user_id=r.participant_user_id AND cardinality(p.guesses)=10) AS completed_game FROM friend_results r WHERE tree_id=%s AND participant_user_id=%s""",(tree_id,user)).fetchone()
     enabled=avatars_enabled()
     mine_share=False
@@ -175,8 +175,11 @@ def game_snapshot(expected,guesses):
     feedback=[a==b for a,b in zip(expected,guesses)]
     return {"answered":len(guesses),"correct":sum(feedback),"feedback":feedback,"complete":len(guesses)==10}
 
-def locked_game_tree(conn,tid,user):
-    tree=conn.execute("SELECT answers,owner_user_id,theme FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL FOR UPDATE",(tid,)).fetchone()
+def locked_game_tree(conn,tid,user,exclusive=True):
+    # Keep the tree alive while answering. Only starts and final first results
+    # need exclusive tree locks to serialize capacity checks with legacy writes.
+    lock="FOR UPDATE" if exclusive else "FOR KEY SHARE"
+    tree=conn.execute("SELECT answers,owner_user_id,theme FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL "+lock,(tid,)).fetchone()
     if not tree: raise HTTPException(404,"Tree not found")
     if tree["owner_user_id"]==user: raise HTTPException(403,"Owner cannot participate")
     if tree.get("theme")=="gifts": raise HTTPException(409,"Choose a gift instead")
@@ -201,18 +204,19 @@ def game_start(tree_id:UUID,data:GameStart,user=Depends(current_user),conn=Depen
 @router.post("/trees/{tree_id}/game/answer")
 def game_answer(tree_id:UUID,data:GameAnswer,user=Depends(current_user),conn=Depends(connection)):
     reserve_auth("friend-game:"+str(user),conn,30)
-    tree=locked_game_tree(conn,tree_id,user)
-    progress=conn.execute("SELECT guesses,nickname,attempt_id FROM friend_game_progress WHERE tree_id=%s AND user_id=%s",(tree_id,user)).fetchone()
+    # Lock tree before progress, never upgrade a shared lock at the final answer.
+    tree=locked_game_tree(conn,tree_id,user,exclusive=data.question==9)
+    progress=conn.execute("SELECT guesses,nickname,attempt_id FROM friend_game_progress WHERE tree_id=%s AND user_id=%s FOR UPDATE",(tree_id,user)).fetchone()
     if not progress: raise HTTPException(409,"Start the game first")
     guesses=list(progress["guesses"])
     if data.question<len(guesses):
         if guesses[data.question]!=data.choice: raise HTTPException(409,"Answer already submitted")
         return game_snapshot(tree["answers"],guesses)
     if data.question!=len(guesses) or len(guesses)>=10: raise HTTPException(409,"Unexpected question")
-    existing=conn.execute("SELECT score FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
     guesses.append(data.choice)
     result=game_snapshot(tree["answers"],guesses)
     if result["complete"]:
+        existing=conn.execute("SELECT score FROM friend_results WHERE tree_id=%s AND participant_user_id=%s",(tree_id,user)).fetchone()
         if existing:
             raise HTTPException(409,"First attempt already completed")
         else:
@@ -242,9 +246,10 @@ def retry_start(tree_id:UUID,user=Depends(current_user),conn=Depends(connection)
 @router.post("/trees/{tree_id}/retry/answer")
 def retry_answer(tree_id:UUID,data:GameAnswer,user=Depends(current_user),conn=Depends(connection)):
     reserve_auth("friend-game:"+str(user),conn,30)
-    tree=locked_game_tree(conn,tree_id,user)
+    # The first result already exists, so retrying never changes tree capacity.
+    tree=locked_game_tree(conn,tree_id,user,exclusive=False)
     first=retry_result(conn,tree_id,user)
-    progress=conn.execute("SELECT guesses,score FROM friend_quiz_retries WHERE result_id=%s",(first["id"],)).fetchone()
+    progress=conn.execute("SELECT guesses,score FROM friend_quiz_retries WHERE result_id=%s FOR UPDATE",(first["id"],)).fetchone()
     if not progress: raise HTTPException(409,"Start the retry first")
     guesses=list(progress["guesses"])
     if data.question<len(guesses):

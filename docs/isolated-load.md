@@ -5,3 +5,5 @@ The separate CI workflow uses fresh local PostgreSQL, synthetic accounts and in-
 Reports include actual in-flight peak, completion count, throughput, latency percentiles, HTTP failures and database result uniqueness. These are local handler/database measurements, not a guarantee of production serverless capacity or network performance. No production load test is performed.
 
 The application uses a process-local pool capped at 12 connections, with independent acquisition and release worker limiters. Reports now include pool size and cumulative queued acquisitions. This does not cap the aggregate number of connections across Vercel instances; a pooled Neon endpoint is still important for production scale.
+
+Quiz intermediate answers now use a tree key-share lock plus a participant progress row lock, retaining exclusive tree locks at game start and final first-answer insertion. Retry answers use a retry-row lock. This preserves the 100-participant cap and serializes duplicate answers without unnecessarily serializing different participants. Ranking uses a single join to retry results.

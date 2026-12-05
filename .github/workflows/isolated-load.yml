@@ -2,7 +2,7 @@ name: Isolated PostgreSQL load
 on:
   push:
     branches: [develop]
-    paths: ['backend/integration/load_quiz.py','backend/db.py','requirements.txt','.github/workflows/isolated-load.yml']
+    paths: ['backend/integration/load_quiz.py','backend/db.py','backend/friends.py','requirements.txt','.github/workflows/isolated-load.yml']
   workflow_dispatch:
 permissions:
   contents: read

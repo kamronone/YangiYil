@@ -285,3 +285,24 @@ def test_gift_vote_is_idempotent_and_owner_cannot_vote(monkeypatch):
         with pytest.raises(HTTPException) as err:
             friends.choose_gift(tid,friends.GiftVote(choice=choice),user,conn)
         assert err.value.status_code==status
+
+def test_game_lock_scope_and_no_redundant_result_lookup(monkeypatch):
+    from backend import friends
+    class Conn:
+        queries=[]
+        def execute(self,sql,params):
+            self.queries.append(sql)
+            if "SELECT answers,owner_user_id" in sql:self.row={"answers":[0]*10,"owner_user_id":"owner","theme":"classic"}
+            elif "SELECT guesses,nickname" in sql:self.row={"guesses":[],"nickname":"Guest","attempt_id":"attempt"}
+            elif "UPDATE friend_game_progress" in sql:self.row=None
+            else:raise AssertionError(sql)
+            return self
+        def fetchone(self):return self.row
+        def commit(self):pass
+    monkeypatch.setattr(friends,"reserve_auth",lambda *a:None)
+    conn=Conn()
+    result=friends.game_answer("tree",friends.GameAnswer(question=0,choice=0),"guest",conn)
+    assert result["answered"]==1
+    assert conn.queries[0].endswith("FOR KEY SHARE")
+    assert conn.queries[1].endswith("FOR UPDATE")
+    assert len(conn.queries)==3
