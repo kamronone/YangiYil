@@ -3,6 +3,7 @@ import {friendLaunch} from './friendLaunch'
 import {readInvite} from './invite'
 // Only fixed code chunks are warmed. Launch hints confer no authorization.
 export const routeLoaders={
+ cards:()=>import('./Postcards'),
  games:()=>import('./Games'),
  friends:()=>import('./Friends'),
  guest:()=>import('./GuestControls'),

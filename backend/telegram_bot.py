@@ -59,9 +59,11 @@ COMMANDS={
     "advent":("Kunlik topşiriqlar","Ежедневные задания","advent"),
     "kapsula":("Vaqt kapsulasi","Капсула времени","capsule"),
     "oyinlar":("Yangi yil oʻyinlari","Новогодние игры","games"),
+    "tabrik":("Tabriknoma yaratiş","Создать открытку","cards"),
+    "card":("Tabriknoma yaratiş","Создать открытку","cards"),
     "help":("Yordam","Помощь","home"),
 }
-QUICK_COMMANDS=[["🎄 Tilaklar arçasi","🎄 Ёлка желаний","tree"],["🧩 Doʻstlik testi","🧩 Тест для друзей","friends"],["🎁 Qurʼa taşlaş","🎁 Жеребьёвка","santa"],["📅 Kunlik sovğalar","📅 Ежедневные задания","advent"],["🎮 Yangi yil oʻyinlari","🎮 Новогодние игры","games"]]
+QUICK_COMMANDS=[["🎄 Tilaklar arçasi","🎄 Ёлка желаний","tree"],["🧩 Doʻstlik testi","🧩 Тест для друзей","friends"],["🎁 Qurʼa taşlaş","🎁 Жеребьёвка","santa"],["📅 Kunlik sovğalar","📅 Ежедневные задания","advent"],["💌 Tabriknoma yaratiş","💌 Создать открытку","cards"]]
 
 def start_reply(message,bot):
     chat=message.get("chat",{})

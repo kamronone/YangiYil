@@ -8,9 +8,11 @@ const commands={
  advent:['Kunlik topşiriqlar','advent'],
  kapsula:['Vaqt kapsulasi','capsule'],
  oyinlar:['Yangi yil oʻyinlari','games'],
+ tabrik:['Tabriknoma yaratiş','cards'],
+ card:['Tabriknoma yaratiş','cards'],
  help:['Yordam','home']
 }
-const quickCommands=[["🎄 Tilaklar arçasi","🎄 Ёлка желаний","tree"],["🧩 Doʻstlik testi","🧩 Тест для друзей","friends"],["🎁 Qurʼa taşlaş","🎁 Жеребьёвка","santa"],["📅 Kunlik sovğalar","📅 Ежедневные задания","advent"],["🎮 Yangi yil oʻyinlari","🎮 Новогодние игры","games"]]
+const quickCommands=[["🎄 Tilaklar arçasi","🎄 Ёлка желаний","tree"],["🧩 Doʻstlik testi","🧩 Тест для друзей","friends"],["🎁 Qurʼa taşlaş","🎁 Жеребьёвка","santa"],["📅 Kunlik sovğalar","📅 Ежедневные задания","advent"],["💌 Tabriknoma yaratiş","💌 Создать открытку","cards"]]
 export function reply(update){
  const m=update?.message
  if(m?.chat?.type!=='private'||!Number.isSafeInteger(m.chat.id)||typeof m.text!=='string')return {ok:true}

@@ -1,4 +1,4 @@
-const pages=['tree','friends','santa','advent','capsule','games'] as const
+const pages=['tree','friends','santa','advent','capsule','games','cards'] as const
 type Section=typeof pages[number]
 export function commandPage(start?:string):Section|'home'{
  const page=start?.startsWith('page_')?start.slice(5):''

@@ -22,7 +22,7 @@ def test_disabled_by_default(monkeypatch):
     with pytest.raises(HTTPException) as e: config()
     assert e.value.status_code==503
 
-@pytest.mark.parametrize("command,page",[("archa","tree"),("dostlar","friends"),("santa","santa"),("advent","advent"),("kapsula","capsule"),("oyinlar","games")])
+@pytest.mark.parametrize("command,page",[("archa","tree"),("dostlar","friends"),("santa","santa"),("advent","advent"),("kapsula","capsule"),("oyinlar","games"),("tabrik","cards"),("card","cards")])
 def test_section_commands(command,page):
     reply=start_reply({"chat":{"type":"private","id":1},"text":"/"+command,"from":{"language_code":"en"}},"YangiYilTestBot")
     assert reply["reply_markup"]["inline_keyboard"][0][0]["url"]=="https://t.me/YangiYilTestBot?startapp=page_"+page
@@ -60,6 +60,6 @@ def test_start_quick_buttons(lang):
     m={"chat":{"type":"private","id":1},"text":"/start","from":{"language_code":lang}}
     rows=start_reply(m,"YangiYilTestBot")["reply_markup"]["inline_keyboard"]
     assert [len(row) for row in rows]==[1,2,2,1]
-    assert [b["url"].split("page_")[-1] for row in rows[1:] for b in row]==["tree","friends","santa","advent","games"]
+    assert [b["url"].split("page_")[-1] for row in rows[1:] for b in row]==["tree","friends","santa","advent","cards"]
     m["text"]="/start friends_"+ID
     assert len(start_reply(m,"YangiYilTestBot")["reply_markup"]["inline_keyboard"])==1
