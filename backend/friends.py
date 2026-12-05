@@ -415,3 +415,47 @@ def delete_shared(tid:UUID,user=Depends(current_user),conn=Depends(connection)):
     if not row:
         raise HTTPException(404,"Tree not found")
     conn.commit()
+
+
+# Public-in-app ranking is opt-in, and does not disclose invitation capabilities,
+# member identities, messages or account identifiers.
+class SharedRankingConsent(BaseModel):
+    enabled:bool=Field(strict=True)
+
+def ranking_ready(conn):
+    shared_ready(conn)
+    row=conn.execute("SELECT to_regclass('public.shared_tree_ranking') IS NOT NULL AS ready").fetchone()
+    if not row or not row["ready"]:
+        raise HTTPException(503,"Ranking unavailable")
+
+@router.get("/shared-ranking")
+def shared_ranking(user=Depends(current_user),conn=Depends(connection)):
+    ranking_ready(conn)
+    return conn.execute("""SELECT t.title,count(o.id)::int AS ornaments
+        FROM shared_tree_ranking r JOIN shared_trees t ON t.id=r.tree_id
+        JOIN shared_tree_ornaments o ON o.tree_id=t.id
+        GROUP BY t.id,t.title,r.published_at
+        ORDER BY count(o.id) DESC,r.published_at ASC,t.id ASC LIMIT 50""").fetchall()
+
+@router.get("/shared/{tid}/ranking")
+def shared_ranking_status(tid:UUID,user=Depends(current_user),conn=Depends(connection)):
+    ranking_ready(conn)
+    row=shared_tree_row(conn,tid,user)
+    if not row["owner"]:
+        raise HTTPException(404,"Tree not found")
+    enabled=conn.execute("SELECT 1 FROM shared_tree_ranking WHERE tree_id=%s",(tid,)).fetchone()
+    return {"enabled":bool(enabled)}
+
+@router.put("/shared/{tid}/ranking")
+def set_shared_ranking(tid:UUID,data:SharedRankingConsent,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("shared:ranking:"+str(user),conn,10)
+    ranking_ready(conn)
+    row=shared_tree_row(conn,tid,user,lock=True)
+    if not row["owner"]:
+        raise HTTPException(404,"Tree not found")
+    if data.enabled:
+        conn.execute("INSERT INTO shared_tree_ranking(tree_id) VALUES (%s) ON CONFLICT(tree_id) DO NOTHING",(tid,))
+    else:
+        conn.execute("DELETE FROM shared_tree_ranking WHERE tree_id=%s",(tid,))
+    conn.commit()
+    return {"enabled":data.enabled}
