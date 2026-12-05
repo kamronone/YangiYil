@@ -52,7 +52,7 @@ def widget_html(kind,lang):
     config=json.dumps({"kind":kind,"lang":lang,"t":COPY[lang],"questions":QUESTIONS[lang] if kind=="quiz" else []},ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
     html=SHELL.replace("CONFIG",config)
     raw=html.encode("utf-8")
-    if not 1<=len(raw)<=32768 or len(zlib.compress(raw,9))>4096:
+    if b"\x00" in raw or not 1<=len(raw)<=32768 or len(zlib.compress(raw,9))>4096:
         raise ValueError("Widget exceeds Telegram limits")
     return html
 
@@ -204,11 +204,11 @@ def message_payload(chat_id,bot,data):
 
 def definitive_rejection(response):
     # Only a well-formed explicit 400 failure can trigger a different, standard message.
-    if response.status_code!=400:
+    if response.status_code not in (400,404):
         return False
     try:
         data=response.json()
-        return data.get("ok") is False and data.get("error_code")==400
+        return data.get("ok") is False and data.get("error_code")==response.status_code
     except (ValueError,AttributeError):
         return False
 
@@ -221,6 +221,7 @@ def rejection_category(response):
     for label,terms in (
         ("permission",("not allowed","forbidden","not enough rights","bot was blocked","chat not found","user is deactivated")),
         ("widget_disabled",("widget_disabled","widgets are disabled","widget not supported","widget_not_allowed","widget_not_supported")),
+        ("widget_size",("input_media_widget_too_large","widget too large")),
         ("widget_html",("html","zlib","compressed","widget_invalid","widget_data_invalid")),
         ("poll_media",("media","photo","file")),
         ("poll_options",("option","correct answer","quiz")),
@@ -260,7 +261,7 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
             r=httpx.post(url,json=payload,timeout=8,follow_redirects=False)
         result=delivery_result(r)
         if method in ("sendWidget","sendPoll") and definitive_rejection(r):
-            category=rejection_category(r)
+            category="method_unavailable" if r.status_code==404 else rejection_category(r)
             logger.warning("Telegram native rejected: method=%s category=%s",method,category)
             if category != "permission":
                 # Explicit self-send, one standard link instead of the rejected native format.
@@ -272,6 +273,11 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
                 return fallback_result
         if result["status"]!="sent":
             logger.warning("Telegram self-send: method=%s status=%s reason=%s",method,r.status_code,result.get("reason","unknown"))
+        if method=="sendWidget" and result["status"]=="sent":
+            if not isinstance(r.json().get("result",{}).get("widget"),dict):
+                logger.warning("Telegram widget response missing widget media")
+                return {"status":"uncertain","reason":"telegram_unavailable"}
+            return {"status":"sent","format":"widget"}
         if data.standard and result["status"]=="sent":
             return {"status":"sent","format":"link"}
         return result
