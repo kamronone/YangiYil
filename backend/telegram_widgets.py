@@ -247,7 +247,13 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
     row=conn.execute("SELECT telegram_id FROM users WHERE id=%s",(user,)).fetchone()
     if not row: raise HTTPException(403,"Account unavailable")
     reserve_auth("telegram:widget:"+str(user),conn,3)
-    method,payload=("sendMessage",standard_message(row["telegram_id"],bot,data)) if data.standard else message_payload(row["telegram_id"],bot,data)
+    chat_game_ready = data.kind in ("tree","quiz","card","timer") and len(os.getenv("YANGIYIL_CHAT_RELAY_SECRET",""))>=32 and os.getenv("YANGIYIL_CHAT_GAMES_ENABLED")=="true"
+    direct_game = chat_game_ready and not data.standard and os.getenv("YANGIYIL_NATIVE_WIDGETS_ENABLED")!="true"
+    if direct_game:
+        from backend.chat_games import game_payload
+        method,payload="sendMessage",{"chat_id":row["telegram_id"],**game_payload(data.kind,data.lang)}
+    else:
+        method,payload=("sendMessage",standard_message(row["telegram_id"],bot,data)) if data.standard else message_payload(row["telegram_id"],bot,data)
     try:
         url="https://api.telegram.org/bot"+token+"/"+method
         if method=="sendLivePhoto" and payload["live_photo"]=="attach://video":
@@ -265,7 +271,7 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
             logger.warning("Telegram native rejected: method=%s category=%s",method,category)
             if category != "permission":
                 # Explicit self-send, one standard link instead of the rejected native format.
-                chat_game = data.kind in ("tree","quiz","card","timer") and len(os.getenv("YANGIYIL_CHAT_RELAY_SECRET",""))>=32
+                chat_game = chat_game_ready
                 if chat_game:
                     from backend.chat_games import game_payload
                     fallback_payload={"chat_id":row["telegram_id"],**game_payload(data.kind,data.lang)}
@@ -284,6 +290,8 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
                 logger.warning("Telegram widget response missing widget media")
                 return {"status":"uncertain","reason":"telegram_unavailable"}
             return {"status":"sent","format":"widget"}
+        if direct_game and result["status"]=="sent":
+            return {"status":"sent","format":"chat_game"}
         if data.standard and result["status"]=="sent":
             return {"status":"sent","format":"link"}
         return result
