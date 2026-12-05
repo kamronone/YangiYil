@@ -23,6 +23,8 @@ jobs:
         run: npm run build
       - name: Telegram gateway tests
         run: node --test bot-gateway/webhook.test.js
+      - name: Isolated mobile browser layout smoke test
+        run: node frontend/scripts/check-mobile-layout.mjs
   backend:
     if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
