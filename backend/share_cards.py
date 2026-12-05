@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 from urllib.parse import urlencode
 from typing import Literal
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response, Query
 from pydantic import BaseModel
 from PIL import Image, ImageDraw, ImageFont
 from backend.share_assets.generate_theme_trees import tree_art
@@ -241,3 +241,57 @@ def story(tid:UUID,data:Prepare,user=Depends(current_user),conn=Depends(connecti
         raise HTTPException(503,"Sharing unavailable")
     expires=int(time.time())+TTL
     return {"url":ORIGIN+"/api/share/friends/"+str(tid)+"/photo?"+urlencode({"lang":data.lang,"expires":expires,"sig":sign(token,tid,data.lang,expires)})}
+
+
+# Finite public artwork variants, without account data, uploads or database reads.
+STORY_COPY={
+    "uz":("Yangi 2027-yil muborak!","Doʻstlik testi","Mening natijam","Siz ham sinab koʻring!"),
+    "ru":("С Новым 2027 годом!","Тест дружбы","Мой результат","Попробуйте и вы!"),
+    "en":("Happy New Year 2027!","Friendship quiz","My score","Try it yourself!"),
+}
+@lru_cache(maxsize=36)
+def render_public_story(lang,theme,score=None):
+    w,h=1080,1920
+    start,end,frame,panel,accent,muted=PALETTES[theme]
+    img=Image.new("RGB",(w,h))
+    d=ImageDraw.Draw(img)
+    for y in range(h):
+        t=y/(h-1)
+        d.line((0,y,w,y),fill=tuple(round(a+(b-a)*t) for a,b in zip(start,end)))
+    d.rounded_rectangle((40,140,1040,1780),radius=52,outline=frame,width=3)
+    for i in range(110):
+        x=60+i*137%960;y=160+i*193%1600;r=1+i%4
+        d.ellipse((x-r,y-r,x+r,y+r),fill=muted)
+    def text(value,y,size,color):
+        f,_=card_font(size)
+        while d.textlength(value,font=f)>900 and size>18:
+            size-=2;f,_=card_font(size)
+        d.text((540,y),value,font=f,fill=color,anchor="mm")
+    greeting,quiz,result,cta=STORY_COPY[lang]
+    text("YangiYil 2027",260,48,accent)
+    text(greeting if score is None else quiz,430,66,"#fffaf0")
+    if score is None:
+        text("2027",600,120,accent)
+    else:
+        text(result,550,40,muted)
+        text(f"{score}/10",670,126,accent)
+    path=Path(__file__).parent/"share_assets"/"tree.webp"
+    with Image.open(path if theme=="classic" else io.BytesIO(public_theme_art(theme))) as source:
+        art=source.convert("RGBA")
+    scale=min(830/art.width,820/art.height)
+    art=art.resize((max(1,round(art.width*scale)),max(1,round(art.height*scale))),Image.Resampling.LANCZOS)
+    x=(w-art.width)//2;y=760+(820-art.height)//2
+    img.paste(art,(x,y),art)
+    if score is not None:
+        slots=((.50,.24),(.41,.36),(.59,.36),(.34,.49),(.50,.49),(.66,.49),(.27,.64),(.42,.64),(.58,.64),(.73,.64))
+        for i,(sx,sy) in enumerate(slots[:score]):
+            draw_ornament(d,int(x+sx*art.width),int(y+sy*art.height),i,theme)
+    text(cta,1640,43,"#fffaf0")
+    text("@YangiYil202Bot",1710,34,accent)
+    out=io.BytesIO()
+    img.save(out,"JPEG",quality=86,optimize=True)
+    return out.getvalue()
+
+@router.get("/story-art/{lang}/{theme}")
+def story_art(lang:Literal["uz","ru","en"],theme:Literal["classic","newyear","gifts"],score:int|None=Query(default=None,ge=0,le=10)):
+    return Response(render_public_story(lang,theme,score),media_type="image/jpeg",headers={"Cache-Control":"public, max-age=86400"})

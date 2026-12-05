@@ -105,3 +105,16 @@ def test_theme_art_response_explicitly_opts_into_public_cache():
     response=theme_art_image("newyear")
     assert response.headers["cache-control"]=="public, max-age=3600"
     assert response.media_type=="image/webp"
+
+def test_public_story_is_vertical_and_contains_no_user_data():
+    from backend.share_cards import render_public_story, story_art
+    first=render_public_story("uz","classic")
+    result=render_public_story("uz","classic",8)
+    assert first!=result
+    for raw in (first,result):
+        with Image.open(io.BytesIO(raw)) as im:
+            assert im.size==(1080,1920) and im.format=="JPEG"
+        assert len(raw)<5_000_000
+    response=story_art("ru","gifts",None)
+    assert response.media_type=="image/jpeg"
+    assert response.headers["cache-control"]=="public, max-age=86400"
