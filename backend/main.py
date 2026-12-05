@@ -1,3 +1,8 @@
+import logging
+# Telegram Bot API URLs contain credentials. Never log HTTP transport URLs or headers.
+for _logger_name in ('httpx','httpcore'):
+    logging.getLogger(_logger_name).setLevel(logging.CRITICAL+1)
+    logging.getLogger(_logger_name).disabled=True
 from fastapi import FastAPI,Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse

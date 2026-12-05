@@ -59,6 +59,7 @@ def widget_html(kind,lang):
 class WidgetRequest(BaseModel):
     kind:Literal["tree","quiz","timer","card","poll","live"]
     lang:Literal["uz","ru","en"]="uz"
+    standard:bool=False
 
 def live_media():
     # File IDs are bot-specific and must be obtained from real Telegram uploads.
@@ -108,7 +109,7 @@ def available_emojis(token):
                     continue
                 if (filter_holiday and not any(x in emoji for x in HOLIDAY_EMOJIS)) or (ids and cid not in ids):
                     continue
-                if cid not in {v["id"] for v in out}:
+                if cid not in {v["id"] for v in out} and emoji not in {v["emoji"] for v in out}:
                     out.append({"id":cid,"emoji":emoji[:16]})
                 if len(out)>=6:
                     break
@@ -197,8 +198,44 @@ def message_payload(chat_id,bot,data):
         return "sendLivePhoto",{"chat_id":chat_id,"live_photo":media[0],"photo":media[1],"caption":t["card"]+" · YangiYil 2027","reply_markup":markup}
     if data.kind=="poll":
         q=QUESTIONS[data.lang][2]
-        return "sendPoll",{"chat_id":chat_id,"question":q[0],"options":[{"text":q[2]},{"text":q[1]},{"text":q[3]}],"type":"quiz","correct_option_ids":[1],"is_anonymous":True,"media":{"type":"photo","media":ORIGIN+"/api/share/broadcast-art/newyear"},"reply_markup":markup}
-    return "sendWidget",{"chat_id":chat_id,"html":widget_html(data.kind,data.lang),"caption":t[data.kind]+" · YangiYil 2027","allow_queries":False,"protect_content":True,"reply_markup":markup}
+        # Standard quiz first; avoid optional media and markup compatibility failures.
+        return "sendPoll",{"chat_id":chat_id,"question":q[0],"options":[{"text":q[2]},{"text":q[1]},{"text":q[3]}],"type":"quiz","correct_option_ids":[1],"is_anonymous":True}
+    return "sendWidget",{"chat_id":chat_id,"html":widget_html(data.kind,data.lang),"caption":t[data.kind]+" · YangiYil 2027","allow_queries":False,"protect_content":True}
+
+def definitive_rejection(response):
+    # Only a well-formed explicit 400 failure can trigger a different, standard message.
+    if response.status_code!=400:
+        return False
+    try:
+        data=response.json()
+        return data.get("ok") is False and data.get("error_code")==400
+    except (ValueError,AttributeError):
+        return False
+
+def rejection_category(response):
+    # Fixed categories, never the raw description (which may include private data).
+    try:
+        s=str(response.json().get("description","")).lower()
+    except (ValueError,AttributeError):
+        return "unknown"
+    for label,terms in (
+        ("permission",("not allowed","forbidden","not enough rights","bot was blocked","chat not found","user is deactivated")),
+        ("widget_disabled",("widget_disabled","widgets are disabled","widget not supported","widget_not_allowed","widget_not_supported")),
+        ("widget_html",("html","zlib","compressed","widget_invalid","widget_data_invalid")),
+        ("poll_media",("media","photo","file")),
+        ("poll_options",("option","correct answer","quiz")),
+        ("button",("button","keyboard","reply markup"))):
+        if any(term in s for term in terms):return label
+    return "unknown"
+
+def standard_message(chat_id,bot,data):
+    t=COPY[data.lang]
+    line=t["card" if data.kind=="live" else data.kind]+" · YangiYil 2027"
+    if data.kind=="timer":
+        from datetime import datetime,timezone
+        remaining=max(0,int((datetime(2026,12,31,19,tzinfo=timezone.utc)-datetime.now(timezone.utc)).total_seconds()))
+        line+=f"\n{remaining//86400} {t['days']} · {remaining//3600%24} {t['hours']} · {remaining//60%60} {t['minutes']}"
+    return {"chat_id":chat_id,"text":line,"reply_markup":{"inline_keyboard":[[{"text":t["open"],"url":"https://t.me/"+bot+"?startapp=page_games"}]]}}
 
 @router.post("/widget",dependencies=[Depends(account_budget)])
 def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(connection)):
@@ -209,7 +246,7 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
     row=conn.execute("SELECT telegram_id FROM users WHERE id=%s",(user,)).fetchone()
     if not row: raise HTTPException(403,"Account unavailable")
     reserve_auth("telegram:widget:"+str(user),conn,3)
-    method,payload=message_payload(row["telegram_id"],bot,data)
+    method,payload=("sendMessage",standard_message(row["telegram_id"],bot,data)) if data.standard else message_payload(row["telegram_id"],bot,data)
     try:
         url="https://api.telegram.org/bot"+token+"/"+method
         if method=="sendLivePhoto" and payload["live_photo"]=="attach://video":
@@ -222,8 +259,23 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
         else:
             r=httpx.post(url,json=payload,timeout=8,follow_redirects=False)
         result=delivery_result(r)
+        if method in ("sendWidget","sendPoll") and definitive_rejection(r):
+            category=rejection_category(r)
+            logger.warning("Telegram native rejected: method=%s category=%s",method,category)
+            if category not in ("permission","widget_disabled"):
+                # Explicit self-send, one standard link instead of the rejected native format.
+                fallback=httpx.post("https://api.telegram.org/bot"+token+"/sendMessage",
+                    json=standard_message(row["telegram_id"],bot,data),timeout=4,follow_redirects=False)
+                fallback_result=delivery_result(fallback)
+                if fallback_result["status"]=="sent":
+                    return {"status":"sent","format":"link"}
+                return fallback_result
+            if category=="widget_disabled":
+                return {"status":"failed","reason":"rejected"}
         if result["status"]!="sent":
             logger.warning("Telegram self-send: method=%s status=%s reason=%s",method,r.status_code,result.get("reason","unknown"))
+        if data.standard and result["status"]=="sent":
+            return {"status":"sent","format":"link"}
         return result
     except (httpx.HTTPError,ValueError,AttributeError,OSError) as exc:
         logger.warning("Telegram self-send: method=%s error=%s",method,type(exc).__name__)

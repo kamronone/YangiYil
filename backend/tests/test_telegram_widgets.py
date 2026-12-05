@@ -11,7 +11,7 @@ def test_widget_limits_and_private_payload(kind,lang):
     assert method=="sendWidget" and payload["chat_id"]==123
     assert payload["protect_content"] and not payload["allow_queries"]
     assert "fetch(" not in html and "<script src" not in html
-    assert payload["reply_markup"]["inline_keyboard"][0][0]["style"]=="success"
+    assert "reply_markup" not in payload
 
 def test_native_poll():
     method,payload=message_payload(123,"CIYangiYilBot",WidgetRequest(kind="poll"))
@@ -117,3 +117,36 @@ def test_diagnostics_only_getme(monkeypatch):
     monkeypatch.setenv("VERCEL_ENV","preview")
     assert w.telegram_diagnostics(None)["bot"]=="unavailable"
     assert calls==["getMe"]
+
+@pytest.mark.parametrize("kind",["timer","poll"])
+def test_native_rejection_falls_back_once(monkeypatch,kind):
+    import httpx
+    from backend import telegram_widgets as w
+    monkeypatch.setenv("VERCEL_ENV","production")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN","fake-token")
+    monkeypatch.setattr(w,"configured_bot_username",lambda:"CIYangiYilBot")
+    monkeypatch.setattr(w,"reserve_auth",lambda *a:None)
+    class Conn:
+        def execute(self,*a):return self
+        def fetchone(self):return {"telegram_id":123}
+    calls=[]
+    def post(url,**kw):
+        calls.append((url.rsplit("/",1)[1],kw["json"]))
+        if len(calls)==1:return httpx.Response(400,json={"ok":False,"error_code":400,"description":"Bad Request: format invalid"})
+        return httpx.Response(200,json={"ok":True})
+    monkeypatch.setattr(w.httpx,"post",post)
+    assert w.send_widget(w.WidgetRequest(kind=kind),None,Conn())=={"status":"sent","format":"link"}
+    assert len(calls)==2 and calls[1][0]=="sendMessage"
+    assert calls[1][1]["chat_id"]==123 and calls[1][1]["reply_markup"]["inline_keyboard"][0][0]["url"].endswith("?startapp=page_games")
+
+@pytest.mark.parametrize("code",[403,429,500,503])
+def test_no_fallback_on_permission_or_ambiguous_failure(code):
+    import httpx
+    from backend.telegram_widgets import definitive_rejection
+    assert not definitive_rejection(httpx.Response(code,json={"ok":False,"error_code":code}))
+
+def test_transport_loggers_disabled():
+    import logging
+    import backend.main
+    for name in ("httpx","httpcore"):
+        assert not logging.getLogger(name).isEnabledFor(logging.CRITICAL)
