@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual, createHmac } from 'node:crypto'
 const bot='YangiYil202Bot'
 const commands={
  start:['YangiYil 2027! Doʻstlaringiz bilan bayramni kutib oling.','home'],
@@ -23,6 +23,20 @@ export function reply(update){
  const text=match[1]==='help'?'YangiYil buyruqlari:\n'+Object.entries(commands).map(([k,v])=>'/'+k+' - '+v[0]).join('\n'):label
  return {method:'sendMessage',chat_id:m.chat.id,text,reply_markup:{inline_keyboard:[[{text:'🎄 Ilovani oçiş',url,style:'success'}]]}}
 }
+export async function gameCallback(query,fetcher=fetch){
+ const id=query?.id
+ if(typeof id!=='string'||!id)return {ok:true}
+ const ack={method:'answerCallbackQuery',callback_query_id:id}
+ const secret=process.env.YANGIYIL_CHAT_RELAY_SECRET||''
+ if(secret.length<32)return {...ack,text:'Game temporarily unavailable',show_alert:true}
+ try{
+  const stamp=String(Math.floor(Date.now()/1000)),body=JSON.stringify(query)
+  const signature=createHmac('sha256',secret).update(stamp+'.'+body).digest('hex')
+  const r=await fetcher('https://yangiyil-preview.vercel.app/api/bot/chat-game-callback',{method:'POST',headers:{'content-type':'application/json','x-yy-time':stamp,'x-yy-signature':signature},body,signal:AbortSignal.timeout(7000),redirect:'error'})
+  if(r.ok&&(await r.json()).ok===true)return ack
+ }catch{}
+ return {...ack,text:'Game temporarily unavailable',show_alert:true}
+}
 export default function handler(req,res){
  res.setHeader('Cache-Control','no-store')
  if(req.method!=='POST')return res.status(405).json({detail:'Method not allowed'})
@@ -32,5 +46,6 @@ export default function handler(req,res){
  if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(403).json({detail:'Forbidden'})
  let data=req.body
  try{if(typeof data==='string')data=JSON.parse(data);if(!data||typeof data!=='object'||Array.isArray(data))return res.status(400).json({detail:'Invalid update'});if(Buffer.byteLength(JSON.stringify(data))>65536)return res.status(413).json({detail:'Too large'})}catch{return res.status(400).json({detail:'Invalid update'})}
+ if(typeof data.callback_query?.data==='string'&&data.callback_query.data.startsWith('yyg:'))return gameCallback(data.callback_query).then(result=>res.status(200).json(result))
  return res.status(200).json(reply(data))
 }
