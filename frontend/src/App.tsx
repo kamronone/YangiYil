@@ -71,7 +71,7 @@ export default function App({session}:{session:TelegramSession}){
  {page==='tree'&&<CloudWishTree key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} legacy={state.wishes} onCount={setCloudWishCount} onImported={values=>setState(old=>old.wishes.length===values.length&&old.wishes.every((v,i)=>v===values[i])?{...old,wishes:[]}:old)}/>}
  {page==='advent'&&<CloudAdvent key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} legacy={state.opened} onOpened={setCloudOpened} onImported={days=>setState(old=>({...old,opened:old.opened.filter(day=>!days.includes(day))}))}/>}
  {page==='capsule'&&<CloudCapsule key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} legacy={state.capsules} onCount={setCloudCapsuleCount} onImported={values=>setState(old=>old.capsules.length===values.length&&old.capsules.every((v,i)=>v.date===values[i].date&&v.letter===values[i].letter)?{...old,capsules:[]}:old)}/>}
- {page==='games'&&<Games lang={state.lang}/>}
+ {page==='games'&&<Games lang={state.lang} token={session.access_token}/>}
  {page==='friends'&&<Friends key={incomingFriend||'own'} lang={state.lang} invite={incomingFriend} session={session} onOwnTree={()=>{setIncomingFriend('');window.scrollTo({top:0,behavior:'auto'})}}/>}
  {page==='cloud'&&<Cloud lang={state.lang} session={session} onAdmin={()=>navigate('admin')}/>} 
  {page==='admin'&&<AdminPanel key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} onBack={goBack}/>}

@@ -1,0 +1,83 @@
+"""Bot API 10.4 widgets: independent, private, user-requested holiday activities."""
+import json
+import os
+import zlib
+from typing import Literal
+import httpx
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from backend.auth import current_user, account_budget, configured_bot_username
+from backend.db import connection
+from backend.security import reserve_auth
+
+router=APIRouter(prefix="/api/telegram")
+ORIGIN="https://yangiyil-preview.vercel.app"
+COPY={
+ "uz":{"tree":"Arçani bezang","quiz":"Bayram testi","timer":"Yangi yilga qoldi","card":"Yangi yilingiz muborak!","poll":"Qişki savol","open":"Ilovani oçiş","reset":"Qayta boşlaş","next":"Keyingi","finish":"Natija","days":"kun","hours":"soat","minutes":"daqiqa","seconds":"soniya","question":"Savol","correct":"Toʻğri!","wrong":"Notoʻğri","local":"Mahalliy oʻyin, umumiy reytingsiz","gift":"Sovğani oçing"},
+ "ru":{"tree":"Укрась ёлку","quiz":"Праздничная викторина","timer":"До Нового года","card":"С Новым годом!","poll":"Зимний вопрос","open":"Открыть приложение","reset":"Заново","next":"Далее","finish":"Результат","days":"дн.","hours":"ч.","minutes":"мин.","seconds":"сек.","question":"Вопрос","correct":"Правильно!","wrong":"Неверно","local":"Локальная игра, без общего рейтинга","gift":"Открой подарок"},
+ "en":{"tree":"Decorate the tree","quiz":"Holiday quiz","timer":"Until New Year","card":"Happy New Year!","poll":"Winter question","open":"Open app","reset":"Restart","next":"Next","finish":"Score","days":"days","hours":"h","minutes":"m","seconds":"s","question":"Question","correct":"Correct!","wrong":"Incorrect","local":"Local game, no shared ranking","gift":"Open the gift"},
+}
+QUESTIONS={
+ "ru":[["Месяцев в году?","12","10","13"],["Первый день года?","1 января","31 декабря","1 марта"],["Дней в декабре?","31","30","28"],["Замёрзшая вода?","Лёд","Пар","Туман"],["Что украшает ёлку?","Игрушки","Камни","Тетради"],["После декабря?","Январь","Май","Июнь"],["У снежинки сколько лучей?","6","5","8"],["Что падает зимой?","Снег","Листья","Песок"],["Какой год после 2026?","2027","2028","2025"],["Сколько часов в сутках?","24","12","36"]],
+ "uz":[["Bir yilda neçta oy?","12","10","13"],["Yilning birinçi kuni?","1 yanvar","31 dekabr","1 mart"],["Dekabrda neçta kun?","31","30","28"],["Muzlagan suv?","Muz","Buğ","Tuman"],["Arçani nima bezaydi?","Oʻyinçoqlar","Toşlar","Daftarlar"],["Dekabrdan keyin?","Yanvar","May","Iyun"],["Qor parchasida neçta nur?","6","5","8"],["Qişda nima yoğadi?","Qor","Barg","Qum"],["2026 dan keyingi yil?","2027","2028","2025"],["Bir kunda neçta soat?","24","12","36"]],
+ "en":[["Months in a year?","12","10","13"],["First day of the year?","January 1","December 31","March 1"],["Days in December?","31","30","28"],["Frozen water?","Ice","Steam","Fog"],["What decorates a tree?","Ornaments","Stones","Notebooks"],["After December?","January","May","June"],["Snowflake arms?","6","5","8"],["What falls in winter?","Snow","Leaves","Sand"],["Year after 2026?","2027","2028","2025"],["Hours in a day?","24","12","36"]]
+}
+SHELL="""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;color:#fff4db;background:#153e32}.wrap{padding:14px;text-align:center}h2{font-size:18px;margin:3px 0 9px}p{margin:6px 0}small{color:#d1e5d2}button{font:inherit;color:#173c2e;background:#f4d88f;border:0;border-radius:12px;padding:9px 12px;margin:4px;min-height:40px}button:disabled{opacity:.55}.tree{position:relative;height:190px;max-width:240px;margin:0 auto}.pine{font-size:160px;line-height:190px}.orn{position:absolute;font-size:19px;transform:translate(-50%,-50%)}.star{position:absolute;top:4%;left:50%;transform:translate(-50%,-50%);font-size:30px}.big{font-size:38px;font-weight:700;font-variant-numeric:tabular-nums}.answers button{display:block;width:100%;margin:5px 0}.gift{font-size:76px;background:none;color:inherit}.row{display:flex;flex-wrap:wrap;justify-content:center}</style></head><body><main class="wrap"><h2 id="title"></h2><div id="root"></div><small id="note"></small></main><script>
+const cfg=CONFIG, t=cfg.t, root=document.getElementById('root'), note=document.getElementById('note');
+document.getElementById('title').textContent=t[cfg.kind];
+let state={n:0,q:0,score:0,open:false};
+try{const s=JSON.parse(localStorage.getItem('yy6')||'null');if(s&&Number.isInteger(s.n)&&s.n>=0&&s.n<=10&&Number.isInteger(s.q)&&s.q>=0&&s.q<=10&&Number.isInteger(s.score)&&s.score>=0&&s.score<=s.q)state=s}catch(e){}
+function save(){try{localStorage.setItem('yy6',JSON.stringify(state))}catch(e){}}
+function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+function btn(text,fn){const b=el('button',text);b.addEventListener('click',fn);return b}
+function reset(){state={n:0,q:0,score:0,open:false};save();draw()}
+function tree(n){const box=el('div',undefined,'tree');box.appendChild(el('div','🎄','pine'));const slots=[[50,25],[39,39],[61,39],[33,56],[50,54],[67,56],[29,72],[43,73],[57,73]];
+for(let i=0;i<Math.min(9,n);i++){const a=el('span',['🔴','🟡','🔵','🎁','🟠'][i%5],'orn');a.style.left=slots[i][0]+'%';a.style.top=slots[i][1]+'%';box.appendChild(a)}if(n===10)box.appendChild(el('span','⭐','star'));return box}
+function draw(){root.textContent='';if(cfg.kind==='tree'){root.appendChild(tree(state.n));root.appendChild(el('p',state.n+'/10'));if(state.n<10){const b=btn('🎁 +1',()=>{state.n++;save();draw()});root.appendChild(b)}else root.appendChild(el('p','🎉 '+t.card));root.appendChild(btn(t.reset,reset));note.textContent=t.local}
+else if(cfg.kind==='quiz'){root.appendChild(tree(state.score));if(state.q===10){root.appendChild(el('p',t.finish+': '+state.score+'/10','big'));if(state.score===10)root.appendChild(el('p','🎉 ⭐ 🎉'));root.appendChild(btn(t.reset,reset))}else{const q=cfg.questions[state.q];root.appendChild(el('p',t.question+' '+(state.q+1)+'/10'));root.appendChild(el('p',q[0]));const a=el('div',undefined,'answers');let locked=false;for(let i=0;i<3;i++){const j=(i+state.q)%3;a.appendChild(btn(q[j+1],()=>{if(locked)return;locked=true;for(const x of a.children)x.disabled=true;state.q++;if(j===0)state.score++;save();root.appendChild(el('p',j===0?'✓ '+t.correct:t.wrong));root.appendChild(btn(t.next,draw))}))}root.appendChild(a)}note.textContent=t.local}
+else if(cfg.kind==='card'){root.appendChild(btn(state.open?'🎉':'🎁',()=>{state.open=true;save();draw()}));root.appendChild(el('p',state.open?t.card:t.gift,'big'));if(state.open)root.appendChild(btn(t.reset,reset))}
+else{const s=Math.max(0,Math.floor((Date.UTC(2026,11,31,19)-Date.now())/1000));root.appendChild(el('p',Math.floor(s/86400)+' '+t.days,'big'));root.appendChild(el('p',Math.floor(s/3600)%24+' '+t.hours+' : '+Math.floor(s/60)%60+' '+t.minutes+' : '+s%60+' '+t.seconds));if(!s)root.appendChild(el('p',t.card));note.textContent='2027 · UTC+5'}}
+draw();if(cfg.kind==='timer')setInterval(draw,1000);
+if(typeof TelegramWidget!=='undefined'&&typeof TelegramWidget.ready==='function')TelegramWidget.ready();
+</script></body></html>"""
+
+def widget_html(kind,lang):
+    config=json.dumps({"kind":kind,"t":COPY[lang],"questions":QUESTIONS[lang] if kind=="quiz" else []},ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
+    html=SHELL.replace("CONFIG",config)
+    raw=html.encode("utf-8")
+    if not 1<=len(raw)<=32768 or len(zlib.compress(raw,9))>4096:
+        raise ValueError("Widget exceeds Telegram limits")
+    return html
+
+class WidgetRequest(BaseModel):
+    kind:Literal["tree","quiz","timer","card","poll"]
+    lang:Literal["uz","ru","en"]="uz"
+
+def message_payload(chat_id,bot,data):
+    t=COPY[data.lang]
+    markup={"inline_keyboard":[[{"text":t["open"],"url":"https://t.me/"+bot+"?startapp","style":"success"}]]}
+    if data.kind=="poll":
+        q=QUESTIONS[data.lang][2]
+        return "sendPoll",{"chat_id":chat_id,"question":q[0],"options":[{"text":q[2]},{"text":q[1]},{"text":q[3]}],"type":"quiz","correct_option_ids":[1],"is_anonymous":True,"media":{"type":"photo","media":ORIGIN+"/api/share/broadcast-art/newyear"},"reply_markup":markup}
+    return "sendWidget",{"chat_id":chat_id,"html":widget_html(data.kind,data.lang),"caption":t[data.kind]+" · YangiYil 2027","allow_queries":False,"protect_content":True,"reply_markup":markup}
+
+@router.post("/widget",dependencies=[Depends(account_budget)])
+def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(connection)):
+    bot=configured_bot_username()
+    token=os.getenv("TELEGRAM_BOT_TOKEN","")
+    if os.getenv("VERCEL_ENV")!="production" or not bot or not token:
+        raise HTTPException(503,"Telegram delivery unavailable")
+    row=conn.execute("SELECT telegram_id FROM users WHERE id=%s",(user,)).fetchone()
+    if not row: raise HTTPException(403,"Account unavailable")
+    reserve_auth("telegram:widget:"+str(user),conn,3)
+    method,payload=message_payload(row["telegram_id"],bot,data)
+    try:
+        r=httpx.post("https://api.telegram.org/bot"+token+"/"+method,json=payload,timeout=8,follow_redirects=False)
+        if r.status_code==200 and r.json().get("ok") is True:
+            return {"status":"sent"}
+        if r.status_code==429 or r.status_code>=500:
+            return {"status":"uncertain"}
+        return {"status":"failed"}
+    except (httpx.HTTPError,ValueError,AttributeError):
+        return {"status":"uncertain"}

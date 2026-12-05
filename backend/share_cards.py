@@ -230,3 +230,14 @@ def photo(tid:UUID,lang:Literal["uz","ru","en"],expires:int,sig:str):
         return Response(render_card(row["nickname"],lang,min(100,int(row["count"])),row.get("theme","classic")),media_type="image/jpeg")
     finally:
         gen.close()
+
+@router.post("/friends/{tid}/story",dependencies=[Depends(account_budget)])
+def story(tid:UUID,data:Prepare,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("share:story:"+str(user),conn,6)
+    row=conn.execute("SELECT id FROM friend_trees WHERE id=%s AND owner_user_id=%s",(tid,user)).fetchone()
+    if not row: raise HTTPException(404,"Tree not found")
+    token=os.getenv("TELEGRAM_BOT_TOKEN","")
+    if not token or os.getenv("VERCEL_ENV")!="production":
+        raise HTTPException(503,"Sharing unavailable")
+    expires=int(time.time())+TTL
+    return {"url":ORIGIN+"/api/share/friends/"+str(tid)+"/photo?"+urlencode({"lang":data.lang,"expires":expires,"sig":sign(token,tid,data.lang,expires)})}

@@ -28,6 +28,8 @@ from backend.share_cards import router as share_router
 app.include_router(share_router)
 from backend.telegram_bot import router as bot_router
 app.include_router(bot_router)
+from backend.telegram_widgets import router as widgets_router
+app.include_router(widgets_router)
 from backend.cron import router as cron_router
 app.include_router(cron_router)
 
