@@ -100,6 +100,8 @@ try{
   await open(width,lang,theme,'','.yy-home-actions')
   const actions=await evaluate('Array.from(document.querySelectorAll(".yy-home-action")).map(e=>{const r=e.getBoundingClientRect();return {w:r.width,h:r.height,left:r.left,top:r.top}})')
   assert.equal(actions.length,4)
+  const appearance=await evaluate('Array.from(document.querySelectorAll(".yy-home-action")).map(e=>{const s=getComputedStyle(e);return {bg:s.backgroundImage,align:s.alignItems,text:s.textAlign,ink:getComputedStyle(e.querySelector("strong")).color}})')
+  assert(appearance.every(x=>x.bg.includes("rgb(255, 249, 233)")&&x.align==="center"&&x.text==="center"&&x.ink==="rgb(23, 56, 43)"),'Home cards must keep cream surface and readable centered labels in both themes: '+JSON.stringify(appearance))
   assert(actions.every(x=>x.w>=44&&x.h>=44),'Touch targets too small')
   assert(Math.abs(actions[0].top-actions[1].top)<=1&&Math.abs(actions[2].top-actions[3].top)<=1,'Cards must form two rows')
   assert(Math.abs(actions[0].w-actions[1].w)<=1,'Uneven card widths')

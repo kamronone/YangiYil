@@ -48,7 +48,7 @@ export function HomeGuide({lang,snow,onNavigate}:{lang:Lang;snow:boolean;onNavig
  const c=uxCopy[lang],t=translations[lang],actions=homeActionCopy[lang]
  return <div className="ux-home yy-home-v6"><Countdown lang={lang} snow={snow}/>
  <div className="yy-home-actions">{homeActions.map(id=><button key={id} type="button" data-action={id} className={'yy-home-action yy-home-'+id} onClick={()=>onNavigate(id)}>
- <span className="yy-home-art">{id==='tree'?<img src="/wish-header.webp" alt="" width={64} height={64} decoding="async" fetchPriority="high"/>:id==='friends'?<Mascot name="snowman"/>:<HolidayIcon name={id==='cards'?'capsule':'santa'}/>}</span>
+ <span className="yy-home-art">{id==='tree'?<img src="/wish-tree.webp" alt="" width={64} height={64} decoding="async" fetchPriority="high"/>:id==='friends'?<Mascot name="snowman"/>:<HolidayIcon name={id==='cards'?'capsule':'santa'}/>}</span>
  <span className="yy-home-action-copy"><strong>{actions[id][0]}</strong><small>{actions[id][1]}</small></span>
  </button>)}</div>
  <div className="ux-section-heading"><h2>{c.extra}</h2><button type="button" onClick={()=>onNavigate('more')}>{c.more} ›</button></div>

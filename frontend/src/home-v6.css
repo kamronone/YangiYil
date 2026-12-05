@@ -1,15 +1,10 @@
 .app-page .yy-home-v6{gap:10px}
-.yy-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.app-page .yy-home-actions .yy-home-action{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:7px;min-width:0;min-height:132px;padding:10px 11px;text-align:left;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:none}
-.yy-home-art{display:grid;place-items:center;width:48px;height:48px;flex:none}
-.yy-home-art img,.yy-home-art .holiday-icon,.yy-home-art .mascot{width:48px;height:48px;object-fit:contain;flex:none}
-.yy-home-action-copy{display:grid;gap:3px;min-width:0;width:100%}
-.yy-home-action-copy strong{font-size:15px;line-height:1.25;font-weight:750;overflow-wrap:anywhere}
-.yy-home-action-copy small{font-size:12px;line-height:1.35;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
-.yy-home-arrow{position:absolute;right:11px;top:10px;font-size:22px;color:var(--gold);line-height:1}
-.app-page .yy-home-actions .yy-home-tree{border-color:#81976d}
-.app-page .yy-home-actions .yy-home-friends{border-color:#68899d}
-.app-page .yy-home-actions .yy-home-cards{border-color:#a38580}
-.app-page .yy-home-actions .yy-home-santa{border-color:#a08c5c}
-.app-page .yy-home-actions .yy-home-action:active{background:var(--ui-control-bg,var(--panel))}
-@media(max-width:360px){.app-page .yy-home-actions .yy-home-action{padding:9px;min-height:122px;gap:5px}.yy-home-art,.yy-home-art img,.yy-home-art .holiday-icon,.yy-home-art .mascot{width:40px;height:40px}.yy-home-action-copy strong{font-size:14px}.yy-home-action-copy small{font-size:12px}}
+.yy-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.app-page .yy-home-v6 .yy-home-actions button.yy-home-action{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:118px;padding:10px 6px;text-align:center;background:linear-gradient(145deg,#fff9e9,#f4e5c7);color:#193a2d;border:1px solid #d4b373;border-radius:15px;box-shadow:0 3px 9px #001a2333}
+.app-page .yy-home-v6 .yy-home-actions button.yy-home-action:active{background:#efddba;transform:translateY(1px)}
+.yy-home-art{display:grid;place-items:center;flex:none}
+.yy-home-art,.yy-home-art img,.yy-home-art .holiday-icon,.yy-home-art .mascot{width:54px;height:54px;object-fit:contain;flex:none}
+.yy-home-action-copy{display:grid;gap:2px;min-width:0;width:100%}
+.app-page .yy-home-action-copy strong{font-size:14px;line-height:1.15;font-weight:750;overflow-wrap:anywhere;color:#17382b}
+.app-page .yy-home-action-copy small{font-size:11px;line-height:1.25;font-weight:400;overflow-wrap:anywhere;color:#52604b}
+@media(max-width:360px){.app-page .yy-home-v6 .yy-home-actions button.yy-home-action{min-height:108px;padding:8px 4px}.yy-home-art,.yy-home-art img,.yy-home-art .holiday-icon,.yy-home-art .mascot{width:44px;height:44px}.qorcha-hero .qorcha-tagline{font-size:11px}.app-page .yy-home-action-copy strong{font-size:13px}}

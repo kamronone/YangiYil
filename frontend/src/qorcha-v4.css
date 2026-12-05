@@ -26,11 +26,6 @@
 .qorcha-hero .timer{gap:5px;max-width:340px;position:relative}
 .qorcha-hero .digit{background:#092d2dcc;color:#fff4d6;border:1px solid #c7a35b65;border-radius:9px;padding:6px 2px}
 .qorcha-hero .digit b{font-size:clamp(17px,5vw,24px)}.qorcha-hero .digit small{color:#dce6d9;font-size:10px}
-.app-page .yy-home-actions{gap:9px}
-.app-page .yy-home-actions .yy-home-action{align-items:center;justify-content:center;min-height:118px;text-align:center;padding:10px 6px;gap:5px;border:1px solid #d4b373;border-radius:15px;background:linear-gradient(145deg,#fff9e9,#f4e5c7);color:#193a2d;box-shadow:0 3px 9px #001a2333}
-.app-page .yy-home-actions .yy-home-action:active{background:#efddba;transform:translateY(1px)}
-.app-page .yy-home-actions .yy-home-art,.app-page .yy-home-actions .yy-home-art img,.app-page .yy-home-actions .yy-home-art .holiday-icon,.app-page .yy-home-actions .yy-home-art .mascot{width:54px;height:54px}
-.app-page .yy-home-action-copy{gap:2px}.app-page .yy-home-action-copy strong{font-size:14px;line-height:1.15;color:#17382b}.app-page .yy-home-action-copy small{font-size:11px;line-height:1.25;color:#52604b}
 .app-page .ux-feature-list{border:1px solid var(--q-border);border-radius:15px;overflow:hidden}
 .app-shell:not(.guest-shell) .app-page .panel,.app-shell:not(.guest-shell) .app-page .section-intro{border-radius:15px;border-color:var(--q-border)}
 :root:not([data-theme=light]) .app-page .panel,:root:not([data-theme=light]) .app-page .section-intro{background:linear-gradient(145deg,#13463b,#0d352f)}
@@ -40,5 +35,4 @@
 .app-page .primary:not(:disabled){background:linear-gradient(180deg,#247d56,#155e42);border:1px solid #d3b169;color:#fff9e9;box-shadow:0 2px 4px #001f2020;font-weight:750}
 .app-page .wish-tree-scene{background:radial-gradient(ellipse at 50% 45%,#91bdaa26,transparent 65%),radial-gradient(ellipse at 50% 93%,#dce9d650,transparent 30%);border-radius:14px}
 .app-page .wish-tree-image{filter:drop-shadow(0 6px 9px #0005)}
-@media(max-width:360px){.app-page .yy-home-actions .yy-home-action{min-height:108px;padding:8px 4px}.app-page .yy-home-actions .yy-home-art,.app-page .yy-home-actions .yy-home-art img,.app-page .yy-home-actions .yy-home-art .holiday-icon,.app-page .yy-home-actions .yy-home-art .mascot{width:44px;height:44px}.qorcha-hero .qorcha-tagline{font-size:11px}.app-page .yy-home-action-copy strong{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.qorcha-hero *{animation:none!important;transition:none!important}}
