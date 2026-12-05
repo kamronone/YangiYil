@@ -1,0 +1,15 @@
+.app-page .yy-home-v6{gap:10px}
+.yy-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.app-page .yy-home-actions .yy-home-action{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:7px;min-width:0;min-height:132px;padding:10px 11px;text-align:left;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:none}
+.yy-home-art{display:grid;place-items:center;width:48px;height:48px;flex:none}
+.yy-home-art img,.yy-home-art .holiday-icon,.yy-home-art .mascot{width:48px;height:48px;object-fit:contain;flex:none}
+.yy-home-action-copy{display:grid;gap:3px;min-width:0;width:100%}
+.yy-home-action-copy strong{font-size:15px;line-height:1.25;font-weight:750;overflow-wrap:anywhere}
+.yy-home-action-copy small{font-size:12px;line-height:1.35;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
+.yy-home-arrow{position:absolute;right:11px;top:10px;font-size:22px;color:var(--gold);line-height:1}
+.app-page .yy-home-actions .yy-home-tree{border-color:#81976d}
+.app-page .yy-home-actions .yy-home-friends{border-color:#68899d}
+.app-page .yy-home-actions .yy-home-cards{border-color:#a38580}
+.app-page .yy-home-actions .yy-home-santa{border-color:#a08c5c}
+.app-page .yy-home-actions .yy-home-action:active{background:var(--ui-control-bg,var(--panel))}
+@media(max-width:360px){.app-page .yy-home-actions .yy-home-action{padding:9px;min-height:122px;gap:5px}.yy-home-art,.yy-home-art img,.yy-home-art .holiday-icon,.yy-home-art .mascot{width:40px;height:40px}.yy-home-action-copy strong{font-size:14px}.yy-home-action-copy small{font-size:12px}}

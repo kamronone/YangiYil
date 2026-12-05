@@ -2,6 +2,7 @@ import type {Lang} from './i18n'
 import {translations} from './i18n'
 import Countdown from './Countdown'
 import {HolidayIcon,Mascot} from './HolidayArt'
+import './home-v6.css'
 type Tab='home'|'tree'|'friends'|'more'
 type Destination=Tab|'cards'|'santa'|'advent'|'capsule'|'games'|'awards'|'settings'
 export function primaryTab(page:string):Tab{
@@ -29,12 +30,22 @@ function CardRow({lang,onClick}:{lang:Lang;onClick:()=>void}){
  const c={uz:['Tabriknoma yaratiş','Yaqinlaringizni tabriklang'],ru:['Создать открытку','Поздравьте близких'],en:['Create a greeting card','Send holiday wishes']}[lang]
  return <FeatureRow name="capsule" label={c[0]} description={c[1]} onClick={onClick}/>
 }
+export const homeActions=['tree','friends','cards','santa'] as const
+export const homeActionCopy={
+ uz:{tree:['Arça bezaş','Tilaklaringizni yozing'],friends:['Doʻstlik testi','Kim sizni yaxşi biladi?'],cards:['Tabriknoma','Yaqinlaringizni tabriklang'],santa:['Qurʼa taşlaş','Maxfiy Qorbobo']},
+ ru:{tree:['Украсить ёлку','Загадайте желание'],friends:['Тест для друзей','Кто знает вас лучше?'],cards:['Создать открытку','Поздравьте близких'],santa:['Жеребьёвка','Тайный Санта']},
+ en:{tree:['Decorate a tree','Make a wish'],friends:['Friendship quiz','Who knows you best?'],cards:['Create a card','Send holiday wishes'],santa:['Draw names','Secret Santa']}
+} as const
 export function HomeGuide({lang,snow,onNavigate}:{lang:Lang;snow:boolean;onNavigate:(p:Destination)=>void}){
- const c=uxCopy[lang],t=translations[lang]
- return <div className="ux-home"><div className="ux-welcome"><h1>{c.title}</h1></div>
+ const c=uxCopy[lang],t=translations[lang],actions=homeActionCopy[lang]
+ return <div className="ux-home yy-home-v6"><div className="ux-welcome"><h1>{c.title}</h1></div>
  <Countdown lang={lang} snow={snow}/>
- <button type="button" className="ux-action-card ux-wish-card ux-feature-action" onClick={()=>onNavigate('tree')}><span className="ux-action-copy"><strong>{c.wish}</strong><span className="ux-action-description">{c.wishText}</span><span className="ux-action-link">{c.wishAction}<span aria-hidden="true">›</span></span></span><img src="/wish-header.webp" alt="" width={96} height={96} decoding="async" fetchPriority="high"/></button>
- <button type="button" className="ux-action-card ux-friend-card ux-feature-action" onClick={()=>onNavigate('friends')}><span className="ux-action-copy"><strong>{c.friends}</strong><span className="ux-action-description">{c.friendsText}</span><span className="ux-action-link">{c.friendsAction}<span aria-hidden="true">›</span></span></span><Mascot name="snowman"/></button><div className="ux-section-heading"><h2>{c.extra}</h2><button onClick={()=>onNavigate('more')}>{c.more} ›</button></div><div className="ux-feature-list"><CardRow lang={lang} onClick={()=>onNavigate('cards')}/>{extras.filter(v=>v.id==='santa'||v.id==='games').map(v=><FeatureRow key={v.id} name={v.id} label={t[v.id]} description={t[v.sub]} onClick={()=>onNavigate(v.id)}/>)}</div>
+ <div className="yy-home-actions">{homeActions.map(id=><button key={id} type="button" data-action={id} className={'yy-home-action yy-home-'+id} onClick={()=>onNavigate(id)}>
+ <span className="yy-home-art">{id==='tree'?<img src="/wish-header.webp" alt="" width={64} height={64} decoding="async" fetchPriority="high"/>:id==='friends'?<Mascot name="snowman"/>:<HolidayIcon name={id==='cards'?'capsule':'santa'}/>}</span>
+ <span className="yy-home-action-copy"><strong>{actions[id][0]}</strong><small>{actions[id][1]}</small></span><span className="yy-home-arrow" aria-hidden="true">›</span>
+ </button>)}</div>
+ <div className="ux-section-heading"><h2>{c.extra}</h2><button type="button" onClick={()=>onNavigate('more')}>{c.more} ›</button></div>
+ <div className="ux-feature-list">{extras.filter(v=>v.id==='advent'||v.id==='games').map(v=><FeatureRow key={v.id} name={v.id} label={t[v.id]} description={t[v.sub]} onClick={()=>onNavigate(v.id)}/>)}</div>
  </div>
 }
 export function MoreMenu({lang,onNavigate}:{lang:Lang;onNavigate:(p:Destination)=>void}){

@@ -8,5 +8,16 @@ it('describes only available settings in every language',()=>{expect(uxCopy.ru.s
 
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {HomeGuide,MoreMenu} from './SimpleHome'
-it('renders distinct full-card actions and keeps games directly reachable',()=>{for(const lang of ['ru','uz','en'] as const){const html=renderToStaticMarkup(createElement(HomeGuide,{lang,snow:false,onNavigate:()=>{}}));expect(html.match(/ux-feature-action/g)).toHaveLength(2);expect(html).toContain(uxCopy[lang].wishAction);expect(html).toContain(uxCopy[lang].friendsAction);expect(html.match(/ux-feature-row/g)).toHaveLength(3);expect(html).toContain('ux-feature-row');const more=renderToStaticMarkup(createElement(MoreMenu,{lang,onNavigate:()=>{}}));expect(more.match(/ux-feature-row/g)).toHaveLength(7);expect(more).toContain(uxCopy[lang].settingsSub)}})
+import {HomeGuide,MoreMenu,homeActions,homeActionCopy} from './SimpleHome'
+it('renders four direct actions and two secondary activities without duplicate primary actions',()=>{
+ expect(homeActions).toEqual(['tree','friends','cards','santa'])
+ for(const lang of ['ru','uz','en'] as const){
+  const html=renderToStaticMarkup(createElement(HomeGuide,{lang,snow:false,onNavigate:()=>{}}))
+  expect(html.match(/data-action="/g)).toHaveLength(4)
+  for(const id of homeActions){expect(html).toContain('data-action="'+id+'"');expect(html).toContain(homeActionCopy[lang][id][0])}
+  expect(html.match(/class="ux-feature-row"/g)).toHaveLength(2)
+  const more=renderToStaticMarkup(createElement(MoreMenu,{lang,onNavigate:()=>{}}))
+  expect(more.match(/ux-feature-row/g)).toHaveLength(7)
+  expect(more).toContain(uxCopy[lang].settingsSub)
+ }
+})
