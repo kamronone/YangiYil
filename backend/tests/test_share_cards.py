@@ -99,3 +99,9 @@ def test_theme_art_and_invitation_variants():
         messages=[photo_result("YangiYil202Bot",TID,"Test",lang,"https://example.invalid/photo",t) for t in themes]
         assert len({m["caption"] for m in messages})==3
         assert len({m["reply_markup"]["inline_keyboard"][0][0]["text"] for m in messages})==3
+
+def test_theme_art_response_explicitly_opts_into_public_cache():
+    from backend.share_cards import theme_art_image
+    response=theme_art_image("newyear")
+    assert response.headers["cache-control"]=="public, max-age=3600"
+    assert response.media_type=="image/webp"

@@ -28,3 +28,33 @@ def test_rate_limit():
     with pytest.raises(HTTPException) as err:
         reserve_auth("test",FakeConnection(None),2)
     assert err.value.status_code==429
+
+def test_only_explicit_public_theme_images_can_be_cached():
+    from fastapi.responses import Response
+    app=FastAPI()
+    app.add_middleware(ApiPrivacyMiddleware)
+    @app.get("/api/share/theme-art/{theme}")
+    def theme(theme:str):
+        return Response(b"image",media_type="image/webp",headers={"Cache-Control":"public, max-age=3600"})
+    @app.get("/api/private")
+    def private():
+        return Response(b"private",media_type="image/webp",headers={"Cache-Control":"public, max-age=3600"})
+    client=TestClient(app)
+    for name in ("newyear","gifts"):
+        r=client.get("/api/share/theme-art/"+name)
+        assert r.headers["cache-control"]=="public, max-age=3600"
+        assert r.headers["x-content-type-options"]=="nosniff"
+    assert client.get("/api/share/theme-art/other").headers["cache-control"]=="no-store"
+    assert client.get("/api/private").headers["cache-control"]=="no-store"
+
+@pytest.mark.parametrize("status,media,cookie",[(503,"image/webp",False),(200,"application/json",False),(200,"image/webp",True)])
+def test_theme_cache_denies_errors_non_images_and_cookies(status,media,cookie):
+    from fastapi.responses import Response
+    app=FastAPI()
+    app.add_middleware(ApiPrivacyMiddleware)
+    @app.get("/api/share/theme-art/newyear")
+    def theme():
+        response=Response(b"test",status_code=status,media_type=media,headers={"Cache-Control":"public, max-age=3600"})
+        if cookie: response.set_cookie("session","example")
+        return response
+    assert TestClient(app).get("/api/share/theme-art/newyear").headers["cache-control"]=="no-store"

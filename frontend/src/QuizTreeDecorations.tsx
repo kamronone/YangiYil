@@ -1,10 +1,10 @@
-import {useEffect,useRef} from 'react'
+import {memo,useEffect,useMemo,useRef} from 'react'
 import type {TreeTheme} from './friendThemes'
 import {quizDecorations,garlandPoint,quizBaubleCell} from './quizDecorations'
 export function GoldTreeStar(){return <span className="tree-gold-star" aria-hidden="true"><i/><b/></span>}
-export default function QuizTreeDecorations({score,theme}:{score:number;theme:TreeTheme}){
+function QuizTreeDecorations({score,theme}:{score:number;theme:TreeTheme}){
  const ref=useRef<HTMLCanvasElement>(null)
- const model=quizDecorations(score,theme)
+ const model=useMemo(()=>quizDecorations(score,theme),[score,theme])
  useEffect(()=>{
   const canvas=ref.current,c=canvas?.getContext('2d')
   if(!canvas||!c)return
@@ -24,10 +24,11 @@ export default function QuizTreeDecorations({score,theme}:{score:number;theme:Tr
     c.shadowBlur=0;c.fillStyle='#fff6d0';c.beginPath();c.arc(x,y,2.6,0,Math.PI*2);c.fill()
    }
   }
- },[score,theme])
+ },[model])
  return <div className="quiz-tree-decorations" aria-hidden="true">
  <canvas ref={ref} width={840} height={776} className="quiz-tree-garland"/>
  {model.ornaments.map((v,i)=><span key={i} className="quiz-hanging-ornament quiz-raster-bauble" style={{left:v.x+'%',top:v.y+'%'}}><span className="quiz-raster-bauble-art" style={{backgroundPosition:(quizBaubleCell(i,theme)/3*100)+'% 50%'}}/></span>)}
  {model.star&&<span className="quiz-apex-star" style={{left:model.apex.x+'%',top:model.apex.y+'%'}}><GoldTreeStar/></span>}
  </div>
 }
+export default memo(QuizTreeDecorations)

@@ -57,7 +57,7 @@ def public_theme_art(theme):
 @router.get("/theme-art/{theme}")
 def theme_art_image(theme:Literal["newyear","gifts"]):
     # Public deterministic artwork; no account data or database access.
-    return Response(public_theme_art(theme),media_type="image/webp")
+    return Response(public_theme_art(theme),media_type="image/webp",headers={"Cache-Control":"public, max-age=3600"})
 
 def draw_ornament(d,px,py,i,theme):
     d.line((px,py-26,px,py-13),fill="#e5c98a",width=3)

@@ -37,8 +37,18 @@ class ApiPrivacyMiddleware:
             return
         async def private_send(event):
             if event["type"]=="http.response.start":
-                headers=[(k,v) for k,v in event.get("headers",[]) if k.lower()!=b"cache-control"]
-                event={**event,"headers":headers+[(b"cache-control",b"no-store"),(b"x-content-type-options",b"nosniff")]}
+                original=event.get("headers",[])
+                headers=[(k,v) for k,v in original if k.lower() not in (b"cache-control",b"x-content-type-options")]
+                # Only two deterministic, anonymous raster images may opt in.
+                # All account data, errors, signed invitation photos and other API responses stay private.
+                cacheable=(scope["method"] in ("GET","HEAD")
+                    and scope["path"] in ("/api/share/theme-art/newyear","/api/share/theme-art/gifts")
+                    and event["status"]==200
+                    and not any(k.lower()==b"set-cookie" for k,v in original)
+                    and any(k.lower()==b"content-type" and v==b"image/webp" for k,v in original)
+                    and any(k.lower()==b"cache-control" and v==b"public, max-age=3600" for k,v in original))
+                policy=b"public, max-age=3600" if cacheable else b"no-store"
+                event={**event,"headers":headers+[(b"cache-control",policy),(b"x-content-type-options",b"nosniff")]}
             await send(event)
         if scope["method"] in ("POST","PUT","PATCH","DELETE"):
             body=bytearray()
