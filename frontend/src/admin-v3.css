@@ -11,3 +11,9 @@
 @media(min-width:480px){.dashboard-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.dashboard-metrics.audience .dashboard-metric:first-child{grid-column:auto;grid-template-columns:1fr}.dashboard-metrics.audience .dashboard-metric:first-child .holiday-icon{grid-row:auto;width:29px;height:29px}}
 
 .quiz-metrics .dashboard-metric{gap:7px;min-height:72px}.dashboard-ratio{display:grid;gap:6px;margin-top:12px;font-size:12px}.dashboard-ratio>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:8px}.dashboard-ratio strong{font-variant-numeric:tabular-nums;color:var(--gold)}.dashboard-ratio-track{height:6px;border-radius:6px;background:var(--ui-field-bg);overflow:hidden}.dashboard-ratio-track>span{display:block;height:100%;background:var(--gold);border-radius:6px}
+
+.dashboard-hint{font-size:12px;color:var(--muted);line-height:1.45;margin:10px 0 0;overflow-wrap:anywhere}
+.dashboard-issues{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #cc9b4077;background:var(--ui-field-bg);padding:9px 10px;border-radius:10px;margin-bottom:5px;font-size:13px;overflow-wrap:anywhere}
+.dashboard-issues strong{color:var(--gold);font-variant-numeric:tabular-nums;flex:none}
+.dashboard-header button{min-height:40px}
+@media(max-width:360px){.dashboard-header h1{font-size:19px}.dashboard-header button{font-size:12px;padding:6px 9px}.dashboard-chart{gap:3px}}
