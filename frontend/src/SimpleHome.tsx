@@ -46,11 +46,10 @@ export const homeActionCopy={
 } as const
 export function HomeGuide({lang,snow,onNavigate}:{lang:Lang;snow:boolean;onNavigate:(p:Destination)=>void}){
  const c=uxCopy[lang],t=translations[lang],actions=homeActionCopy[lang]
- return <div className="ux-home yy-home-v6"><div className="ux-welcome"><h1>{c.title}</h1></div>
- <Countdown lang={lang} snow={snow}/>
+ return <div className="ux-home yy-home-v6"><Countdown lang={lang} snow={snow}/>
  <div className="yy-home-actions">{homeActions.map(id=><button key={id} type="button" data-action={id} className={'yy-home-action yy-home-'+id} onClick={()=>onNavigate(id)}>
  <span className="yy-home-art">{id==='tree'?<img src="/wish-header.webp" alt="" width={64} height={64} decoding="async" fetchPriority="high"/>:id==='friends'?<Mascot name="snowman"/>:<HolidayIcon name={id==='cards'?'capsule':'santa'}/>}</span>
- <span className="yy-home-action-copy"><strong>{actions[id][0]}</strong><small>{actions[id][1]}</small></span><span className="yy-home-arrow" aria-hidden="true">›</span>
+ <span className="yy-home-action-copy"><strong>{actions[id][0]}</strong><small>{actions[id][1]}</small></span>
  </button>)}</div>
  <div className="ux-section-heading"><h2>{c.extra}</h2><button type="button" onClick={()=>onNavigate('more')}>{c.more} ›</button></div>
  <div className="ux-feature-list"><PredictionRow lang={lang} onClick={()=>onNavigate('predictions')}/><SharedRow lang={lang} onClick={()=>onNavigate('shared')}/>{extras.filter(v=>v.id==='advent'||v.id==='games').map(v=><FeatureRow key={v.id} name={v.id} label={t[v.id]} description={t[v.sub]} onClick={()=>onNavigate(v.id)}/>)}</div>

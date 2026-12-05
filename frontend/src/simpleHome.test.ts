@@ -14,6 +14,7 @@ it('renders four direct actions and four secondary activities without duplicate 
  for(const lang of ['ru','uz','en'] as const){
   const html=renderToStaticMarkup(createElement(HomeGuide,{lang,snow:false,onNavigate:()=>{}}))
   expect(html.match(/data-action="/g)).toHaveLength(4)
+  expect(html).toContain('Qorça 2027');expect(html).toContain('qorcha-hero-mascot');expect(html).toContain('qorcha-lights')
   for(const id of homeActions){expect(html).toContain('data-action="'+id+'"');expect(html).toContain(homeActionCopy[lang][id][0])}
   expect(html.match(/class="ux-feature-row"/g)).toHaveLength(4)
   const more=renderToStaticMarkup(createElement(MoreMenu,{lang,onNavigate:()=>{}}))
