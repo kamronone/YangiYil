@@ -4,9 +4,10 @@ import type {Lang} from './i18n'
 import {api,ApiError} from './api'
 import {HolidayIcon} from './HolidayArt'
 import type {IconName} from './HolidayArt'
-import {queueKeys,queueTotal,chartHeight,chartTotal} from './adminModel'
+import {queueKeys,queueTotal,chartHeight,chartTotal,metricRatio} from './adminModel'
 type Counts={users:number;registrations_24h:number;users_with_sessions:number;groups:number;drawn_groups:number;wishes:number;capsules:number;available_capsules:number;advent_openings:number;opted_in:number;friend_trees?:number;friend_results?:number}
-type Overview={counts:Counts;notifications:Record<string,number>;database:string;notifications_enabled:boolean;generated_at:string}
+type QuizMetrics={quiz_completed:number;gift_votes:number;perfect_scores:number;completed_retries:number;improved_retries:number;average_score:number|null}
+type Overview={counts:Counts;quiz?:QuizMetrics;notifications:Record<string,number>;database:string;notifications_enabled:boolean;generated_at:string}
 type Day={day:string;total:number}
 const labels={
  ru:{title:'Админ-панель',refresh:'Обновить',registration:'Регистрации за 7 дней',notifications:'Очередь уведомлений',db:'База данных',ok:'Доступна',unknown:'Неизвестно',enabled:'Отправка включена',disabled:'Отправка выключена',updated:'Обновлено',loading:'Загрузка…',denied:'Доступ недоступен. Откройте Mini App заново для свежего входа.',error:'Не удалось загрузить статистику. Повторите.',back:'К аккаунту',people:'Аудитория',features:'Разделы',services:'Сервисы',total:'Всего',metrics:['Пользователи','Новые за 24 часа','С действующей сессией','Группы Санты','Жеребьёвки','Желания','Капсулы','Доступные капсулы','Открытые дни','Подписки на уведомления','Ёлки друзей','Результаты друзей'],statuses:['В очереди','Отправляются','Отправлены','Ошибка','Неизвестный результат','Пропущены']},
@@ -17,6 +18,7 @@ const keys:(keyof Counts)[]=['users','registrations_24h','users_with_sessions','
 const icons:IconName[]=['home','awards','cloud','santa','santa','tree','capsule','capsule','advent','cloud','tree','awards']
 export default function AdminPanel({lang,token,onBack}:{lang:Lang;token:string;onBack:()=>void}){
  const t=labels[lang]
+ const quizLabels={ru:{title:'Викторины и подарки',completed:'Завершённые викторины',gifts:'Голоса за подарки',perfect:'Результаты 10/10',retries:'Повторные попытки',improved:'Улучшили результат',average:'Средний лучший балл',perfectRate:'Доля 10/10',improvementRate:'Доля улучшений'},uz:{title:'Testlar va sovğalar',completed:'Yakunlangan testlar',gifts:'Sovğa ovozlari',perfect:'10/10 natijalar',retries:'Takroriy urinişlar',improved:'Yaxşilangan natijalar',average:'Oʻrtaça eng yaxşi ball',perfectRate:'10/10 uluşi',improvementRate:'Yaxşilaniş uluşi'},en:{title:'Quizzes and gifts',completed:'Completed quizzes',gifts:'Gift votes',perfect:'Perfect scores',retries:'Completed retries',improved:'Improved scores',average:'Average best score',perfectRate:'Perfect-score rate',improvementRate:'Retry improvement rate'}}[lang]
  const [data,setData]=useState<Overview|null>(null),[days,setDays]=useState<Day[]>([])
  const [busy,setBusy]=useState(true),[error,setError]=useState<''|'error'|'denied'>('')
  const live=useRef(false),pending=useRef(false)
@@ -39,6 +41,14 @@ export default function AdminPanel({lang,token,onBack}:{lang:Lang;token:string;o
  {data&&<><section className="panel dashboard-section"><h2>{t.people}</h2><div className="dashboard-metrics audience">{[0,1,2].map(metric)}</div></section>
  <section className="panel dashboard-section"><div className="dashboard-title"><h2>{t.registration}</h2><strong>{fmt(chartTotal(days))}</strong></div><div className="dashboard-chart" aria-label={t.registration}>{days.map(d=><div className="dashboard-day" key={d.day}><span>{fmt(d.total)}</span><div className="dashboard-bar-track"><div style={{height:chartHeight(d.total,peak)+'%'}}/></div><small>{d.day.slice(8,10)}.{d.day.slice(5,7)}</small></div>)}</div></section>
  <section className="panel dashboard-section"><h2>{t.features}</h2><div className="dashboard-metrics">{[10,11,3,4,5,6,7,8,9].map(metric)}</div></section>
+ {data.quiz&&<section className="panel dashboard-section"><h2>{quizLabels.title}</h2><div className="dashboard-metrics quiz-metrics">{[
+ [quizLabels.completed,fmt(data.quiz.quiz_completed)],
+ [quizLabels.gifts,fmt(data.quiz.gift_votes)],
+ [quizLabels.perfect,fmt(data.quiz.perfect_scores)],
+ [quizLabels.retries,fmt(data.quiz.completed_retries)],
+ [quizLabels.improved,fmt(data.quiz.improved_retries)],
+ [quizLabels.average,data.quiz.average_score===null?'—':fmt(data.quiz.average_score)+'/10']
+ ].map(([label,value])=><div className="dashboard-metric" key={label}><strong>{value}</strong><small>{label}</small></div>)}</div>{[[quizLabels.perfectRate,metricRatio(data.quiz.perfect_scores,data.quiz.quiz_completed)],[quizLabels.improvementRate,metricRatio(data.quiz.improved_retries,data.quiz.completed_retries)]].map(([label,value])=><div key={label} className="dashboard-ratio"><div><span>{label}</span><strong>{value===null?'—':value+'%'}</strong></div><div className="dashboard-ratio-track"><span style={{width:(value??0)+'%'}}/></div></div>)}</section>}
  <section className="panel dashboard-section"><h2>{t.services}</h2><div className="dashboard-service"><span><i className={data.database==='ok'?'healthy':'inactive'}/>{t.db}</span><strong>{data.database==='ok'?t.ok:t.unknown}</strong></div><div className="dashboard-service"><span><i className={data.notifications_enabled?'healthy':'inactive'}/>Telegram</span><strong>{data.notifications_enabled?t.enabled:t.disabled}</strong></div></section>
  <section className="panel dashboard-section"><div className="dashboard-title"><h2>{t.notifications}</h2><strong>{fmt(queueTotal(data.notifications))}</strong></div>{queueKeys.map((key,index)=><div key={key} className="dashboard-queue"><span><i className={'queue-'+key}/>{t.statuses[index]}</span><strong>{fmt(data.notifications[key]??0)}</strong></div>)}</section></>}
  <button className="dashboard-back" onClick={onBack}>{t.back}</button></>

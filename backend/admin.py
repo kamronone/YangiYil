@@ -47,10 +47,19 @@ def overview(user=Depends(require_admin),conn=Depends(connection)):
       (SELECT count(*) FROM passkeys) AS passkeys,
       (SELECT count(*) FROM friend_trees WHERE owner_user_id IS NOT NULL) AS friend_trees,
       (SELECT count(*) FROM friend_results WHERE participant_user_id IS NOT NULL) AS friend_results""").fetchone()
+    quiz=conn.execute("""SELECT
+      count(*) FILTER (WHERE r.gift_choice IS NULL) AS quiz_completed,
+      count(*) FILTER (WHERE r.gift_choice IS NOT NULL) AS gift_votes,
+      count(*) FILTER (WHERE r.gift_choice IS NULL AND greatest(r.score,coalesce(q.score,r.score))=10) AS perfect_scores,
+      count(*) FILTER (WHERE r.gift_choice IS NULL AND q.score IS NOT NULL) AS completed_retries,
+      count(*) FILTER (WHERE r.gift_choice IS NULL AND q.score>r.score) AS improved_retries,
+      round(avg(greatest(r.score,coalesce(q.score,r.score))) FILTER (WHERE r.gift_choice IS NULL),2)::float8 AS average_score
+      FROM friend_results r LEFT JOIN friend_quiz_retries q ON q.result_id=r.id
+      WHERE r.participant_user_id IS NOT NULL""").fetchone()
     rows=conn.execute("SELECT status,count(*) AS total FROM notification_outbox GROUP BY status").fetchall()
     notifications={k:0 for k in ("pending","sending","sent","failed","uncertain","skipped")}
     notifications.update({r["status"]:r["total"] for r in rows})
-    return {"counts":counts,"notifications":notifications,"database":"ok","notifications_enabled":os.environ.get("NOTIFICATIONS_ENABLED")=="true","generated_at":datetime.now(timezone.utc)}
+    return {"counts":counts,"quiz":quiz,"notifications":notifications,"database":"ok","notifications_enabled":os.environ.get("NOTIFICATIONS_ENABLED")=="true","generated_at":datetime.now(timezone.utc)}
 
 @router.get("/registrations")
 def registrations(user=Depends(require_admin),conn=Depends(connection)):
