@@ -55,7 +55,7 @@ export function normalizeGifts(values:string[]){return values.map(v=>v.trim()).f
 export function validGifts(values:string[]){const a=normalizeGifts(values);return a.length>=2&&a.length<=4&&a.every(v=>v.length<=60)&&new Set(a.map(v=>v.toLocaleLowerCase())).size===a.length}
 
 // These positions are keyed by the stable answer order, not by translated text.
-// Reuse the matching original raster stickers; the remaining 24 have their own art.
+// Reuse matching original raster stickers where available; premium rows override legacy tiles.
 const festiveAnswerArt=[
  [0, 'b:5',1,'c:6'],
  ['a:0','a:1','c:8',2],
@@ -63,7 +63,7 @@ const festiveAnswerArt=[
  [7,8,9,10],
  ['a:4','a:6',11,12],
  ['c:5',13,14,15],
- [16,17,18,19],
+ [16,'c:4',18,19],
  [20,'c:11',21,22],
  [23,'b:4','a:8','a:3'],
  ['c:10','c:9','c:8','c:11']
