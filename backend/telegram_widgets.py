@@ -265,11 +265,17 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
             logger.warning("Telegram native rejected: method=%s category=%s",method,category)
             if category != "permission":
                 # Explicit self-send, one standard link instead of the rejected native format.
+                chat_game = data.kind in ("tree","quiz","card","timer") and len(os.getenv("YANGIYIL_CHAT_RELAY_SECRET",""))>=32
+                if chat_game:
+                    from backend.chat_games import game_payload
+                    fallback_payload={"chat_id":row["telegram_id"],**game_payload(data.kind,data.lang)}
+                else:
+                    fallback_payload=standard_message(row["telegram_id"],bot,data)
                 fallback=httpx.post("https://api.telegram.org/bot"+token+"/sendMessage",
-                    json=standard_message(row["telegram_id"],bot,data),timeout=4,follow_redirects=False)
+                    json=fallback_payload,timeout=4,follow_redirects=False)
                 fallback_result=delivery_result(fallback)
                 if fallback_result["status"]=="sent":
-                    return {"status":"sent","format":"link"}
+                    return {"status":"sent","format":"chat_game" if chat_game else "link"}
                 return fallback_result
         if result["status"]!="sent":
             logger.warning("Telegram self-send: method=%s status=%s reason=%s",method,r.status_code,result.get("reason","unknown"))
