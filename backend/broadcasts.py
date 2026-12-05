@@ -5,7 +5,7 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from backend.auth import current_user, account_budget
+from backend.auth import current_user, account_budget, configured_bot_username
 from backend.admin import admin_budget
 from backend.db import connection
 from backend.security import reserve_auth
@@ -44,7 +44,7 @@ def summary(conn,campaign):
     return {**row,"counts":counts,"total":sum(counts.values())}
 
 def sending_enabled():
-    return os.getenv("VERCEL_ENV")=="production" and bool(os.getenv("TELEGRAM_BOT_TOKEN"))
+    return os.getenv("VERCEL_ENV")=="production" and bool(os.getenv("TELEGRAM_BOT_TOKEN")) and bool(configured_bot_username())
 
 @router.get("/admin/broadcasts")
 def campaigns(user=Depends(admin_budget),conn=Depends(connection)):
@@ -89,7 +89,7 @@ def send_batch(campaign:UUID,user=Depends(admin_budget),conn=Depends(connection)
             if not row: break
             recipient=conn.execute("""SELECT u.telegram_id,b.body FROM users u JOIN admin_broadcasts b ON b.id=%s
                 WHERE u.id=%s AND u.broadcast_opted_in_at IS NOT NULL AND u.broadcast_opted_in_at<=b.created_at""",(campaign,row["user_id"])).fetchone()
-            status=deliver(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],recipient["body"]+"\n\nYangiYil · "+ "Sozlamalar / Настройки: https://t.me/YangiYil202Bot?startapp") if recipient else "skipped"
+            status=deliver(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],recipient["body"]+"\n\nYangiYil · Sozlamalar / Настройки: https://t.me/"+configured_bot_username()+"?startapp") if recipient else "skipped"
             conn.execute("UPDATE admin_broadcast_recipients SET status=%s WHERE broadcast_id=%s AND user_id=%s AND status='sending'",(status,campaign,row["user_id"]))
             conn.commit()
             if status=="uncertain": break

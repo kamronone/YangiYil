@@ -47,3 +47,8 @@ def test_signature_must_be_hex():
     with pytest.raises(HTTPException) as err:
         verify_telegram(urlencode(fields),"test-token",1001)
     assert err.value.status_code==401
+
+@pytest.mark.parametrize("value,expected",[("example_123","example_123"),("Name","Name"),(None,None),("@example",None),("a"*33,None),("bad name",None),("<script>",None)])
+def test_verified_username_normalization(value,expected):
+    from backend.auth import safe_telegram_username
+    assert safe_telegram_username(value)==expected

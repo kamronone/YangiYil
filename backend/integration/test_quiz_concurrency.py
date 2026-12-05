@@ -84,6 +84,9 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":True})=={"enabled":True}
         assert client.get("/api/admin/users",headers=guest_headers).status_code==403
         assert client.get("/api/admin/broadcasts",headers=guest_headers).status_code==403
+        with psycopg.connect(DSN,autocommit=True) as db:
+            db.execute("UPDATE users SET telegram_username='ci_guest_1' WHERE id=%s",(accounts[1][0],))
+        assert len(request(client,"GET","/api/admin/users?q=%40ci_guest_1",owner_headers)["users"])==1
         directory=request(client,"GET","/api/admin/users",owner_headers)
         assert len(directory["users"])==N+1
         assert all("telegram_id" not in r for r in directory["users"])
@@ -96,6 +99,25 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert client.post("/api/admin/broadcasts/"+payload["id"]+"/send",headers=owner_headers).status_code==403
         assert request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":False})=={"enabled":False}
         assert request(client,"GET","/api/admin/broadcasts",owner_headers)["eligible"]==0
+        # Simulate Telegram delivery with an in-process stub; no external HTTP calls.
+        from backend import broadcasts
+        delivered=[]
+        with monkeypatch.context() as mock:
+            mock.setenv("VERCEL_ENV","production")
+            mock.setenv("TELEGRAM_BOT_TOKEN","ci-fake-token-never-sent")
+            mock.setenv("TELEGRAM_BOT_USERNAME","CIYangiYilBot")
+            mock.setattr(broadcasts,"deliver",lambda client,token,chat_id,text: delivered.append((chat_id,text)) or "sent")
+            skipped=request(client,"POST","/api/admin/broadcasts/"+payload["id"]+"/send",owner_headers)
+            assert skipped["counts"]["skipped"]==1 and delivered==[]
+            request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":True})
+            fresh={"id":str(uuid4()),"body":"CI fresh test","expected_recipients":1}
+            request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=fresh)
+            sent=request(client,"POST","/api/admin/broadcasts/"+fresh["id"]+"/send",owner_headers)
+            assert sent["counts"]["sent"]==1 and len(delivered)==1
+            assert request(client,"POST","/api/admin/broadcasts/"+fresh["id"]+"/send",owner_headers)["counts"]["sent"]==1
+            assert len(delivered)==1 and delivered[0][0]==9000000001
+            request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":False})
+        print("CI_BROADCAST_DELIVERY_OK mocked=true opt_out_skipped=true duplicates=0")
     print("CI_BROADCAST_PRIVACY_OK admin_only=true consent=true idempotent=true preview_send_blocked=true")
     print("CI_ACCOUNT_ISOLATION_OK unauthorized_mutations=blocked private_capsule=blocked admin_allowlist=verified stale_session=blocked")
     barrier = Barrier(N, timeout=45)
