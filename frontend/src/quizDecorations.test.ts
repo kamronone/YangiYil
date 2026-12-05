@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {quizDecorations,garlandPoint,treeApex} from './quizDecorations'
+import {quizDecorations,garlandPoint,treeApex,quizBaubleCell} from './quizDecorations'
 describe('progressive festive tree',()=>{
  it('keeps every previous ornament and garland segment when another answer is correct',()=>{
   for(const theme of ['classic','newyear'] as const)for(let score=0;score<10;score++){
@@ -29,4 +29,14 @@ describe('progressive festive tree',()=>{
    if(i>0)expect(s.from).toEqual(m.segments[i-1].to)
   })
  })
+})
+
+it('uses only individual raster baubles and preserves the palette for earned toys',()=>{
+ for(const theme of ['classic','newyear','gifts'] as const){
+  const cells=Array.from({length:9},(_,i)=>quizBaubleCell(i,theme))
+  expect(new Set(cells).size).toBe(3)
+  expect(cells.every(v=>Number.isInteger(v)&&v>=0&&v<=2)).toBe(true)
+  expect(quizBaubleCell(-1,theme)).toBe(cells[0])
+  expect(quizBaubleCell(NaN,theme)).toBe(cells[0])
+ }
 })

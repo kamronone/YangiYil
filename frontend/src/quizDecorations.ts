@@ -24,3 +24,11 @@ export function garlandPoint(s:GarlandSegment,t:number):TreePoint{
  const a=1-t
  return {x:a*a*s.from.x+2*a*t*s.control.x+t*t*s.to.x,y:a*a*s.from.y+2*a*t*s.control.y+t*t*s.to.y}
 }
+
+/** The first three cells of the published winter ornament atlas are individual baubles. */
+const baubleColors:Record<TreeTheme,readonly number[]>={classic:[2,0,1,0,2,1,2,0,1],newyear:[1,2,0,1,0,2,1,2,0],gifts:[0,2,1]}
+export function quizBaubleCell(index:number,theme:TreeTheme){
+ const palette=baubleColors[theme]
+ const safe=Number.isFinite(index)?Math.max(0,Math.floor(index)):0
+ return palette[safe%palette.length]
+}

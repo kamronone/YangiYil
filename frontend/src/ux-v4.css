@@ -237,3 +237,17 @@
 .friends-answer-art.friends-answer-premium-row-2{background-image:url('/quiz-premium/winter-row-2.webp');background-size:400% 100%}
 .friends-answer-art.friends-answer-premium-row-3{background-image:url('/quiz-premium/winter-row-3.webp');background-size:400% 100%}
 .friends-answer-art.friends-answer-premium-row-4{background-image:url('/quiz-premium/winter-row-4.webp');background-size:400% 100%}
+
+/* Reuse the already-cached raster ornament atlas; each toy stays on its earned hook. */
+.quiz-hanging-ornament.quiz-raster-bauble{width:13.2%;height:auto;aspect-ratio:1;display:block;transform:translate(-50%,0);transform-origin:50% 0;filter:drop-shadow(0 2px 3px #061b13bb)}
+.quiz-raster-bauble:before{content:'';position:absolute;left:50%;top:0;width:1px;height:13%;background:#fbe7af;transform:translateX(-50%);box-shadow:0 0 2px #ffcc69}
+.quiz-raster-bauble-art{position:absolute;left:0;right:0;top:8%;height:100%;display:block;background-image:url('/quiz-premium/winter-row-3.webp');background-repeat:no-repeat;background-size:400% 100%}
+.quiz-hanging-ornament.quiz-raster-bauble{animation:quiz-raster-drop .38s cubic-bezier(.2,.8,.3,1) both}
+@keyframes quiz-raster-drop{from{opacity:0;transform:translate(-50%,0) scale(.45)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.climb-tree.is-perfect{margin-top:36px}
+.guest-shell .climb-tree.is-perfect,.guest-shell .guest-finished .friends-scene:has(.quiz-apex-star){margin-top:36px}
+.climb-feedback,.guest-shell .climb-feedback{top:auto;bottom:3%;left:50%;transform:translateX(-50%);padding:5px 12px;border-radius:12px;line-height:1.2;font-size:12px;pointer-events:none;white-space:nowrap}
+.guest-shell .climb-choice-mark{flex-shrink:0}
+.guest-shell .climb-choices button strong{line-height:1.25}
+@media(prefers-reduced-motion:reduce){.quiz-hanging-ornament.quiz-raster-bauble{animation:none}}
+:root[data-motion=off] .quiz-hanging-ornament.quiz-raster-bauble{animation:none}
