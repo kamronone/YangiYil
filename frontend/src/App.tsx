@@ -1,6 +1,5 @@
 import {useState,useEffect,useRef,lazy,Suspense} from 'react'
 import ScreenBoundary from './ScreenBoundary'
-import GuestControls from './GuestControls'
 import {ScreenLoading} from './ScreenBoundary'
 import {friendLaunch} from './friendLaunch'
 import {commandPage} from './commandPage'
@@ -18,6 +17,7 @@ import {loadState,STORAGE_KEY} from './domain'
 import type {State} from './domain'
 const Games=lazy(()=>import('./Games'))
 const Friends=lazy(()=>import('./Friends'))
+const GuestControls=lazy(()=>import('./GuestControls'))
 const Cloud=lazy(()=>import('./Cloud'))
 const AdminPanel=lazy(()=>import('./AdminPanel'))
 const CloudWishTree=lazy(()=>import('./CloudWishTree'))
@@ -62,7 +62,7 @@ export default function App({session}:{session:TelegramSession}){
  function navigate(next:Page){if(next===page)return;clearInvites();setTrail(old=>[...old.slice(-7),page]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
  function selectTab(next:Page){clearInvites();setTrail([]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
  function change(patch:Partial<State>){setState(s=>({...s,...patch}))}
- if(guestOnly)return <div className="wrap app-shell guest-shell"><GuestControls lang={state.lang} onLanguage={lang=>change({lang})}/><main className="app-page page-friends guest-page"><ScreenBoundary lang={state.lang}><Suspense fallback={<ScreenLoading lang={state.lang}/>}><Friends key={incomingFriend} lang={state.lang} invite={incomingFriend} session={session} guestOnly onOwnTree={()=>{setIncomingFriend('');window.scrollTo({top:0,behavior:'auto'})}}/></Suspense></ScreenBoundary></main></div>
+ if(guestOnly)return <div className="wrap app-shell guest-shell"><ScreenBoundary lang={state.lang}><Suspense fallback={null}><GuestControls lang={state.lang} onLanguage={lang=>change({lang})}/></Suspense></ScreenBoundary><main className="app-page page-friends guest-page"><ScreenBoundary lang={state.lang}><Suspense fallback={<ScreenLoading lang={state.lang}/>}><Friends key={incomingFriend} lang={state.lang} invite={incomingFriend} session={session} guestOnly onOwnTree={()=>{setIncomingFriend('');window.scrollTo({top:0,behavior:'auto'})}}/></Suspense></ScreenBoundary></main></div>
  return <><div className={'wrap app-shell '+(page==='home'?'home-wrap':'')}><header className="app-header"><button className="brand brand-button" aria-label="YangiYil" onClick={()=>selectTab('home')}><BrandMark/><span className="brand-word">Yangi<span>Yil</span></span></button>{page==='home'?<span className="app-greeting">2027</span>:!nativeBack&&<button className="ux-back" onClick={goBack} aria-label={t('back')}>‹ <span>{t('back')}</span></button>}</header>
  <main key={page} className={'app-page page-'+page}><ScreenBoundary key={page} lang={state.lang} onBack={page==='home'?undefined:goBack}><Suspense fallback={<ScreenLoading lang={state.lang}/>}>
  {page==='home'&&<HomeGuide lang={state.lang} snow={preferences.snow} onNavigate={navigate}/>}

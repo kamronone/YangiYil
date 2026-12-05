@@ -1,7 +1,24 @@
 export class ApiError extends Error {
  constructor(public status:number){super('API '+status)}
 }
+// Share only in-flight identical reads, never completed responses or writes.
+// A mutation invalidates matching account reads so a subsequent refresh is fresh.
+const pendingReads=new Map<string,{token:string|undefined;promise:Promise<unknown>}>()
 export async function api<T>(path:string,token?:string,method='GET',body?:unknown,notifyExpired=true):Promise<T>{
+ if(!path.startsWith('/api/'))throw new Error('Invalid API path')
+ if(method!=='GET'||body!==undefined){
+  for(const [key,entry] of pendingReads)if(entry.token===token)pendingReads.delete(key)
+  return request<T>(path,token,method,body,notifyExpired)
+ }
+ const key=JSON.stringify([path,token??null,notifyExpired])
+ const existing=pendingReads.get(key)
+ if(existing)return existing.promise as Promise<T>
+ const promise=request<T>(path,token,method,body,notifyExpired)
+ const entry={token,promise}
+ pendingReads.set(key,entry)
+ try{return await promise}finally{if(pendingReads.get(key)===entry)pendingReads.delete(key)}
+}
+async function request<T>(path:string,token:string|undefined,method:string,body:unknown,notifyExpired:boolean):Promise<T>{
  if(!path.startsWith('/api/'))throw new Error('Invalid API path')
  const controller=new AbortController()
  const timeout=setTimeout(()=>controller.abort(),15000)
