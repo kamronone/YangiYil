@@ -37,3 +37,36 @@ jobs:
         run: |
           unset DATABASE_URL YANGIYIL_PREVIEW_DATABASE_URL TELEGRAM_BOT_TOKEN CRON_SECRET
           python3 -m pytest backend/tests -q
+
+  preview-deploy:
+    if: github.ref == 'refs/heads/develop' && vars.ENABLE_PREVIEW_DEPLOY == 'true'
+    needs: [frontend, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: preview-deploy
+    env:
+      VERCEL_ORG_ID: team_KBXG6C8GixP9CcRkUF3vab4P
+      VERCEL_PROJECT_ID: prj_uSIwAsRizEdZSVJwUOjo2HLXW11y
+      VERCEL_CLI_VERSION: '68.6.0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned Vercel CLI
+        run: npm install -g "vercel@$VERCEL_CLI_VERSION" --no-audit --no-fund
+      - name: Link preview environment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          test -n "$VERCEL_TOKEN" || { echo "Configure the preview-deploy environment secret VERCEL_TOKEN"; exit 1; }
+          vercel pull --yes --environment=preview
+      - name: Build preview
+        run: vercel build
+      - name: Publish preview only
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          url="$(vercel deploy --prebuilt)"
+          DEPLOYMENT_URL="$url" node --input-type=module -e 'const u=new URL(process.env.DEPLOYMENT_URL); if(u.protocol!=="https:"||u.origin!==process.env.DEPLOYMENT_URL||!u.hostname.endsWith(".vercel.app"))process.exit(1)'
+          printf '### Preview deployment\n\n%s\n' "$url" >> "$GITHUB_STEP_SUMMARY"
