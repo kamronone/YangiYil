@@ -5,6 +5,7 @@ import {api} from './api'
 import {themeTreeSrc} from './themeArt'
 import {themeQuestions,themeGuestQuestion,themeAnswerArtwork} from './friendThemes'
 import QuizTreeDecorations from './QuizTreeDecorations'
+import {unlockQuizSound,playQuizSound,quizSoundForAnswer} from './quizAudio'
 type Progress={answered:number;correct:number;feedback:boolean[];complete:boolean}
 const copy={
  ru:{invited:'приглашает на свою ёлку!',intro:'Угадайте 10 ответов друга и поднимитесь к звезде.',start:'Начать игру',name:'Ваше имя',question:'Вопрос',right:'Верно!',wrong:'Не угадали!',score:'Верно',next:'Далее',finish:'Посмотреть результат',error:'Не удалось сохранить ответ. Повторите.',retry:'Повторить',privacy:'Имя и итоговый балл видны участникам по ссылке.'},
@@ -23,7 +24,7 @@ export default function FriendClimb({lang,tree,token,nickname,onComplete,autoSta
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError(false);try{await fn()}catch{if(alive.current)setError(true)}finally{lock.current=false;if(alive.current)setBusy(false)}}
  async function start(){await run(async()=>{const p=await api<Progress>(base+'start',token,'POST',retry?{}:{nickname:name.trim(),replay_legacy:replayLegacy});if(!alive.current)return;setProgress(p);setShown(p.answered);if(p.complete)await onComplete()})}
  function next(p:Progress){setShown(p.answered);setPicked(null);if(p.complete)void run(onComplete)}
- async function answer(choice:number){if(!progress||progress.complete||progress.answered!==shown||lock.current||picked!==null)return;if(retryChoice.current!==null&&retryChoice.current!==choice)return;retryChoice.current=choice;setPicked(choice);await run(async()=>{try{const p=await api<Progress>(base+'answer',token,'POST',{question:shown,choice});if(!alive.current)return;retryChoice.current=null;setProgress(p);timer.current=window.setTimeout(()=>{if(alive.current)next(p)},850)}catch(e){if(alive.current)setPicked(null);throw e}})}
+ async function answer(choice:number){if(!progress||progress.complete||progress.answered!==shown||lock.current||picked!==null)return;if(retryChoice.current!==null&&retryChoice.current!==choice)return;retryChoice.current=choice;setPicked(choice);unlockQuizSound();await run(async()=>{try{const p=await api<Progress>(base+'answer',token,'POST',{question:shown,choice});if(!alive.current)return;retryChoice.current=null;setProgress(p);const sound=quizSoundForAnswer(p.feedback[shown],p.complete,p.correct);playQuizSound(sound);timer.current=window.setTimeout(()=>{if(alive.current)next(p)},sound==='victory'?1250:850)}catch(e){if(alive.current)setPicked(null);throw e}})}
  useEffect(()=>{if(autoStart&&name.trim())void start()},[autoStart])
  const score=progress?.correct??0,feedback=progress?.feedback[shown],current=q[shown]
  const playing=!!progress
