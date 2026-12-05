@@ -16,3 +16,27 @@ def test_perfect_retry(monkeypatch):
     assert "⭐" in msg and "10/10 (100%)" in msg
     assert "Uriniş: 2" in msg
     assert "Toʻğri javob:" not in msg
+
+def test_delivery_only_to_owner(monkeypatch):
+    from backend import friend_notifications as n
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "synthetic")
+    monkeypatch.setattr(n, "configured_bot_username", lambda: "")
+    calls = []
+    class Conn:
+        def execute(self, sql, params):
+            assert params == ("owner", "guest")
+            return self
+        def fetchone(self):
+            return {"telegram_id":123,"display_name":"Friend","telegram_username":"friend"}
+    monkeypatch.setattr(n,"deliver",lambda client,token,chat_id,text: calls.append((chat_id,text)) or "sent")
+    n.notify_completed(Conn(),"owner","guest","tree",[0]*10,[0]*10,1)
+    assert len(calls)==1 and calls[0][0]==123 and "10/10" in calls[0][1]
+    monkeypatch.setenv("VERCEL_ENV","preview")
+    n.notify_completed(None,"owner","guest","tree",[0]*10,[0]*10,1)
+    assert len(calls)==1
+
+def test_legacy_worker_only_notifies_gift_votes():
+    from backend.notification_worker import ENQUEUE
+    sql=next(s for s in ENQUEUE if "'friends'" in s)
+    assert "t.theme='gifts'" in sql
