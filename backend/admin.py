@@ -1,7 +1,7 @@
-"""Read-only aggregate admin endpoints. No personal content or identifiers."""
+"""Admin-only aggregates and minimal Telegram profile directory."""
 import os
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from backend.auth import current_user,recent_user
 from backend.db import connection
 from backend.security import reserve_auth
@@ -77,3 +77,13 @@ def registrations(user=Depends(admin_budget),conn=Depends(connection)):
       GROUP BY 1
     ) SELECT days.day,coalesce(totals.total,0) AS total FROM days LEFT JOIN totals USING(day) ORDER BY days.day""").fetchall()
     return {"days":rows}
+
+@router.get("/users")
+def users(q: str=Query("",max_length=100),offset: int=Query(0,ge=0,le=1000000),user=Depends(admin_budget),conn=Depends(connection)):
+    query=q.strip().removeprefix("@").lower()
+    rows=conn.execute("""SELECT id,display_name,telegram_username,created_at,
+        (broadcast_opted_in_at IS NOT NULL) AS subscribed
+        FROM users WHERE %s='' OR strpos(lower(coalesce(telegram_username,'')),%s)>0
+        OR strpos(lower(display_name),%s)>0
+        ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET %s""",(query,query,query,offset)).fetchall()
+    return {"users":rows[:25],"has_more":len(rows)>25}

@@ -17,3 +17,5 @@
 .dashboard-issues strong{color:var(--gold);font-variant-numeric:tabular-nums;flex:none}
 .dashboard-header button{min-height:40px}
 @media(max-width:360px){.dashboard-header h1{font-size:19px}.dashboard-header button{font-size:12px;padding:6px 9px}.dashboard-chart{gap:3px}}
+
+.dashboard-search{display:flex;gap:8px;align-items:center}.dashboard-search input{min-width:0;flex:1}.dashboard-search button{flex-shrink:0}.dashboard-user{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line,rgba(128,128,128,.2));padding:10px 0}.dashboard-user>div{min-width:0;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}.dashboard-user>div:last-child{text-align:right}.dashboard-message{border:1px solid var(--line,rgba(128,128,128,.25));border-radius:12px;padding:12px;overflow-wrap:anywhere}.dashboard-message p{white-space:pre-wrap}.dashboard-message button{width:100%}

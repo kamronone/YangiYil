@@ -24,7 +24,7 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert db.execute("SELECT current_database() AS db").fetchone()["db"] == "yy_ci"
         assert db.execute("SELECT count(*) AS n FROM information_schema.tables WHERE table_schema='public'").fetchone()["n"] == 0
         root = Path(__file__).resolve().parents[1] / "migrations"
-        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql"):
+        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql", "095_admin_broadcasts.sql"):
             db.execute((root / migration).read_text())
         accounts = []
         for i in range(N + 1):
@@ -77,6 +77,26 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert client.get("/api/admin/access",headers={"Authorization":"Bearer "+token}).status_code == 403
         assert len(request(client,"GET","/api/wishes",owner_headers)) == 2
         assert request(client,"GET",base,owner_headers)["is_owner"]
+    with TestClient(app) as client:
+        from uuid import uuid4
+        owner_headers, guest_headers = accounts[0][1], accounts[1][1]
+        assert request(client,"GET","/api/broadcast/preferences",guest_headers)=={"enabled":False}
+        assert request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":True})=={"enabled":True}
+        assert client.get("/api/admin/users",headers=guest_headers).status_code==403
+        assert client.get("/api/admin/broadcasts",headers=guest_headers).status_code==403
+        directory=request(client,"GET","/api/admin/users",owner_headers)
+        assert len(directory["users"])==N+1
+        assert all("telegram_id" not in r for r in directory["users"])
+        assert request(client,"GET","/api/admin/broadcasts",owner_headers)["eligible"]==1
+        payload={"id":str(uuid4()),"body":"CI test only","expected_recipients":1}
+        assert client.post("/api/admin/broadcasts",headers=guest_headers,json=payload).status_code==403
+        campaign=request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=payload)
+        assert campaign["counts"]["pending"]==1
+        assert request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=payload)==campaign
+        assert client.post("/api/admin/broadcasts/"+payload["id"]+"/send",headers=owner_headers).status_code==403
+        assert request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":False})=={"enabled":False}
+        assert request(client,"GET","/api/admin/broadcasts",owner_headers)["eligible"]==0
+    print("CI_BROADCAST_PRIVACY_OK admin_only=true consent=true idempotent=true preview_send_blocked=true")
     print("CI_ACCOUNT_ISOLATION_OK unauthorized_mutations=blocked private_capsule=blocked admin_allowlist=verified stale_session=blocked")
     barrier = Barrier(N, timeout=45)
 

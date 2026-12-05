@@ -46,6 +46,9 @@ def verify_telegram(raw: str, bot_token: str, now: int | None = None) -> dict:
     except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
         raise HTTPException(401, "Invalid Telegram authorization") from None
 
+def safe_telegram_username(value):
+    return value if isinstance(value,str) and re.fullmatch(r"[A-Za-z0-9_]{1,32}",value) else None
+
 def configured_bot_username() -> str:
     name=os.getenv("TELEGRAM_BOT_USERNAME","").removeprefix("@")
     return name if re.fullmatch(r"[A-Za-z0-9_]{2,29}bot",name,re.I) else ""
@@ -86,7 +89,7 @@ def telegram_login(data: TelegramLogin, conn=Depends(connection)):
     if replay is None:
         raise HTTPException(401,"Authorization already used; reopen Telegram")
     name = user["first_name"].strip()[:100] or "Telegram"
-    row = conn.execute("INSERT INTO users(telegram_id,display_name) VALUES (%s,%s) ON CONFLICT(telegram_id) DO UPDATE SET display_name=EXCLUDED.display_name RETURNING id", (user["id"],name)).fetchone()
+    row = conn.execute("INSERT INTO users(telegram_id,display_name,telegram_username) VALUES (%s,%s,%s) ON CONFLICT(telegram_id) DO UPDATE SET display_name=EXCLUDED.display_name,telegram_username=EXCLUDED.telegram_username RETURNING id", (user["id"],name,safe_telegram_username(user.get("username")))).fetchone()
     if avatars_enabled():
         conn.execute("UPDATE users SET telegram_photo_url=%s WHERE id=%s",(safe_photo_url(user.get("photo_url")),row["id"]))
     token = secrets.token_urlsafe(32)

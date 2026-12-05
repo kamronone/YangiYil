@@ -20,6 +20,8 @@ app.include_router(api_router)
 # Standalone Passkey login is not exposed in Telegram-only mode.
 app.include_router(notification_router)
 app.include_router(admin_router)
+from backend.broadcasts import router as broadcast_router
+app.include_router(broadcast_router)
 from backend.friends import router as friends_router
 app.include_router(friends_router)
 from backend.share_cards import router as share_router
