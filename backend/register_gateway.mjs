@@ -22,11 +22,11 @@ async function main(){
   console.log('GATEWAY_PROBE '+(auth?'authenticated':'unsigned')+' '+r.status)
  }
  await probe(false);await probe(true)
- await tg('setWebhook',{url,secret_token:secret,allowed_updates:['message'],drop_pending_updates:false,max_connections:10})
+ await tg('setWebhook',{url,secret_token:secret,allowed_updates:[...new Set([...(before.allowed_updates||[]),'message','callback_query'])],drop_pending_updates:false,max_connections:10})
  const after=await tg('getWebhookInfo')
- if(after.url!==url||!after.allowed_updates?.includes('message'))throw Error('Webhook readback mismatch')
+ if(after.url!==url||!after.allowed_updates?.includes('message')||!after.allowed_updates?.includes('callback_query'))throw Error('Webhook readback mismatch')
  console.log('WEBHOOK_VERIFIED @'+me.username+' pending='+after.pending_update_count)
- console.log('WEBHOOK_MODE private commands only')
+ console.log('WEBHOOK_MODE private commands and chat game callbacks')
  const menu=await tg('getChatMenuButton')
  let host=''
  try{if(menu.web_app?.url)host=new URL(menu.web_app.url).hostname}catch{}
