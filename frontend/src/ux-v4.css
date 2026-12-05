@@ -285,3 +285,5 @@
 .app-page .climb-choices button{min-width:0;overflow-wrap:anywhere}
 .climb-choices button strong,.climb-choices .friends-answer-label{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .climb-feedback,.guest-shell .climb-feedback{max-width:calc(100% - 16px);white-space:normal;text-align:center;overflow-wrap:anywhere}
+/* Seven final raster choices, 4 x 2 square atlas without embedded text. */
+.friends-answer-art.friends-answer-premium-final{background-image:url('/quiz-premium/winter-final.webp');background-size:400% 200%;border-radius:10px}

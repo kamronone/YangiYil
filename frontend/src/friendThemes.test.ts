@@ -27,7 +27,16 @@ it('maps the sixteen winter atlas choices to their own cells',()=>{
 it('reuses the classic music raster for the festive pop music answer',()=>{
  expect(themeAnswerArtwork('newyear',6,1)).toEqual(themeAnswerArtwork('classic',8,0))
 })
-it('keeps the remaining legacy illustrations limited to the explicit replacement backlog',()=>{
- const pending=Array.from({length:10},(_,q)=>Array.from({length:4},(_,i)=>({q,i,art:themeAnswerArtwork('newyear',q,i)}))).flat().filter(v=>v.art?.kind==='winter').map(({q,i})=>[q,i])
- expect(pending).toEqual([[5,1],[5,2],[5,3],[6,0],[6,2],[6,3],[8,0]])
+it('maps all seven final raster cells to their correct answer indices',()=>{
+ const pairs=[[5,1],[5,2],[5,3],[6,0],[6,2],[6,3],[8,0]]
+ pairs.forEach(([q,i],cell)=>expect(themeAnswerArtwork('newyear',q,i)).toEqual({kind:'premium-final',position:(cell%4/3*100)+'% '+(Math.floor(cell/4)*100)+'%'}))
+})
+it('uses raster artwork for every winter answer and preserves travel and health semantics',()=>{
+ for(let q=0;q<10;q++)for(let i=0;i<4;i++){
+  const art=themeAnswerArtwork('newyear',q,i)
+  expect(art).not.toBeNull()
+  expect(art?.kind).toMatch(/^(premium-|set-)/)
+ }
+ expect(themeAnswerArtwork('newyear',9,0)).toEqual(themeAnswerArtwork('classic',9,0))
+ expect(themeAnswerArtwork('newyear',9,2)).toEqual(themeAnswerArtwork('classic',9,2))
 })

@@ -54,29 +54,19 @@ export function themeGuestQuestion(theme:TreeTheme,lang:Lang,index:number){
 export function normalizeGifts(values:string[]){return values.map(v=>v.trim()).filter(Boolean)}
 export function validGifts(values:string[]){const a=normalizeGifts(values);return a.length>=2&&a.length<=4&&a.every(v=>v.length<=60)&&new Set(a.map(v=>v.toLocaleLowerCase())).size===a.length}
 
-// These positions are keyed by the stable answer order, not by translated text.
-// Reuse matching original raster stickers where available; premium rows override legacy tiles.
-const festiveAnswerArt=[
- [0, 'b:5',1,'c:6'],
- ['a:0','a:1','c:8',2],
- [3,4,5,6],
- [7,8,9,10],
- ['a:4','a:6',11,12],
- ['c:5',13,14,15],
- [16,'c:4',18,19],
- [20,'c:11',21,22],
- [23,'b:4','a:8','a:3'],
- ['c:10','c:9','c:8','c:11']
-] as const
+// Art is keyed by stable answer indices, never by translated text.
+const festiveFinalCells:Record<number,readonly (number|null)[]>={5:[null,0,1,2],6:[3,null,4,5],8:[6,null,null,null]}
+const festiveReused:Record<number,readonly (string|null)[]>={5:['c:5',null,null,null],6:[null,'c:4',null,null],8:[null,'b:4','a:8','a:3'],9:['c:8','c:9','c:10','c:11']}
 export function themeAnswerArtwork(theme:TreeTheme,question:number,choice:number){
  if(theme==='classic')return answerArtwork(question,choice)
- if(theme!=='newyear'||!Number.isInteger(question)||!Number.isInteger(choice)||choice<0||choice>3)return null
+ if(theme!=='newyear'||!Number.isInteger(question)||!Number.isInteger(choice)||choice<0||choice>3||question<0||question>9)return null
  const premium=question===0?['olivier','plov','mandarins','cake']:question===7?['wish','hug','call','fireworks']:null
  if(premium)return {kind:'premium-'+premium[choice],position:'50% 50%'}
  if(question>=1&&question<=4)return {kind:'premium-row-'+question,position:(choice/3*100)+'% 50%'}
- const tile=festiveAnswerArt[question]?.[choice]
- if(tile===undefined)return null
- if(typeof tile==='number')return {kind:'winter',position:((tile%4)/3*100)+'% '+(Math.floor(tile/4)/5*100)+'%'}
+ const cell=festiveFinalCells[question]?.[choice]
+ if(cell!=null)return {kind:'premium-final',position:(cell%4/3*100)+'% '+(Math.floor(cell/4)*100)+'%'}
+ const tile=festiveReused[question]?.[choice]
+ if(!tile)return null
  const [set,index]=tile.split(':')
  const n=Number(index)
  return {kind:'set-'+set,position:((n%4)/3*100)+'% '+(Math.floor(n/4)*50)+'%'}
