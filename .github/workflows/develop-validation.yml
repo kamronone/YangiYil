@@ -1,0 +1,39 @@
+name: Develop validation
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: yangiyil-develop-validation
+  cancel-in-progress: true
+jobs:
+  frontend:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install frontend dependencies
+        run: npm --prefix frontend install --no-audit --no-fund
+      - name: Frontend tests, image tests, TypeScript and Vite build
+        run: npm run build
+      - name: Telegram gateway tests
+        run: node --test bot-gateway/webhook.test.js
+  backend:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install backend dependencies
+        run: python3 -m pip install -r requirements.txt
+      - name: Backend tests without live credentials
+        run: |
+          unset DATABASE_URL YANGIYIL_PREVIEW_DATABASE_URL TELEGRAM_BOT_TOKEN CRON_SECRET
+          python3 -m pytest backend/tests -q
