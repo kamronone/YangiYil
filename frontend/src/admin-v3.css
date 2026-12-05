@@ -25,3 +25,5 @@
 .dashboard-broadcast-photo{display:block;width:100%;max-height:240px;object-fit:contain;border-radius:10px;margin:8px 0;background:var(--ui-field-bg)}.dashboard-broadcast-cta{display:block;text-align:center;border:1px solid var(--line);border-radius:9px;padding:9px;font-size:13px;overflow-wrap:anywhere;color:var(--gold)}
 
 .dashboard-broadcast-progress{display:grid;gap:5px;margin:12px 0}.dashboard-broadcast-progress progress{width:100%;height:8px;accent-color:var(--gold)}.dashboard-section input[type=datetime-local]{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+
+.dashboard-activity-scroll{overflow-x:auto;max-width:100%;padding-bottom:5px}.dashboard-activity-chart{display:grid;gap:6px;min-width:min-content}.dashboard-day-details summary{font-size:12px;color:var(--muted);cursor:pointer;padding:8px 0}.dashboard-section h3{margin:12px 0 4px;font-size:15px}.dashboard-activity-chart .dashboard-day{min-width:26px}

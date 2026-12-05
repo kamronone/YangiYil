@@ -307,4 +307,24 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert sorted([r["first"]] + ([r["second"]] if r["second"] is not None else []) for r in rows) == sorted(histories)
         retries = db.execute("SELECT count(*) AS n FROM friend_quiz_retries").fetchone()["n"]
         assert retries == N-1
+    # Aggregate only: daily ranges and unique users, with private content absent.
+    with psycopg.connect(DSN,autocommit=True) as db:
+        db.execute("UPDATE auth_rate_buckets SET hits=1 WHERE scope=%s",("admin:read:"+str(accounts[0][0]),))
+    with TestClient(app) as client:
+        assert client.get("/api/admin/analytics").status_code==401
+        assert client.get("/api/admin/analytics",headers=accounts[1][1]).status_code==403
+        assert client.get("/api/admin/analytics?days=8",headers=accounts[0][1]).status_code==422
+        a=request(client,"GET","/api/admin/analytics?days=7",accounts[0][1])
+        longer=request(client,"GET","/api/admin/analytics?days=30",accounts[0][1])
+        assert a["period"]==7 and len(a["activity"]["days"])==7 and len(longer["activity"]["days"])==30
+        assert a["activity"]["active_users"]==N+1 and a["activity"]["registered"]==N+1
+        assert a["activity"]["features"]=={"trees":1,"results":N,"wishes":3,"capsules":1,"groups":1}
+        assert a["activity"]["actions"]==N+6
+        assert sum(d["actions"] for d in a["activity"]["days"])==N+6
+        assert sum(d["registered"] for d in a["activity"]["days"])==N+1
+        assert a["audience"]["users"]==N+1 and a["delivery"]["sent"]>=3
+        assert a["campaigns"]["cancelled"]==1
+        serialized=str(a)
+        assert "CI wish" not in serialized and "CI guest" not in serialized and "telegram_id" not in serialized
+    print("CI_ADMIN_ANALYTICS_OK unique_users=true daily_ranges=true aggregate_only=true admin_only=true")
     print(f"CI_POSTGRES_CONCURRENCY_OK participants={N} first_attempts={N} retries={retries} answers={(N+retries)*10} duplicate_final=1")

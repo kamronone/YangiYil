@@ -1,5 +1,6 @@
 """Admin-only aggregates and minimal Telegram profile directory."""
 import os
+from typing import Literal
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from backend.auth import current_user,recent_user
@@ -87,3 +88,54 @@ def users(q: str=Query("",max_length=100),offset: int=Query(0,ge=0,le=1000000),u
         OR strpos(lower(display_name),%s)>0
         ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET %s""",(query,query,query,offset)).fetchall()
     return {"users":rows[:25],"has_more":len(rows)>25}
+
+
+@router.get("/analytics")
+def analytics(days:Literal["7","30"]="7",user=Depends(admin_budget),conn=Depends(connection)):
+    # Count existing saved actions, not page views, visits or online presence.
+    # No event logging, identity payloads, message content or answer data.
+    period=int(days)
+    activity=conn.execute("""WITH bounds AS (
+        SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date AS today
+    ), limits AS (
+        SELECT today,today-(%s-1) AS first_day,
+        ((today-(%s-1))::timestamp AT TIME ZONE 'Asia/Tashkent') AS start_at,
+        ((today+1)::timestamp AT TIME ZONE 'Asia/Tashkent') AS end_at FROM bounds
+    ), events AS (
+        SELECT owner_user_id AS uid,created_at,'trees' AS kind FROM friend_trees,limits
+        WHERE owner_user_id IS NOT NULL AND created_at>=start_at AND created_at<end_at
+        UNION ALL SELECT participant_user_id,created_at,'results' FROM friend_results,limits
+        WHERE participant_user_id IS NOT NULL AND created_at>=start_at AND created_at<end_at
+        UNION ALL SELECT user_id,created_at,'wishes' FROM wishes,limits WHERE created_at>=start_at AND created_at<end_at
+        UNION ALL SELECT user_id,created_at,'capsules' FROM capsules,limits WHERE created_at>=start_at AND created_at<end_at
+        UNION ALL SELECT owner_id,created_at,'groups' FROM santa_groups,limits WHERE created_at>=start_at AND created_at<end_at
+    ), daily AS (
+        SELECT (created_at AT TIME ZONE 'Asia/Tashkent')::date AS day,count(*) AS actions,count(DISTINCT uid) AS active
+        FROM events GROUP BY 1
+    ), registrations AS (
+        SELECT (created_at AT TIME ZONE 'Asia/Tashkent')::date AS day,count(*) AS registered
+        FROM users,limits WHERE created_at>=start_at AND created_at<end_at GROUP BY 1
+    ), calendar AS (
+        SELECT generate_series(first_day,today,interval '1 day')::date AS day FROM limits
+    ) SELECT
+        (SELECT count(DISTINCT uid) FROM events) AS active_users,
+        (SELECT count(*) FROM events) AS actions,
+        (SELECT coalesce(sum(registered),0)::bigint FROM registrations) AS registered,
+        (SELECT jsonb_build_object('trees',count(*) FILTER(WHERE kind='trees'),
+         'results',count(*) FILTER(WHERE kind='results'),'wishes',count(*) FILTER(WHERE kind='wishes'),
+         'capsules',count(*) FILTER(WHERE kind='capsules'),'groups',count(*) FILTER(WHERE kind='groups')) FROM events) AS features,
+        (SELECT jsonb_agg(jsonb_build_object('day',c.day,'active',coalesce(d.active,0),
+           'actions',coalesce(d.actions,0),'registered',coalesce(r.registered,0)) ORDER BY c.day)
+         FROM calendar c LEFT JOIN daily d USING(day) LEFT JOIN registrations r USING(day)) AS days""",(period,period)).fetchone()
+    audience=conn.execute("""SELECT count(*) AS users,
+        count(*) FILTER(WHERE broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL) AS eligible,
+        count(*) FILTER(WHERE broadcast_opted_out_at IS NOT NULL) AS opted_out FROM users""").fetchone()
+    campaigns=conn.execute("""SELECT count(*) AS total,
+        count(*) FILTER(WHERE cancelled_at IS NOT NULL) AS cancelled,
+        count(*) FILTER(WHERE scheduled_at IS NOT NULL AND cancelled_at IS NULL
+          AND EXISTS(SELECT 1 FROM admin_broadcast_recipients r WHERE r.broadcast_id=b.id AND r.status IN ('pending','sending'))) AS scheduled
+        FROM admin_broadcasts b""").fetchone()
+    delivery=dict.fromkeys(("pending","sending","sent","failed","uncertain","skipped"),0)
+    delivery.update({r["status"]:r["total"] for r in conn.execute("SELECT status,count(*) AS total FROM admin_broadcast_recipients GROUP BY status").fetchall()})
+    return {"period":period,"activity":activity,"audience":audience,"campaigns":campaigns,"delivery":delivery,
+        "generated_at":datetime.now(timezone.utc)}

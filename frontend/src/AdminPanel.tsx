@@ -1,5 +1,6 @@
 import './admin-v3.css'
 import AdminAudience from './AdminAudience'
+import AdminAnalytics from './AdminAnalytics'
 import {useEffect,useRef,useState} from 'react'
 import type {Lang} from './i18n'
 import {api,ApiError} from './api'
@@ -42,7 +43,7 @@ export default function AdminPanel({lang,token,onBack}:{lang:Lang;token:string;o
  {busy&&<p role="status" className="dashboard-loading">{t.loading}</p>}
  {error&&<section className="panel stack"><p className="error" role="alert">{t[error]}</p>{error==='error'&&<button onClick={()=>void refresh()}>{t.refresh}</button>}<button onClick={onBack}>{t.back}</button></section>}
  {data&&<><section className="panel dashboard-section"><h2>{t.people}</h2><div className="dashboard-metrics audience">{[0,1,2].map(metric)}</div><p className="dashboard-hint">{detail.session}</p></section>
- <AdminAudience lang={lang} token={token}/>
+ <AdminAnalytics lang={lang} token={token}/>
  <section className="panel dashboard-section"><div className="dashboard-title"><h2>{t.registration}</h2><strong>{days?fmt(chartTotal(days)):'—'}</strong></div>{days===null?<p className="dashboard-hint" role="status">{detail.partial}</p>:days.length===0?<p className="dashboard-hint">{detail.empty}</p>:<div className="dashboard-chart" aria-label={t.registration}>{days.map(d=><div className="dashboard-day" key={d.day}><span>{fmt(d.total)}</span><div className="dashboard-bar-track"><div style={{height:chartHeight(d.total,peak)+'%'}}/></div><small>{d.day.slice(8,10)}.{d.day.slice(5,7)}</small></div>)}</div>}</section>
  
  {data.quiz&&<section className="panel dashboard-section"><h2>{quizLabels.title}</h2><div className="dashboard-metrics quiz-metrics">{[
@@ -56,5 +57,6 @@ export default function AdminPanel({lang,token,onBack}:{lang:Lang;token:string;o
  <section className="panel dashboard-section"><h2>{t.features}</h2><div className="dashboard-metrics">{[10,11,3,4,5,6,7,8,9].map(metric)}</div></section>
  <section className="panel dashboard-section"><h2>{t.services}</h2><div className="dashboard-service"><span><i className={data.database==='ok'?'healthy':'inactive'}/>{t.db}</span><strong>{data.database==='ok'?t.ok:t.unknown}</strong></div><div className="dashboard-service"><span><i className={data.notifications_enabled?'healthy':'inactive'}/>Telegram</span><strong>{data.notifications_enabled?t.enabled:t.disabled}</strong></div><p className="dashboard-hint">{detail.notification}</p></section>
  <section className="panel dashboard-section"><div className="dashboard-title"><h2>{t.notifications}</h2><strong>{fmt(queueTotal(data.notifications))}</strong></div>{((data.notifications.failed??0)+(data.notifications.uncertain??0))>0&&<div className="dashboard-issues" role="status"><span>{detail.issues}</span><strong>{fmt((data.notifications.failed??0)+(data.notifications.uncertain??0))}</strong></div>}{queueKeys.map((key,index)=><div key={key} className="dashboard-queue"><span><i className={'queue-'+key}/>{t.statuses[index]}</span><strong>{fmt(data.notifications[key]??0)}</strong></div>)}</section></>}
+ {data&&<AdminAudience lang={lang} token={token}/>}
  <button className="dashboard-back" onClick={onBack}>{t.back}</button></>
 }
