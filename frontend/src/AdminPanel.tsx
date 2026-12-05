@@ -24,19 +24,19 @@ export default function AdminPanel({lang,token,onBack}:{lang:Lang;token:string;o
  const [data,setData]=useState<Overview|null>(null),[days,setDays]=useState<Day[]|null>(null)
  const detail={ru:{partial:'График регистраций недоступен. Остальная статистика загружена.',session:'Действующие сессии не означают, что пользователи сейчас онлайн.',notification:'Статус настройки, а не подтверждение доставки.',issues:'Проблемы доставки',empty:'Нет данных'},uz:{partial:'Roʻyxatdan oʻtiş grafigi mavjud emas. Qolgan statistika yuklandi.',session:'Amaldagi sessiyalar foydalanuvçilar onlayn ekanini bildirmaydi.',notification:'Sozlama holati, yetkazilganlik tasdiği emas.',issues:'Yetkaziş muammolari',empty:'Maʼlumot yoʻq'},en:{partial:'Registration chart unavailable. Other statistics loaded.',session:'Valid sessions do not mean users are online now.',notification:'Configuration status, not delivery confirmation.',issues:'Delivery issues',empty:'No data'}}[lang]
  const [busy,setBusy]=useState(true),[error,setError]=useState<''|'error'|'denied'>('')
- const live=useRef(false),pending=useRef(false)
+ const live=useRef(false),pending=useRef(false),denied=useRef(false)
  const fmt=(n:number|undefined)=>typeof n==='number'?n.toLocaleString(lang==='uz'?'uz-UZ':lang==='ru'?'ru-RU':'en-US'):'—'
  async function refresh(){
-  if(pending.current||!live.current)return
+  if(pending.current||!live.current||denied.current)return
   pending.current=true;setBusy(true);setError('')
   try{
    const [o,r]=await Promise.allSettled([api<Overview>('/api/admin/overview',token),api<{days:Day[]}>('/api/admin/registrations',token)])
    const state=adminLoadState(o,r,e=>e instanceof ApiError?e.status:undefined)
-   if(live.current){setData(state.overview);setDays(state.registrations?.days??null);setError(state.error)}
-  }catch(e){if(live.current){setData(null);setDays(null);setError(e instanceof ApiError&&(e.status===403||e.status===401)?'denied':'error')}}
+   if(live.current){denied.current=state.error==='denied';if(denied.current||state.overview){setData(state.overview);setDays(state.registrations?.days??null)}setError(state.error)}
+  }catch(e){if(live.current){denied.current=e instanceof ApiError&&(e.status===403||e.status===401);if(denied.current){setData(null);setDays(null)}setError(denied.current?'denied':'error')}}
   finally{pending.current=false;if(live.current)setBusy(false)}
  }
- useEffect(()=>{live.current=true;setData(null);setDays(null);const reload=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void refresh()};reload();const timer=window.setInterval(reload,60000);document.addEventListener('visibilitychange',reload);window.addEventListener('online',reload);return()=>{live.current=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',reload);window.removeEventListener('online',reload)}},[token])
+ useEffect(()=>{live.current=true;denied.current=false;setData(null);setDays(null);const reload=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void refresh()};reload();const timer=window.setInterval(reload,60000);document.addEventListener('visibilitychange',reload);window.addEventListener('online',reload);return()=>{live.current=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',reload);window.removeEventListener('online',reload)}},[token])
  const peak=Math.max(1,...(days??[]).map(d=>d.total))
  function metric(index:number){return <div className="dashboard-metric" key={keys[index]}><HolidayIcon name={icons[index]}/><strong>{fmt(data?.counts[keys[index]])}</strong><small>{t.metrics[index]}</small></div>}
  return <><div className="dashboard-header"><div><h1>{t.title}</h1>{data&&<small>{t.updated}: {new Date(data.generated_at).toLocaleString(lang,{timeZone:'Asia/Tashkent'})}</small>}</div></div>
