@@ -8,6 +8,7 @@ from backend.auth import digest, current_user, account_budget
 from backend.db import connection
 from backend.security import reserve_auth
 from backend.avatars import avatars_enabled,safe_photo_url
+from backend.friend_notifications import notify_completed
 
 router=APIRouter(prefix="/api/friends",dependencies=[Depends(account_budget)])
 Answer=Annotated[int,Field(strict=True,ge=0,le=3)]
@@ -131,6 +132,7 @@ def attempt(tree_id:UUID,data:Attempt,user=Depends(current_user),conn=Depends(co
     if avatars_enabled() and data.share_avatar:
         conn.execute("UPDATE friend_results SET share_avatar=true WHERE id=%s AND participant_user_id=%s",(row["id"],user))
     conn.commit()
+    notify_completed(conn,tree["owner_user_id"],user,tree_id,tree["answers"],data.answers,1)
     return row
 
 @router.post("/trees/{tree_id}/gift")
@@ -225,6 +227,8 @@ def game_answer(tree_id:UUID,data:GameAnswer,user=Depends(current_user),conn=Dep
             conn.execute("INSERT INTO friend_results(tree_id,attempt_id,nickname,score,participant_user_id) VALUES (%s,%s,%s,%s,%s)",(tree_id,progress["attempt_id"],progress["nickname"],result["correct"],user))
     conn.execute("UPDATE friend_game_progress SET guesses=%s::smallint[] WHERE tree_id=%s AND user_id=%s",(guesses,tree_id,user))
     conn.commit()
+    if result["complete"]:
+        notify_completed(conn,tree["owner_user_id"],user,tree_id,tree["answers"],guesses,1)
     return result
 
 def retry_result(conn,tree_id,user):
@@ -260,4 +264,6 @@ def retry_answer(tree_id:UUID,data:GameAnswer,user=Depends(current_user),conn=De
     result=game_snapshot(tree["answers"],guesses)
     conn.execute("UPDATE friend_quiz_retries SET guesses=%s::smallint[],score=%s WHERE result_id=%s",(guesses,result["correct"] if result["complete"] else None,first["id"]))
     conn.commit()
+    if result["complete"]:
+        notify_completed(conn,tree["owner_user_id"],user,tree_id,tree["answers"],guesses,2)
     return result
