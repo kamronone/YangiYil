@@ -95,6 +95,23 @@ def awards_summary(user=Depends(current_user),conn=Depends(connection)):
             ARRAY(SELECT day FROM advent_openings WHERE user_id=%s ORDER BY day) AS opened
     """,(user,user,user,user)).fetchone()
 
+@router.get("/awards/collection")
+def collection_summary(user=Depends(current_user),conn=Depends(connection)):
+    # Account-scoped counts only, no private content or other user identifiers.
+    return conn.execute("""
+        SELECT
+          (SELECT count(*) FROM wishes WHERE user_id=%s)::int AS wishes,
+          (SELECT count(*) FROM advent_openings WHERE user_id=%s)::int AS days,
+          (SELECT count(*) FROM friend_results r JOIN friend_trees t ON t.id=r.tree_id
+            WHERE r.participant_user_id=%s AND t.theme<>'gifts')::int AS quizzes,
+          COALESCE((SELECT max(GREATEST(r.score,COALESCE(q.score,r.score)))
+            FROM friend_results r JOIN friend_trees t ON t.id=r.tree_id
+            LEFT JOIN friend_quiz_retries q ON q.result_id=r.id
+            WHERE r.participant_user_id=%s AND t.theme<>'gifts'),0)::int AS best,
+          (SELECT count(*) FROM santa_members WHERE user_id=%s)::int AS santa,
+          (SELECT count(*) FROM capsules WHERE user_id=%s)::int AS capsules
+    """,(user,user,user,user,user,user)).fetchone()
+
 @router.get("/wishes")
 def wishes(user=Depends(current_user),conn=Depends(connection)):
     return conn.execute("SELECT id,body,created_at FROM wishes WHERE user_id=%s ORDER BY created_at DESC,id DESC LIMIT 200",(user,)).fetchall()
