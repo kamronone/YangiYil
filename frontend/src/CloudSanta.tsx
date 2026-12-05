@@ -31,7 +31,7 @@ export default function CloudSanta({lang,session,incomingInvite,legacy,onCount}:
   try{await action()}catch(e){if(active.current)setError(e instanceof ApiError?(e.status===409?'conflict':e.status===404||e.status===403?'missing':e.status===422?'invalid':'error'):'error')}
   finally{pending.current=false;if(active.current)setBusy(false)}
  }
- useEffect(()=>{active.current=true;const reload=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void run(refresh)};reload();document.addEventListener('visibilitychange',reload);window.addEventListener('online',reload);return()=>{active.current=false;document.removeEventListener('visibilitychange',reload);window.removeEventListener('online',reload)}},[token])
+ useEffect(()=>{active.current=true;const reload=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void run(refresh)};reload();const timer=window.setInterval(reload,60000);document.addEventListener('visibilitychange',reload);window.addEventListener('online',reload);return()=>{active.current=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',reload);window.removeEventListener('online',reload)}},[token])
  function create(e:FormEvent<HTMLFormElement>){
   e.preventDefault();const form=e.currentTarget,data=new FormData(form)
   const name=String(data.get('name')).trim(),budget=Number(data.get('budget'))
@@ -76,7 +76,6 @@ export default function CloudSanta({lang,session,incomingInvite,legacy,onCount}:
  {recipient?.groupId===g.id&&<div className="santa-recipient" role="status"><GiftReveal/><strong>{recipient.display_name}</strong><p>{recipient.wishlist||c.noWishlist}</p><button onClick={()=>setRecipient(null)}>{c.close}</button></div>}
  </section>})}
 
- <button className="cloud-wish-refresh" disabled={busy} onClick={()=>void run(refresh)}>{flow.refresh}</button>
  {busy&&<p role="status">{c.loading}</p>}{notice&&<p role="status">{notice==='saved'?t.saved:c.joined}</p>}{error&&<p className="error" role="alert">{c[error]}</p>}
  </>
 }
