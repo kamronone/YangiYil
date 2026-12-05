@@ -34,3 +34,14 @@ describe('in-flight reads',()=>{
 })
 
 it('invalidates reads begun during a write once the write finishes',async()=>{const write=deferred(),old=deferred();const fetch=vi.fn().mockReturnValueOnce(write.promise).mockReturnValueOnce(old.promise).mockResolvedValueOnce(response({n:2}));vi.stubGlobal('fetch',fetch);const w=api('/api/wishes','a','POST',{body:'new'});const a=api('/api/wishes','a');write.resolve(response({ok:true}));await w;expect(await api('/api/wishes','a')).toEqual({n:2});old.resolve(response({n:1}));await a;expect(fetch).toHaveBeenCalledTimes(3)})
+
+it('keeps in-flight screen reads coalesced while independent telemetry is sent',async()=>{
+ const read=deferred(),fetch=vi.fn().mockReturnValueOnce(read.promise).mockResolvedValueOnce(new Response(null,{status:204}))
+ vi.stubGlobal('fetch',fetch)
+ const first=api('/api/wishes','a')
+ await api('/api/activity/visit','a','POST',{section:'home'},false)
+ const second=api('/api/wishes','a')
+ expect(fetch).toHaveBeenCalledTimes(2)
+ read.resolve(response({n:1}))
+ expect(await first).toEqual({n:1});expect(await second).toEqual({n:1})
+})

@@ -26,8 +26,9 @@ export function useDailyActivity(page:string,token:string,start?:string){
    if(first)launch.current=true
    void api('/api/activity/visit',token,'POST',{section:page,...(first?{source:launchSource(start)}:{})},false).catch(()=>{if(account.current===token){seen.current.delete(key);if(first)launch.current=false}})
   }
-  record();const timer=window.setInterval(record,60000)
+  // Do not compete with the initial authenticated screen load.
+  const initial=window.setTimeout(record,1200);const timer=window.setInterval(record,60000)
   document.addEventListener('visibilitychange',record);window.addEventListener('online',record)
-  return()=>{alive=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',record);window.removeEventListener('online',record)}
+  return()=>{alive=false;window.clearTimeout(initial);window.clearInterval(timer);document.removeEventListener('visibilitychange',record);window.removeEventListener('online',record)}
  },[page,token,start])
 }

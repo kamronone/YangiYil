@@ -23,7 +23,7 @@ export function NavIcon({name}:{name:Tab}){
  return <svg className="ux-nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{name==='home'?<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>:name==='tree'?<><path d="m12 2 5 7h-3l5 6h-4l5 5H4l5-5H5l5-6H7z"/><path d="M12 20v2"/></>:name==='friends'?<><circle cx="9" cy="7" r="3"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m1 4a5 5 0 0 1 5 5v2"/></>:<><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></>}</svg>
 }
 const extras=[{id:'santa',sub:'santaSub'},{id:'advent',sub:'adventSub'},{id:'capsule',sub:'capsuleSub'},{id:'games',sub:'gamesSub'},{id:'awards',sub:'awardsSub'}] as const
-function FeatureRow({name,label,description,onClick}:{name:typeof extras[number]['id']|'settings';label:string;description:string;onClick:()=>void}){
+function FeatureRow({name,label,description,onClick}:{name:typeof extras[number]['id']|'settings'|'tree';label:string;description:string;onClick:()=>void}){
  return <button className="ux-feature-row" onClick={onClick}><HolidayIcon name={name}/><span className="ux-row-text"><strong>{label}</strong><small>{description}</small></span><span className="ux-chevron" aria-hidden="true">›</span></button>
 }
 function CardRow({lang,onClick}:{lang:Lang;onClick:()=>void}){

@@ -17,9 +17,9 @@ def test_daily_visit_is_bounded_and_idempotent():
     c=Conn()
     daily_visit(DailyVisit(section="friends",source="friend_invite"),"user",c)
     writes=[(sql,p) for sql,p in c.calls if "INSERT" in sql]
-    assert len(writes)==2
+    assert len(writes)==1
     assert all("ON CONFLICT DO NOTHING" in sql and p[1]=="user" for sql,p in writes)
-    assert writes[1][1][2]=="source:friend_invite"
+    assert writes[0][1][2]==["section:friends","source:friend_invite"]
     assert any("DELETE FROM daily_activity" in sql for sql,p in c.calls)
 def test_missing_migration_does_not_write():
     c=Conn(False)

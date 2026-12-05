@@ -40,11 +40,12 @@ export default function Postcards({lang,bot}:{lang:Lang;bot:string}){
   const start=1050-(lines.length-1)*size*.65;lines.forEach((line,i)=>c.fillText(line,540,start+i*size*1.3,880))
   if(sender)fit(sender,1280,36,selected.accent)
   fit('YangiYil 2027',1350,29,selected.accent)
-  canvas.current.toBlob(blob=>{if(!active||!blob)return;url=URL.createObjectURL(blob);setCard({url,file:new File([blob],'yangiyil-2027.png',{type:'image/png'})})},'image/png')
-  return()=>{active=false;if(url)URL.revokeObjectURL(url)}
+  // Paint the preview immediately, but encode only after the user stops typing.
+  const timer=window.setTimeout(()=>{if(active)canvas.current?.toBlob(blob=>{if(!active||!blob)return;url=URL.createObjectURL(blob);setCard({url,file:new File([blob],'yangiyil-2027.png',{type:'image/png'})})},'image/png')},250)
+  return()=>{active=false;window.clearTimeout(timer);if(url)URL.revokeObjectURL(url)}
  },[ready,art,selected,recipient,sender,greeting,t.greeting])
  const text=[recipient,t.greeting,greeting,sender].filter(Boolean).join('\n')
- const canShare=Boolean(card&&navigator.share&&navigator.canShare?.({files:[card.file]}))
+ const canShare=Boolean(card&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[card.file]}))
  async function share(){if(!card)return;try{await navigator.share({files:[card.file],text:text+'\n'+postcardLink(bot)})}catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setError(t.fail)}}
  return <section className="panel stack yy-postcards"><div className="ux-page-heading"><h1 className="ux-page-title">{t.title}</h1><p>{t.intro}</p></div><div className="yy-postcard-themes">{postcardThemes.map((v,i)=><button type="button" key={v.id} aria-pressed={theme===i} onClick={()=>setTheme(i)}><span style={{background:v.top}}/>{t.themes[i]}</button>)}</div><canvas ref={canvas} width={1080} height={1440} className="yy-postcard-preview" role="img" aria-label={t.preview}/><label>{t.to}<input value={to} maxLength={80} onChange={e=>setTo(e.target.value)}/></label><label>{t.message}<textarea rows={3} maxLength={360} value={message} placeholder={t.preset} onChange={e=>setMessage(e.target.value)}/></label><label>{t.from}<input value={from} maxLength={80} onChange={e=>setFrom(e.target.value)}/></label><StoryAction lang={lang} theme={theme===1?"newyear":theme===2?"gifts":"classic"} caption={text} link={postcardLink(bot)}/>{canShare&&<button type="button" className="primary" onClick={()=>void share()}>{t.send}</button>}{card?<a className="friends-share" href={card.url} download={card.file.name}>{t.save}</a>:<small role="status">{t.loading}</small>}<a className="friends-share" href={postcardShareUrl(bot,text)} target="_blank" rel="noopener noreferrer" onClick={e=>{const tg=telegram();if(tg?.openTelegramLink){e.preventDefault();tg.openTelegramLink(postcardShareUrl(bot,text))}}}>{t.text}</a>{error&&<p role="alert" className="error">{error}</p>}</section>
 }

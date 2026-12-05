@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 from backend.share_assets.generate_theme_trees import tree_art
 from functools import lru_cache
 from backend.auth import current_user, account_budget, configured_bot_username
-from backend.db import connection
+from backend.db import connection,sync_connection
 from backend.security import reserve_auth
 
 router=APIRouter(prefix="/api/share")
@@ -219,18 +219,14 @@ def photo(tid:UUID,lang:Literal["uz","ru","en"],expires:int,sig:str):
     token=os.getenv("TELEGRAM_BOT_TOKEN","")
     if os.getenv("VERCEL_ENV")!="production" or not valid_signature(token,tid,lang,expires,sig):
         raise HTTPException(404,"Card not found")
-    gen=connection()
-    conn=next(gen)
-    try:
+    with sync_connection() as conn:
         reserve_auth("share:photo",conn,240)
         row=conn.execute("""SELECT t.nickname,t.theme,(SELECT count(*) FROM friend_results r
             WHERE r.tree_id=t.id AND r.participant_user_id IS NOT NULL) AS count
             FROM friend_trees t WHERE t.id=%s AND t.owner_user_id IS NOT NULL""",(tid,)).fetchone()
         if not row: raise HTTPException(404,"Card not found")
         return Response(render_card(row["nickname"],lang,min(100,int(row["count"])),row.get("theme","classic")),media_type="image/jpeg")
-    finally:
-        gen.close()
-
+ 
 @router.post("/friends/{tid}/story",dependencies=[Depends(account_budget)])
 def story(tid:UUID,data:Prepare,user=Depends(current_user),conn=Depends(connection)):
     reserve_auth("share:story:"+str(user),conn,6)

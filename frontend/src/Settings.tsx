@@ -2,7 +2,8 @@ import type {Lang} from './i18n'
 import type {State} from './domain'
 import type {Preferences} from './preferences'
 import {achievements} from './preferences'
-import OrnamentCollection from './OrnamentCollection'
+import {lazy,Suspense} from 'react'
+const OrnamentCollection=lazy(()=>import('./OrnamentCollection'))
 import {HolidayIcon,SectionIntro,SectionHeading} from './HolidayArt'
 const copy={
 ru:{title:'Настройки',language:'Язык приложения',theme:'Оформление',dark:'Тёмная',light:'Светлая',system:'Системная',snow:'Праздничные анимации',profile:'Аккаунт',cloud:'Аккаунт',awards:'Достижения',demo:'Награды за ваши праздничные действия.',badges:['Первый Санта','Первое желание','Пять желаний','Первый день','Семь дней','Письмо в будущее']},
@@ -17,5 +18,5 @@ export default function Settings({lang,preferences,onChange,onLanguage,onCloud}:
 export function Awards({lang,state,standalone=false,token}:{lang:Lang;state:State;standalone?:boolean;token?:string}){
  const t=copy[lang],earned=achievements(state)
  const icons=['santa','awards','tree','advent','games','capsule'] as const
- return <>{standalone&&<SectionIntro name="awards" title={t.awards}/>}<section className="panel"><h2 className="awards-total">{earned.filter(Boolean).length}/6</h2><div className="achievement-progress" role="progressbar" aria-label={t.awards} aria-valuemin={0} aria-valuemax={6} aria-valuenow={earned.filter(Boolean).length}><span style={{width:earned.filter(Boolean).length/6*100+'%'}}/></div><p>{t.demo}</p><div className="achievement-grid">{earned.map((done,i)=><div key={i} className={'achievement '+(done?'earned':'unearned')}><HolidayIcon name={icons[i]}/><strong>{t.badges[i]}</strong><small>{done?'✓':'—'}</small></div>)}</div></section>{token&&<OrnamentCollection key={token} lang={lang} token={token}/>}</>
+ return <>{standalone&&<SectionIntro name="awards" title={t.awards}/>}<section className="panel"><h2 className="awards-total">{earned.filter(Boolean).length}/6</h2><div className="achievement-progress" role="progressbar" aria-label={t.awards} aria-valuemin={0} aria-valuemax={6} aria-valuenow={earned.filter(Boolean).length}><span style={{width:earned.filter(Boolean).length/6*100+'%'}}/></div><p>{t.demo}</p><div className="achievement-grid">{earned.map((done,i)=><div key={i} className={'achievement '+(done?'earned':'unearned')}><HolidayIcon name={icons[i]}/><strong>{t.badges[i]}</strong><small>{done?'✓':'—'}</small></div>)}</div></section>{token&&<Suspense fallback={null}><OrnamentCollection key={token} lang={lang} token={token}/></Suspense>}</>
 }

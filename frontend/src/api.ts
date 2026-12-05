@@ -6,6 +6,8 @@ export class ApiError extends Error {
 const pendingReads=new Map<string,{token:string|undefined;promise:Promise<unknown>}>()
 export async function api<T>(path:string,token?:string,method='GET',body?:unknown,notifyExpired=true):Promise<T>{
  if(!path.startsWith('/api/'))throw new Error('Invalid API path')
+ // Telemetry is independent of domain mutations and must not invalidate screen reads.
+ if(path==='/api/activity/visit'&&method==='POST')return request<T>(path,token,method,body,notifyExpired)
  if(method!=='GET'||body!==undefined){
   for(const [key,entry] of pendingReads)if(entry.token===token)pendingReads.delete(key)
   try{return await request<T>(path,token,method,body,notifyExpired)}finally{for(const [key,entry] of pendingReads)if(entry.token===token)pendingReads.delete(key)}

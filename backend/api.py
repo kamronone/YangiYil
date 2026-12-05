@@ -340,11 +340,10 @@ def daily_visit(data:DailyVisit,user=Depends(current_user),conn=Depends(connecti
     if not ready or not ready["ready"]:
         return
     today=tashkent_date()
-    conn.execute("""INSERT INTO daily_activity(day,user_id,kind) VALUES (%s,%s,%s)
-        ON CONFLICT DO NOTHING""",(today,user,"section:"+data.section))
-    if data.source:
-        conn.execute("""INSERT INTO daily_activity(day,user_id,kind) VALUES (%s,%s,%s)
-            ON CONFLICT DO NOTHING""",(today,user,"source:"+data.source))
+    kinds=["section:"+data.section]+(["source:"+data.source] if data.source else [])
+    conn.execute("""INSERT INTO daily_activity(day,user_id,kind)
+        SELECT %s,%s,kind FROM unnest(%s::text[]) AS kinds(kind)
+        ON CONFLICT DO NOTHING""",(today,user,kinds))
     # Retain at most the current and previous 29 dates during ongoing use.
     conn.execute("DELETE FROM daily_activity WHERE day<%s::date-29",(today,))
     conn.commit()
