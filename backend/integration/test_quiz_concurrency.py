@@ -12,7 +12,9 @@ from psycopg.rows import dict_row
 from backend.auth import digest
 from backend.main import app
 
-DSN = "postgresql://yy_ci:yy_ci_local_only@127.0.0.1:55432/yy_ci"
+CI_PORT = int(os.getenv("YANGIYIL_CI_POSTGRES_PORT","55432"))
+assert 1<=CI_PORT<=65535
+DSN = f"postgresql://yy_ci:yy_ci_local_only@127.0.0.1:{CI_PORT}/yy_ci"
 N = 12
 
 @pytest.mark.skipif(os.getenv("YANGIYIL_CI_INTEGRATION") != "1", reason="requires disposable CI PostgreSQL")
@@ -111,7 +113,15 @@ def test_concurrent_quiz_and_retry(monkeypatch):
             mock.setattr(broadcasts,"deliver",lambda client,token,chat_id,text: delivered.append((chat_id,text)) or "sent")
             assert request(client,"POST","/api/admin/broadcasts/test",owner_headers,json={"body":"self test","chat_id":9000000001})=={"status":"sent"}
             assert len(delivered)==1 and delivered[0][0]==9000000000 and "TEST" in delivered[0][1]
-            assert client.post("/api/admin/broadcasts/test",headers=owner_headers,json={"body":"second"}).status_code==429
+            second=client.post("/api/admin/broadcasts/test",headers=owner_headers,json={"body":"second"})
+            # Fixed-minute buckets allow a second request only across a minute boundary.
+            with psycopg.connect(DSN,autocommit=True) as db:
+                buckets=db.execute("SELECT bucket,hits FROM auth_rate_buckets WHERE scope=%s ORDER BY bucket",("admin:broadcast:test:"+str(accounts[0][0]),)).fetchall()
+            assert all(hits==1 for _,hits in buckets)
+            if second.status_code==200:
+                assert len(buckets)==2 and len(delivered)==2 and all(v[0]==9000000000 for v in delivered)
+            else:
+                assert second.status_code==429 and len(buckets)==1 and len(delivered)==1
             delivered.clear()
             skipped=request(client,"POST","/api/admin/broadcasts/"+payload["id"]+"/send",owner_headers)
             assert skipped["counts"]["skipped"]==1 and delivered==[]

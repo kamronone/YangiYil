@@ -53,7 +53,7 @@ jobs:
           POSTGRES_PASSWORD: yy_ci_local_only
           POSTGRES_DB: yy_ci
         ports:
-          - 55432:5432
+          - 5432
         options: >-
           --health-cmd "pg_isready -U yy_ci -d yy_ci"
           --health-interval 5s
@@ -71,6 +71,8 @@ jobs:
       - name: Install backend dependencies
         run: python3 -m pip install -r requirements.txt
       - name: Concurrent quiz and retry against disposable PostgreSQL
+        env:
+          YANGIYIL_CI_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
         run: python3 -m pytest backend/integration/test_quiz_concurrency.py -q -s
 
   dependency-audit:
