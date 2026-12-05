@@ -12,7 +12,8 @@ const melody=[
  [65,1],[65,1],[65,1.5],[65,.5],[65,1],[64,1],[64,1],[64,.5],[64,.5],
  [67,1],[67,1],[65,1],[62,1],[60,4],[0,2]
 ]
-const rate=22050,beat=60/116
+// Mono 16 kHz preserves the bell tones while reducing the optional download by 27%.
+const rate=16000,beat=60/116
 const samples=Math.ceil(melody.reduce((n,v)=>n+v[1],0)*beat*rate)
 const track=new Float32Array(samples)
 const frequency=n=>440*2**((n-69)/12)
@@ -40,5 +41,5 @@ for(const v of track)peak=Math.max(peak,Math.abs(v))
 if(peak<.05||samples<rate*10)throw Error('Invalid holiday audio')
 for(let i=0;i<samples;i++)wav.writeInt16LE(Math.round(track[i]/peak*23000),44+i*2)
 const dir=fileURLToPath(new URL('../public/audio/',import.meta.url))
-mkdirSync(dir,{recursive:true});writeFileSync(new URL('../public/audio/jingle-bells.wav',import.meta.url),wav)
-console.log('Jingle Bells PCM WAV: '+Math.round(samples/rate)+'s, '+wav.length+' bytes, peak '+peak.toFixed(3))
+mkdirSync(dir,{recursive:true});writeFileSync(new URL('../public/audio/jingle-bells-v2.wav',import.meta.url),wav)
+console.log('Jingle Bells PCM WAV v2: '+Math.round(samples/rate)+'s, '+wav.length+' bytes, peak '+peak.toFixed(3))

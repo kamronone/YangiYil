@@ -1,6 +1,7 @@
 import {useEffect,useState,lazy,Suspense} from 'react'
 import ScreenBoundary,{ScreenLoading} from './ScreenBoundary'
-const App=lazy(()=>import('./App'))
+const loadApp=()=>import('./App')
+const App=lazy(loadApp)
 import {api,ApiError,miniAppLink,telegram} from './api'
 import type {TelegramProfile,TelegramSession} from './api'
 const storage='yangiyil-telegram-session-v1'
@@ -29,7 +30,7 @@ export default function TelegramGate(){
  const [failed,setFailed]=useState(false),[retry,setRetry]=useState(0)
  const [bot,setBot]=useState('')
  useEffect(()=>{if(init)return;let live=true;api<{bot_username:string}>('/api/auth/config').then(v=>{if(live)setBot(v.bot_username)}).catch(()=>{});return()=>{live=false}},[init])
- useEffect(()=>{if(!init)return;let live=true;setFailed(false);login(init).then(s=>{if(live)setSession(s)}).catch(()=>{if(live)setFailed(true)});return()=>{live=false}},[init,retry])
+ useEffect(()=>{if(!init)return;let live=true;setFailed(false);void loadApp().catch(()=>{});login(init).then(s=>{if(live)setSession(s)}).catch(()=>{if(live)setFailed(true)});return()=>{live=false}},[init,retry])
  useEffect(()=>{function expired(){pending=null;try{sessionStorage.removeItem(storage)}catch{}setSession(null);setFailed(true)}window.addEventListener('yangiyil-session-expired',expired);return()=>window.removeEventListener('yangiyil-session-expired',expired)},[])
  if(session&&init)return <ScreenBoundary key={session.user_id} lang={lang}><Suspense fallback={<ScreenLoading lang={lang}/>}><App key={session.user_id} session={session}/></Suspense></ScreenBoundary>
  const url=miniAppLink(bot)
