@@ -1,0 +1,3 @@
+# Qorça 2027
+
+Public product name: Qorça (ASCII spelling: Qorcha). New snowman mark for the Mini App, favicon and entry screen. Keep the existing Telegram username @YangiYil202Bot, deployment origin, API paths, database schema, environment variable names, storage keys, HMAC namespaces and event names. The existing bot profile script now uses Qorça, but it is not executed by builds. Apply the verified profile explicitly after the release. Do not rename the bot username without a separate migration plan for old invitation links. Existing generated or previously sent images and Telegram messages are not retroactively changed.

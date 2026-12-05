@@ -21,9 +21,9 @@ async function establish(init:string):Promise<TelegramSession>{
 }
 function login(init:string){if(pending?.init===init)return pending.promise;const promise=establish(init).catch(e=>{pending=null;throw e});pending={init,promise};return promise}
 const messages={
- uz:{outside:'YangiYil faqat Telegram içida işlaydi.',loading:'Telegram orqali kirilmoqda…',error:'Kiriş imkoni boʻlmadi. Mini Appʼni qayta oçing.',retry:'Qayta uriniş',configError:'Bot havolasini yuklab boʻlmadi.',open:'Telegramda oçiş'},
- ru:{outside:'YangiYil работает только в Telegram.',loading:'Входим через Telegram…',error:'Не удалось войти. Откройте Mini App заново.',retry:'Повторить',configError:'Не удалось загрузить ссылку на бота.',open:'Открыть в Telegram'},
- en:{outside:'YangiYil is available only inside Telegram.',loading:'Signing in with Telegram…',error:'Unable to sign in. Reopen the Mini App.',retry:'Retry',configError:'Could not load the bot link.',open:'Open in Telegram'}
+ uz:{outside:'Qorça faqat Telegram içida işlaydi.',loading:'Telegram orqali kirilmoqda…',error:'Kiriş imkoni boʻlmadi. Mini Appʼni qayta oçing.',retry:'Qayta uriniş',configError:'Bot havolasini yuklab boʻlmadi.',open:'Telegramda oçiş'},
+ ru:{outside:'Qorça работает только в Telegram.',loading:'Входим через Telegram…',error:'Не удалось войти. Откройте Mini App заново.',retry:'Повторить',configError:'Не удалось загрузить ссылку на бота.',open:'Открыть в Telegram'},
+ en:{outside:'Qorça is available only inside Telegram.',loading:'Signing in with Telegram…',error:'Unable to sign in. Reopen the Mini App.',retry:'Retry',configError:'Could not load the bot link.',open:'Open in Telegram'}
 }
 export default function TelegramGate(){
  const lang=navigator.language.startsWith('ru')?'ru':navigator.language.startsWith('en')?'en':'uz',t=messages[lang]
@@ -36,5 +36,5 @@ export default function TelegramGate(){
  useEffect(()=>{function expired(){pending=null;try{sessionStorage.removeItem(storage)}catch{}setSession(null);setFailed(true)}window.addEventListener('yangiyil-session-expired',expired);return()=>window.removeEventListener('yangiyil-session-expired',expired)},[])
  if(session&&init)return <ScreenBoundary key={session.user_id} lang={lang}><Suspense fallback={<ScreenLoading lang={lang}/>}><App key={session.user_id} session={session}/></Suspense></ScreenBoundary>
  const url=miniAppLink(bot)
- return <main className="telegram-gate"><img src="/icon-192.png" width={88} height={88} alt=""/><h1>YangiYil 2027</h1><p role="status">{!init?t.outside:failed?t.error:t.loading}</p>{init&&<ActivityPrivacy lang={lang}/> }{!init&&url&&<a className="friends-share" href={url}>{t.open}</a>}{!init&&configFailed&&<p role="alert">{t.configError}</p>}{((init&&failed)||(!init&&configFailed))&&<button onClick={()=>setRetry(r=>r+1)}>{t.retry}</button>}</main>
+ return <main className="telegram-gate"><img src="/brand.svg" width={88} height={88} alt=""/><h1>Qorça 2027</h1><p role="status">{!init?t.outside:failed?t.error:t.loading}</p>{init&&<ActivityPrivacy lang={lang}/> }{!init&&url&&<a className="friends-share" href={url}>{t.open}</a>}{!init&&configFailed&&<p role="alert">{t.configError}</p>}{((init&&failed)||(!init&&configFailed))&&<button onClick={()=>setRetry(r=>r+1)}>{t.retry}</button>}</main>
 }

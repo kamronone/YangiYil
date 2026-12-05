@@ -39,9 +39,9 @@ export default function Postcards({lang,bot}:{lang:Lang;bot:string}){
   do{c.font=size+'px system-ui,sans-serif';lines=wrap(c,greeting,880);if(lines.length<=5||size<=26)break;size-=2}while(true)
   const start=1050-(lines.length-1)*size*.65;lines.forEach((line,i)=>c.fillText(line,540,start+i*size*1.3,880))
   if(sender)fit(sender,1280,36,selected.accent)
-  fit('YangiYil 2027',1350,29,selected.accent)
+  fit('Qorça 2027',1350,29,selected.accent)
   // Paint the preview immediately, but encode only after the user stops typing.
-  const timer=window.setTimeout(()=>{if(active)canvas.current?.toBlob(blob=>{if(!active||!blob)return;url=URL.createObjectURL(blob);setCard({url,file:new File([blob],'yangiyil-2027.png',{type:'image/png'})})},'image/png')},250)
+  const timer=window.setTimeout(()=>{if(active)canvas.current?.toBlob(blob=>{if(!active||!blob)return;url=URL.createObjectURL(blob);setCard({url,file:new File([blob],'qorcha-2027.png',{type:'image/png'})})},'image/png')},250)
   return()=>{active=false;window.clearTimeout(timer);if(url)URL.revokeObjectURL(url)}
  },[ready,art,selected,recipient,sender,greeting,t.greeting])
  const text=[recipient,t.greeting,greeting,sender].filter(Boolean).join('\n')

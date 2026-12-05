@@ -17,9 +17,9 @@ export default function CloudAdvent({lang,bot,token,legacy,onImported,onOpened}:
  const t=translations[lang],c=copy[lang]
  const ux={ru:{today:'Сегодня',open:'Открыть задание дня',again:'Посмотреть задание дня',month:'Декабрь 2026',done:'Открыто',available:'Доступно',locked:'Ещё рано',progress:'Ваш прогресс'},uz:{today:'Bugun',open:'Bugungi topşiriqni oçiş',again:'Bugungi topşiriqni koʻriş',month:'Dekabr 2026',done:'Oçilgan',available:'Mavjud',locked:'Hali erta',progress:'Natijangiz'},en:{today:'Today',open:'Open today’s challenge',again:'View today’s challenge',month:'December 2026',done:'Opened',available:'Available',locked:'Not yet',progress:'Your progress'}}[lang]
  const gifts={
-  ru:{title:'Подарки декабря',sub:'Открывайте по одному праздничному заданию каждый день.',streak:'Дней подряд открыто',waiting:'Подарков ждут',next:'Следующий подарок',dec:'декабря',open:'Открыть подарок дня',view:'Посмотреть подарок дня',share:'Отправить задание друзьям',invite:'Откройте свой подарок в YangiYil!',complete:'Все 31 подарка открыты!',past:'Открыть пропущенный подарок',shareError:'Не удалось открыть Telegram. Попробуйте ещё раз.'},
-  uz:{title:'Dekabr sovğalari',sub:'Har kuni yangi bayram topşiriğini oçing.',streak:'Ketma-ket oçilgan kunlar',waiting:'Kutilayotgan sovğalar',next:'Keyingi sovğa',dec:'dekabr',open:'Bugungi sovğani oçiş',view:'Bugungi sovğani koʻriş',share:'Topşiriqni doʻstlarga yuboriş',invite:'YangiYilʼda oʻz sovğangizni oçing!',complete:'Barça 31 sovğa oçildi!',past:'Oʻtkazib yuborilgan sovğani oçiş',shareError:'Telegramni oçib boʻlmadi. Qayta urining.'},
-  en:{title:'December gifts',sub:'Open one festive challenge every day.',streak:'Consecutive opened days',waiting:'Gifts waiting',next:'Next gift',dec:'December',open:'Open today’s gift',view:'View today’s gift',share:'Share challenge with friends',invite:'Open your own gift in YangiYil!',complete:'All 31 gifts opened!',past:'Open a missed gift',shareError:'Could not open Telegram. Try again.'}
+  ru:{title:'Подарки декабря',sub:'Открывайте по одному праздничному заданию каждый день.',streak:'Дней подряд открыто',waiting:'Подарков ждут',next:'Следующий подарок',dec:'декабря',open:'Открыть подарок дня',view:'Посмотреть подарок дня',share:'Отправить задание друзьям',invite:'Откройте свой подарок в Qorça!',complete:'Все 31 подарка открыты!',past:'Открыть пропущенный подарок',shareError:'Не удалось открыть Telegram. Попробуйте ещё раз.'},
+  uz:{title:'Dekabr sovğalari',sub:'Har kuni yangi bayram topşiriğini oçing.',streak:'Ketma-ket oçilgan kunlar',waiting:'Kutilayotgan sovğalar',next:'Keyingi sovğa',dec:'dekabr',open:'Bugungi sovğani oçiş',view:'Bugungi sovğani koʻriş',share:'Topşiriqni doʻstlarga yuboriş',invite:'Qorçaʼda oʻz sovğangizni oçing!',complete:'Barça 31 sovğa oçildi!',past:'Oʻtkazib yuborilgan sovğani oçiş',shareError:'Telegramni oçib boʻlmadi. Qayta urining.'},
+  en:{title:'December gifts',sub:'Open one festive challenge every day.',streak:'Consecutive opened days',waiting:'Gifts waiting',next:'Next gift',dec:'December',open:'Open today’s gift',view:'View today’s gift',share:'Share challenge with friends',invite:'Open your own gift in Qorça!',complete:'All 31 gifts opened!',past:'Open a missed gift',shareError:'Could not open Telegram. Try again.'}
  }[lang]
  const [shareError,setShareError]=useState(false)
  const [snapshot,setSnapshot]=useState<AdventSnapshot|null>(null)
@@ -68,7 +68,7 @@ export default function CloudAdvent({lang,bot,token,legacy,onImported,onOpened}:
   const task=taskForDay(lang,day)
   if(!task)return
   const link=miniAppLink(bot,'page_advent')||miniAppLink('YangiYil202Bot','page_advent')
-  const url='https://t.me/share/url?'+new URLSearchParams({url:link,text:'🎁 '+day+' '+gifts.dec+' · YangiYil 2027\n'+task+'\n'+gifts.invite})
+  const url='https://t.me/share/url?'+new URLSearchParams({url:link,text:'🎁 '+day+' '+gifts.dec+' · Qorça 2027\n'+task+'\n'+gifts.invite})
   setShareError(false)
   try{const tg=telegram();if(tg?.openTelegramLink)tg.openTelegramLink(url);else if(!window.open(url,'_blank','noopener,noreferrer')){/* noopener may return null even on success */}}catch{setShareError(true)}
  }

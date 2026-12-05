@@ -38,7 +38,7 @@ export default function FriendCard({lang,nickname,count,link,score,owner,theme='
    c.strokeStyle='#c7a466';c.lineWidth=3;c.beginPath();c.roundRect(28,28,1024,1384,42);c.stroke()
    for(let i=0;i<76;i++){c.fillStyle='rgba(255,248,221,'+(0.15+(i%5)*0.12)+')';c.beginPath();c.arc(48+(i*137)%984,48+(i*193)%1344,1+i%4,0,Math.PI*2);c.fill()}
    c.drawImage(brand,486,66,108,108)
-   fitted(c,'YangiYil 2027',212,940,44,'#f9d996')
+   fitted(c,'Qorça 2027',212,940,44,'#f9d996')
    fitted(c,nickname,310,920,68,'#fff8e7')
    fitted(c,text.headline,385,940,48,'#f9d996')
    const treeTop=resultMode?510:435,treeHeight=resultMode?730:820;const scale=Math.min(900/tree.width,treeHeight/tree.height);const w=tree.width*scale,h=tree.height*scale;const x=(1080-w)/2,y=treeTop+(treeHeight-h)/2;c.drawImage(tree,x,y,w,h)
@@ -67,7 +67,7 @@ export default function FriendCard({lang,nickname,count,link,score,owner,theme='
    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(v=>v?resolve(v):reject(Error('PNG failed')),'image/png'))
    const url=await dataUrl(blob)
    if(generation.current!==id)return
-   setCard({url,file:new File([blob],resultMode?'yangiyil-result.png':'yangiyil-friends.png',{type:'image/png'})})
+   setCard({url,file:new File([blob],resultMode?'qorcha-result.png':'qorcha-friends.png',{type:'image/png'})})
   }catch{if(generation.current===id)setError(t.fail)}finally{if(generation.current===id)setBusy(false)}
  }
  async function share(){
@@ -75,5 +75,5 @@ export default function FriendCard({lang,nickname,count,link,score,owner,theme='
   try{const data={files:[card.file],text:link?text.share+'\n'+link:t.local};if(navigator.canShare?.(data)&&navigator.share)await navigator.share(data);else setError(t.fail)}
   catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setError(t.fail)}
  }
- return <div className="friend-card-tool stack">{resultMode&&link&&<StoryAction lang={lang} theme={theme} score={score} caption={text.headline} link={link}/>} {!card?<button type="button" disabled={busy} onClick={()=>void create()}>{resultMode?action.create:t.create}</button>:<><img className="friend-card-preview" src={card.url} alt={nickname+' · YangiYil 2027'}/><div className="friend-card-actions"><a className="friends-share" href={card.url} download={card.file.name}>{t.save}</a>{onShareInvitation?<button className="primary" type="button" disabled={sharingInvitation} onClick={onShareInvitation}>{sharingInvitation?preparing:nativeLabel}</button>:navigator.canShare?.({files:[card.file]})&&<button type="button" onClick={()=>void share()}>{t.share}</button>}{!onShareInvitation&&link&&<a className="friend-card-link" href={friendTelegramShare(link,text.share)} target="_blank" rel="noopener noreferrer" onClick={e=>{const tg=telegram();if(tg?.openTelegramLink){e.preventDefault();tg.openTelegramLink(friendTelegramShare(link,text.share))}}}>{action.send}</a>}<button type="button" onClick={()=>setCard(null)}>{t.close}</button></div></>}{error&&<p role="alert" className="error">{error}</p>}</div>
+ return <div className="friend-card-tool stack">{resultMode&&link&&<StoryAction lang={lang} theme={theme} score={score} caption={text.headline} link={link}/>} {!card?<button type="button" disabled={busy} onClick={()=>void create()}>{resultMode?action.create:t.create}</button>:<><img className="friend-card-preview" src={card.url} alt={nickname+' · Qorça 2027'}/><div className="friend-card-actions"><a className="friends-share" href={card.url} download={card.file.name}>{t.save}</a>{onShareInvitation?<button className="primary" type="button" disabled={sharingInvitation} onClick={onShareInvitation}>{sharingInvitation?preparing:nativeLabel}</button>:navigator.canShare?.({files:[card.file]})&&<button type="button" onClick={()=>void share()}>{t.share}</button>}{!onShareInvitation&&link&&<a className="friend-card-link" href={friendTelegramShare(link,text.share)} target="_blank" rel="noopener noreferrer" onClick={e=>{const tg=telegram();if(tg?.openTelegramLink){e.preventDefault();tg.openTelegramLink(friendTelegramShare(link,text.share))}}}>{action.send}</a>}<button type="button" onClick={()=>setCard(null)}>{t.close}</button></div></>}{error&&<p role="alert" className="error">{error}</p>}</div>
 }

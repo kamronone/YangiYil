@@ -115,7 +115,7 @@ def valid_signature(token,tid,lang,expires,sig,now=None):
 def clean_name(value):
     # Single-line plain text, no markup, no direction controls.
     import unicodedata
-    return "".join(c for c in str(value) if not unicodedata.category(c).startswith("C")).strip()[:40] or "YangiYil"
+    return "".join(c for c in str(value) if not unicodedata.category(c).startswith("C")).strip()[:40] or "Qorça"
 
 def photo_result(bot,tid,name,lang,url,theme='classic'):
     heading,question,challenge,button,_=invitation_copy(lang,theme)
@@ -153,7 +153,7 @@ def render_card(name,lang,count,theme='classic'):
             size-=2; f,_=card_font(size)
         d.text((450,y),value,font=f,fill=color,anchor="mm")
     d.rounded_rectangle((276,57,624,116),radius=29,fill=panel,outline=frame,width=2)
-    text("YangiYil 2027",86,32,"#fff1cf")
+    text("Qorça 2027",86,32,"#fff1cf")
     _,unicode_ok=card_font(40)
     heading,question,challenge,button,people=invitation_copy(lang,theme)
     detail=({"uz":"1 ta sovğa","ru":"Один подарок","en":"One gift"} if theme=="gifts" else {"uz":"10 ta savol","ru":"10 вопросов","en":"10 questions"})[lang]
@@ -162,7 +162,7 @@ def render_card(name,lang,count,theme='classic'):
         text(question,232,42,accent)
         text(detail,281,28,muted)
     else:
-        text(clean_name(name) if clean_name(name).isascii() else "YangiYil",165,46,"#fffaf0")
+        text(clean_name(name) if clean_name(name).isascii() else "Qorcha",165,46,"#fffaf0")
         text("2027",232,42,accent)
         text("1" if theme=="gifts" else "10",281,28,muted)
     art_path=Path(__file__).parent/"share_assets"/"tree.webp"
@@ -181,7 +181,7 @@ def render_card(name,lang,count,theme='classic'):
         text(challenge,995,32,"#fff1cf",700)
         text(people+" · "+str(count),1035,26,muted)
     else:
-        text("YangiYil 2027",995,32,"#fff1cf")
+        text("Qorça 2027",995,32,"#fff1cf")
         text(str(count),1035,26,muted)
     out=io.BytesIO();img.save(out,"JPEG",quality=88,optimize=True)
     return out.getvalue()
@@ -264,7 +264,7 @@ def render_public_story(lang,theme,score=None):
             size-=2;f,_=card_font(size)
         d.text((540,y),value,font=f,fill=color,anchor="mm")
     greeting,quiz,result,cta=STORY_COPY[lang]
-    text("YangiYil 2027",260,48,accent)
+    text("Qorça 2027",260,48,accent)
     text(greeting if score is None else quiz,430,66,"#fffaf0")
     if score is None:
         text("2027",600,120,accent)

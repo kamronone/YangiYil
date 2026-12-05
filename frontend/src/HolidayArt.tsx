@@ -19,7 +19,7 @@ export function SectionIntro({name,title,description}:{name:CardName;title:strin
 export function SectionHeading({name,title,description}:{name:IconName;title:string;description?:string}){
  return <div className="ux-page-heading ux-icon-heading"><HolidayIcon name={name}/><div><h1 className="ux-page-title">{title}</h1>{description&&<p>{description}</p>}</div></div>
 }
-export function BrandMark(){return <img src="/icon-192.png" width="44" height="44" className="brand-mark" alt=""/>}
+export function BrandMark(){return <img src="/brand.svg" width="44" height="44" className="brand-mark" alt=""/>}
 
 export function Mascot({name,className=''}:{name:'santa'|'snowman';className?:string}){
  return <span aria-hidden="true" className={'mascot mascot-'+name+' '+className}/>

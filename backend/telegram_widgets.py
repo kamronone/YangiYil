@@ -195,12 +195,12 @@ def message_payload(chat_id,bot,data):
             if not local_live_media():
                 raise HTTPException(503,"Live photo not configured")
             media=("attach://video","attach://still")
-        return "sendLivePhoto",{"chat_id":chat_id,"live_photo":media[0],"photo":media[1],"caption":t["card"]+" · YangiYil 2027","reply_markup":markup}
+        return "sendLivePhoto",{"chat_id":chat_id,"live_photo":media[0],"photo":media[1],"caption":t["card"]+" · Qorça 2027","reply_markup":markup}
     if data.kind=="poll":
         q=QUESTIONS[data.lang][2]
         # Standard quiz first; avoid optional media and markup compatibility failures.
         return "sendPoll",{"chat_id":chat_id,"question":q[0],"options":[{"text":q[2]},{"text":q[1]},{"text":q[3]}],"type":"quiz","correct_option_ids":[1],"is_anonymous":True}
-    return "sendWidget",{"chat_id":chat_id,"html":widget_html(data.kind,data.lang),"caption":t[data.kind]+" · YangiYil 2027","allow_queries":False,"protect_content":True}
+    return "sendWidget",{"chat_id":chat_id,"html":widget_html(data.kind,data.lang),"caption":t[data.kind]+" · Qorça 2027","allow_queries":False,"protect_content":True}
 
 def definitive_rejection(response):
     # Only a well-formed explicit 400 failure can trigger a different, standard message.
@@ -231,7 +231,7 @@ def rejection_category(response):
 
 def standard_message(chat_id,bot,data):
     t=COPY[data.lang]
-    line=t["card" if data.kind=="live" else data.kind]+" · YangiYil 2027"
+    line=t["card" if data.kind=="live" else data.kind]+" · Qorça 2027"
     if data.kind=="timer":
         from datetime import datetime,timezone
         remaining=max(0,int((datetime(2026,12,31,19,tzinfo=timezone.utc)-datetime.now(timezone.utc)).total_seconds()))

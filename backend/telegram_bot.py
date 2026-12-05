@@ -1,4 +1,4 @@
-"""Opt-in Telegram webhook for YangiYil Friends. No outgoing calls during setup."""
+"""Opt-in Telegram webhook for Qorça Friends. No outgoing calls during setup."""
 import hmac
 import os
 import re
@@ -11,9 +11,9 @@ router=APIRouter(prefix="/api/bot")
 BOT_NAME=re.compile(r"[A-Za-z0-9_]{2,29}bot",re.I)
 SECRET=re.compile(r"[A-Za-z0-9_-]{32,256}")
 COPY={
- "uz":("YangiYil 2027! Doʻstlaringiz bilan bayramni kutib oling.","Ilovani oçiş","arçasiga taklif qiladi! Siz uni qançalik yaxşi bilasiz?","Testni boşlaş"),
- "ru":("YangiYil 2027! Встречайте праздник вместе с друзьями.","Открыть приложение","приглашает на свою ёлку! Насколько хорошо вы знаете друг друга?","Пройти тест"),
- "en":("YangiYil 2027! Celebrate with your friends.","Open app","invites you to their tree! How well do you know them?","Take the quiz")
+ "uz":("Qorça 2027! Doʻstlaringiz bilan bayramni kutib oling.","Ilovani oçiş","arçasiga taklif qiladi! Siz uni qançalik yaxşi bilasiz?","Testni boşlaş"),
+ "ru":("Qorça 2027! Встречайте праздник вместе с друзьями.","Открыть приложение","приглашает на свою ёлку! Насколько хорошо вы знаете друг друга?","Пройти тест"),
+ "en":("Qorça 2027! Celebrate with your friends.","Open app","invites you to their tree! How well do you know them?","Take the quiz")
 }
 def tree_id(value):
     if not isinstance(value,str) or not value.startswith("friends_"): return None
@@ -46,13 +46,13 @@ def deep_link(bot,tid=None):
 def invitation(bot,origin,tid,nickname,lang):
     _,_,suffix,button=COPY[lang]
     link=deep_link(bot,tid)
-    title=nickname+" · YangiYil"
+    title=nickname+" · Qorça"
     return {"type":"article","id":str(tid),"title":title,"description":suffix,
         "thumbnail_url":origin+"/icon-192.png","thumbnail_width":192,"thumbnail_height":192,
         "input_message_content":{"message_text":nickname+" "+suffix,"link_preview_options":{"is_disabled":True}},
         "reply_markup":{"inline_keyboard":[[{"text":button,"url":link,"style":"success"}]]}}
 COMMANDS={
-    "start":("YangiYilʼni işga tuşiriş","Открыть YangiYil","home"),
+    "start":("Qorçaʼni işga tuşiriş","Открыть Qorça","home"),
     "archa":("Tilaklar arçasini bezaş","Украсить ёлку желаний","tree"),
     "dostlar":("Doʻstlar arçasi","Ёлка друзей","friends"),
     "santa":("Maxfiy Qorbobo","Тайный Санта","santa"),
@@ -82,7 +82,7 @@ def start_reply(message,bot):
     tid=tree_id(parts[1]) if command=="start" and len(parts)>1 else None
     link=deep_link(bot,tid) if command in ("start","help") else deep_link(bot)+"=page_"+page
     if command=="help":
-        welcome="YangiYil buyruqlari:" if lang=="uz" else "Команды YangiYil:"
+        welcome="Qorça buyruqlari:" if lang=="uz" else "Команды Qorça:"
         welcome+="\n"+"\n".join("/"+key+" - "+(v[0] if lang=="uz" else v[1]) for key,v in COMMANDS.items())
     elif command!="start":
         welcome=uz if lang=="uz" else ru

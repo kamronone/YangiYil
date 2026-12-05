@@ -1,7 +1,7 @@
 import { timingSafeEqual, createHmac } from 'node:crypto'
 const bot='YangiYil202Bot'
 const commands={
- start:['YangiYil 2027! Doʻstlaringiz bilan bayramni kutib oling.','home'],
+ start:['Qorça 2027! Doʻstlaringiz bilan bayramni kutib oling.','home'],
  archa:['Tilaklar arçasini bezaş','tree'],
  dostlar:['Doʻstlar arçasi','friends'],
  santa:['Maxfiy Qorbobo','santa'],
@@ -24,7 +24,7 @@ export function reply(update){
  let param=page==='home'?'':'page_'+page
  if(match[1]==='start'&&/^friends_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(arg||''))param=arg
  const url='https://t.me/'+bot+'?startapp'+(param?'='+param:'')
- const text=match[1]==='help'?'YangiYil buyruqlari:\n'+Object.entries(commands).map(([k,v])=>'/'+k+' - '+v[0]).join('\n'):label
+ const text=match[1]==='help'?'Qorça buyruqlari:\n'+Object.entries(commands).map(([k,v])=>'/'+k+' - '+v[0]).join('\n'):label
  const ru=typeof m.from?.language_code==='string'&&m.from.language_code.split('-')[0]==='ru'
  const rows=[[{text:ru?'🎄 Открыть приложение':'🎄 Ilovani oçiş',url,style:'success'}]]
  if(match[1]==='start'&&!arg){

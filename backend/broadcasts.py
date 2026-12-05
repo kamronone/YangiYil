@@ -156,11 +156,11 @@ class TestMessage(MessageContent):
     pass
 
 def broadcast_text(body):
-    return body+"\n\nYangiYil · Sozlamalar / Настройки: https://t.me/"+configured_bot_username()+"?startapp"
+    return body+"\n\nQorça · Sozlamalar / Настройки: https://t.me/"+configured_bot_username()+"?startapp"
 
 def rich_blocks(body,photo,button,custom,test,style):
     url="https://t.me/"+configured_bot_username()+"?startapp"
-    blocks=[{"type":"heading","size":2,"text":"🧪 TEST · YangiYil" if test else "🎄 YangiYil 2027"}]
+    blocks=[{"type":"heading","size":2,"text":"🧪 TEST · Qorça" if test else "🎄 Qorça 2027"}]
     if photo or custom:
         blocks.append({"type":"photo","photo":{"type":"photo","media":"attach://photo" if custom else "https://yangiyil-preview.vercel.app/api/share/broadcast-art/"+photo}})
     blocks.append({"type":"paragraph","text":body})
@@ -169,11 +169,11 @@ def rich_blocks(body,photo,button,custom,test,style):
         item={"text":button,"url":url}
         if style!="default": item["style"]=style
         blocks.append({"type":"buttons","align":"center","buttons":[item]})
-    blocks.append({"type":"footer","text":{"type":"url","text":"YangiYil · Sozlamalar / Настройки","url":url}})
+    blocks.append({"type":"footer","text":{"type":"url","text":"Qorça · Sozlamalar / Настройки","url":url}})
     return blocks
 
 def deliver_content(client,token,chat_id,body,photo=None,button=None,test=False,custom=None,rich=False,button_style="default"):
-    text=("🧪 TEST · YangiYil\n\n" if test else "")+broadcast_text(body)
+    text=("🧪 TEST · Qorça\n\n" if test else "")+broadcast_text(body)
     if not photo and not button and not custom and not rich:
         return deliver(client,token,chat_id,text)
     # No arbitrary external URLs, file paths or parse_mode.
