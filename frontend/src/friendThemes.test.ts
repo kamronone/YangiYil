@@ -23,3 +23,11 @@ it('maps all eight premium raster illustrations to their correct answer indices'
 it('maps the sixteen winter atlas choices to their own cells',()=>{
  for(let q=1;q<=4;q++)for(let i=0;i<4;i++)expect(themeAnswerArtwork('newyear',q,i)).toEqual({kind:'premium-row-'+q,position:(i/3*100)+'% 50%'})
 })
+
+it('reuses the classic music raster for the festive pop music answer',()=>{
+ expect(themeAnswerArtwork('newyear',6,1)).toEqual(themeAnswerArtwork('classic',8,0))
+})
+it('keeps the remaining legacy illustrations limited to the explicit replacement backlog',()=>{
+ const pending=Array.from({length:10},(_,q)=>Array.from({length:4},(_,i)=>({q,i,art:themeAnswerArtwork('newyear',q,i)}))).flat().filter(v=>v.art?.kind==='winter').map(({q,i})=>[q,i])
+ expect(pending).toEqual([[5,1],[5,2],[5,3],[6,0],[6,2],[6,3],[8,0]])
+})
