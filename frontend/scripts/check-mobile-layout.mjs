@@ -124,5 +124,6 @@ try{
  if(ws)ws.close()
  if(chrome){chrome.kill();await new Promise(r=>{if(chrome.exitCode!==null)return r();chrome.once('exit',r);setTimeout(r,2000).unref()})}
  server.closeAllConnections();await new Promise(r=>server.close(r))
- await rm(root,{recursive:true,force:true})
+ // Chromium subprocesses may briefly retain files after the parent exits.
+ await rm(root,{recursive:true,force:true,maxRetries:8,retryDelay:200})
 }
