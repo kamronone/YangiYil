@@ -40,9 +40,10 @@ export default function CloudWishTree({lang,token,legacy,onImported,onCount}:{la
   const refresh=()=>{if(!disposed&&document.visibilityState==='visible'&&navigator.onLine)void run(fetchTree)}
   const connection=()=>{setOnline(navigator.onLine);if(navigator.onLine)refresh()}
   refresh()
+  const timer=window.setInterval(refresh,60000)
   document.addEventListener('visibilitychange',refresh)
   window.addEventListener('online',connection);window.addEventListener('offline',connection)
-  return()=>{disposed=true;active.current=false;document.removeEventListener('visibilitychange',refresh);window.removeEventListener('online',connection);window.removeEventListener('offline',connection)}
+  return()=>{disposed=true;active.current=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('online',connection);window.removeEventListener('offline',connection)}
  },[token])
  useEffect(()=>{const d=dialog.current;if(!d)return;if(selected&&!d.open)d.showModal();else if(!selected&&d.open)d.close()},[selected])
  function add(e:FormEvent<HTMLFormElement>){
@@ -87,7 +88,6 @@ export default function CloudWishTree({lang,token,legacy,onImported,onCount}:{la
   {board.pageCount>1&&<div className="wish-pagination"><button type="button" disabled={board.page===0} aria-label={t.newerWishes} onClick={()=>{setFresh('');setPage(board.page-1)}}>‹</button><span aria-live="polite">{board.page+1}/{board.pageCount} · {t.wishes}: {items?.length??0}</span><button type="button" disabled={board.page===board.pageCount-1} aria-label={t.olderWishes} onClick={()=>{setFresh('');setPage(board.page+1)}}>›</button></div>}
   {items!==null&&<p className="wish-tree-hint">{t[items.length?'tapOrnament':'firstOrnament']}</p>}
   <form className="stack ux-wish-form" onSubmit={add}><label>{t.wish}<input name="wish" placeholder={ux.placeholder} maxLength={200} required value={draft} disabled={busy} onChange={e=>{setDraft(e.target.value);if(request.current?.body!==e.target.value.trim())request.current=null}}/></label><button className="primary" disabled={busy||!online||items===null||!draft.trim()}>{ux.add}</button></form>{fresh&&<p className="ux-success" role="status">✓ {ux.saved}</p>}
-  {error&&<button className="cloud-wish-refresh" type="button" disabled={busy||!online} onClick={()=>void run(fetchTree)}>{c.retry}</button>}
   {busy&&<p className="wish-tree-hint" role="status">{c.loading}</p>}{!online&&<p className="error" role="status">{c.offline}</p>}{error&&<p className="error" role="alert">{c[error]}</p>}
  </section>
  {items&&items.length>0&&<details className="panel ux-disclosure" onToggle={e=>setListOpen(e.currentTarget.open)}><summary>{ux.list} · {items.length}</summary>{listOpen&&<div className="ux-wish-list">{items.map(w=><button key={w.id} onClick={()=>setSelected(w)}><img src={ornamentSrc(w.id)} alt="" width={26} height={32} loading="lazy" decoding="async"/><span>{w.body}</span><span aria-hidden="true">›</span></button>)}</div>}</details>}
