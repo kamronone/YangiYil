@@ -29,3 +29,8 @@
 .dashboard-activity-scroll{overflow-x:auto;max-width:100%;padding-bottom:5px}.dashboard-activity-chart{display:grid;gap:6px;min-width:min-content}.dashboard-day-details summary{font-size:12px;color:var(--muted);cursor:pointer;padding:8px 0}.dashboard-section h3{margin:12px 0 4px;font-size:15px}.dashboard-activity-chart .dashboard-day{min-width:26px}
 
 .dashboard-broadcast-cta[data-style=primary]{background:#2676b9;color:#fff}.dashboard-broadcast-cta[data-style=success]{background:#247c50;color:#fff}.dashboard-broadcast-cta[data-style=danger]{background:#b64343;color:#fff}
+
+/* Qorça UI 4.0: route-local styles. */
+.app-page.page-admin .dashboard-metric{background:linear-gradient(145deg,#fff9e9,#f2e5c8);color:#153d31;border-color:#d6b677;box-shadow:0 2px 5px #001d2322}
+.app-page.page-admin .dashboard-metric small{color:#52604b}
+.app-page.page-admin .dashboard-bar-track>div{background:linear-gradient(0deg,#176543,#58a767)}

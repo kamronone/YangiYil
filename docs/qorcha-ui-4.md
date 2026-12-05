@@ -1,3 +1,5 @@
 # Qorça UI 4.0
 
 Implementation inspired by the generated product presentation, not a pixel-exact screenshot. Home uses a prominent raster snowman, pine artwork, garland, gold title, countdown and cream two-column action cards. The visual layer extends to sections, calendar, quiz result, postcard preview, shared/personal trees, collection and dashboard. Existing art is reused to avoid new downloads and preserve ornament coordinates. No mock counters, new navigation tabs, backend/schema changes or forced light-theme change. Existing interaction contracts remain intact. CI verifies home structure and build budgets; actual Telegram visual validation on iPhone/Android and comparison to the reference are required before declaring pixel fidelity. No new deployment is initiated by this change.
+
+Initial UI 4.0 CI passed frontend tests and TypeScript but exceeded the existing compressed App CSS limit by 47 bytes (22,047 / 22,000). Route-specific styles are now loaded by the corresponding lazy screens instead of the initial App bundle. The performance budget is unchanged. Verify the subsequent CI before release.

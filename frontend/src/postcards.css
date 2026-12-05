@@ -7,3 +7,8 @@
 .yy-postcards label{display:grid;gap:5px;font-size:14px}
 .yy-postcards input,.yy-postcards textarea{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
 .yy-postcards .friends-share{text-align:center}
+
+/* Qorça UI 4.0: route-local styles. */
+.app-page.page-cards .primary:not(:disabled){background:linear-gradient(180deg,#ba3544,#941d2a);border-color:#e4be7e}
+.app-page .yy-postcard-preview{border:1px solid var(--q-border);border-radius:14px;box-shadow:0 6px 18px #001d2340}
+.app-page .yy-postcard-themes button[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}

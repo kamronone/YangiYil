@@ -1,3 +1,4 @@
+import './qorcha-finale.css'
 import type {CSSProperties} from 'react'
 import {HolidayIcon} from './HolidayArt'
 import type {Lang} from './i18n'

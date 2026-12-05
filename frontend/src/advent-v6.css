@@ -7,3 +7,11 @@
 .yy-advent-summary>button{min-height:44px;font-size:13px}
 .yy-advent-dialog-share{display:grid;gap:8px;margin:12px 0}
 .yy-advent-dialog-share button{min-height:44px;font-size:14px;overflow-wrap:anywhere}
+
+/* Qorça UI 4.0: route-local styles. */
+.app-page .festive-calendar{padding:4px 0;gap:7px}
+.app-page .festive-calendar button{border:1px solid #b69256;background:linear-gradient(150deg,#fff4da,#e8c989);color:#4a3822;box-shadow:0 2px 3px #001c2320}
+.app-page .festive-calendar button:disabled{opacity:.78}
+.app-page .festive-calendar button.opened{background:linear-gradient(145deg,#4b9b58,#20623d);color:#fff9d9;border-color:#d5bd79;opacity:1}
+.app-page .festive-calendar button.today{outline:2px solid var(--gold);outline-offset:1px}
+.app-page .calendar-state{font-size:11px}

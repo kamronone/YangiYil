@@ -1,0 +1,13 @@
+.qorcha-score-medal{display:grid;justify-items:center;gap:1px;position:relative;color:#18543c}
+.qorcha-score-medal .holiday-icon{width:72px;height:72px;filter:drop-shadow(0 3px 4px #9c68113b)}
+.qorcha-score-medal>strong{font:800 clamp(40px,13vw,64px)/1.05 system-ui;color:#174f3b;letter-spacing:-2px}
+.qorcha-score-medal>strong small{font-size:.55em;letter-spacing:-1px;color:inherit}
+.app-page .friend-finale .finale-sheet{background:linear-gradient(145deg,#fff9e9,#f4e5c8);color:#243d30;border:1px solid #c7a160;border-radius:17px}
+.app-page .friend-finale .finale-sheet h2{color:#194b36}.app-page .friend-finale .finale-sheet p,.app-page .friend-finale .finale-sheet small{color:#65563d}
+.app-page .friend-finale .finale-metrics>div{background:#fffaf0;border-color:#dcc69d}
+.app-page .friend-finale .finale-metrics strong{color:#186344}
+.app-page .friend-finale .finale-meter{background:#d9c9a9}.app-page .friend-finale .finale-meter span{background:#2d8a57}
+.app-page .friend-finale .finale-sheet .primary:not(:disabled){background:linear-gradient(180deg,#b52e3c,#951d2c);color:#fff9e9;border:1px solid #c79562}
+.app-page .friend-finale .finale-retry{background:#fff7e3;color:#214b37;border:1px solid #c7a160}
+.app-page .friend-finale .quiz-attempt-history{color:#214b37;background:#fff6df}
+@media(prefers-reduced-motion:reduce){.qorcha-score-medal *{animation:none!important;transition:none!important}}
