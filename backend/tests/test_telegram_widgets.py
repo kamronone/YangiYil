@@ -176,3 +176,47 @@ def test_unavailable_method_is_definitive_only_for_explicit_rejection():
     from backend.telegram_widgets import definitive_rejection
     assert definitive_rejection(httpx.Response(404,json={"ok":False,"error_code":404}))
     assert not definitive_rejection(httpx.Response(404,text="Not Found"))
+
+
+@pytest.mark.parametrize("mode",["photo_ok","photo_rejected","photo_timeout","photo_forbidden"])
+def test_production_chat_tree_delivery(monkeypatch,mode):
+    import json
+    import httpx
+    from backend import telegram_widgets as w
+    monkeypatch.setenv("VERCEL_ENV","production")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN","fake-token")
+    monkeypatch.setenv("YANGIYIL_CHAT_RELAY_SECRET","synthetic-test-secret-"*3)
+    monkeypatch.setenv("YANGIYIL_CHAT_GAMES_ENABLED","true")
+    monkeypatch.delenv("YANGIYIL_NATIVE_WIDGETS_ENABLED",raising=False)
+    monkeypatch.setattr(w,"configured_bot_username",lambda:"CIYangiYilBot")
+    monkeypatch.setattr(w,"reserve_auth",lambda *a:None)
+    class Conn:
+        def execute(self,*a):return self
+        def fetchone(self):return {"telegram_id":123}
+    calls=[]
+    def post(url,**kw):
+        method=url.rsplit("/",1)[1]
+        calls.append(method)
+        if method=="sendPhoto":
+            assert kw["data"]["chat_id"]=="123"
+            assert "0/10" in kw["data"]["caption"]
+            assert json.loads(kw["data"]["reply_markup"])["inline_keyboard"][0][0]["callback_data"]=="yyg:tree:uz:0:0:add"
+            filename,png,mime=kw["files"]["photo"]
+            assert filename=="tree.png" and mime=="image/png" and png.startswith(b"\x89PNG\r\n\x1a\n")
+            if mode=="photo_timeout":raise httpx.ConnectTimeout("synthetic")
+            if mode=="photo_forbidden":return httpx.Response(403,json={"ok":False,"description":"Forbidden"})
+            if mode=="photo_rejected":return httpx.Response(400,json={"ok":False,"description":"Bad Request: invalid photo"})
+            return httpx.Response(200,json={"ok":True,"result":{"message_id":42,"photo":[{"file_id":"synthetic"}]}})
+        assert method=="sendMessage"
+        assert kw["json"]["chat_id"]==123
+        assert kw["json"]["reply_markup"]["inline_keyboard"][0][0]["callback_data"]=="yyg:tree:uz:0:0:add"
+        return httpx.Response(200,json={"ok":True,"result":{"message_id":42,"text":"tree"}})
+    monkeypatch.setattr(w.httpx,"post",post)
+    result=w.send_widget(w.WidgetRequest(kind="tree"),None,Conn())
+    if mode in ("photo_ok","photo_rejected"):
+        assert result=={"status":"sent","format":"chat_game"}
+    elif mode=="photo_timeout":
+        assert result=={"status":"uncertain","reason":"telegram_unavailable"}
+    else:
+        assert result=={"status":"failed","reason":"chat_unavailable"}
+    assert calls==(["sendPhoto","sendMessage"] if mode=="photo_rejected" else ["sendPhoto"])
