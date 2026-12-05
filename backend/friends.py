@@ -100,7 +100,7 @@ def my_tree(user=Depends(current_user),conn=Depends(connection)):
 
 @router.post("/trees",status_code=201)
 def create_tree(data:CreateTree,user=Depends(current_user),conn=Depends(connection)):
-    reserve_auth("friends:create",conn,30)
+    reserve_auth("friends:create:"+str(user),conn,30)
     row=conn.execute("INSERT INTO friend_trees(owner_hash,nickname,answers,owner_user_id,theme,gift_options) VALUES (%s,%s,%s::smallint[],%s,%s,%s::text[]) ON CONFLICT(owner_user_id) WHERE owner_user_id IS NOT NULL DO NOTHING RETURNING id",(digest(secrets.token_urlsafe(32)),data.nickname,data.answers if data.theme!='gifts' else [0]*10,user,data.theme,data.gift_options)).fetchone()
     if row is None:
         row=conn.execute("SELECT id FROM friend_trees WHERE owner_user_id=%s",(user,)).fetchone()
@@ -109,12 +109,12 @@ def create_tree(data:CreateTree,user=Depends(current_user),conn=Depends(connecti
 
 @router.get("/trees/{tree_id}")
 def get_tree(tree_id:UUID,user=Depends(current_user),conn=Depends(connection)):
-    reserve_auth("friends:read",conn,240)
+    reserve_auth("friends:read:"+str(user),conn,240)
     return read_tree(conn,tree_id,user)
 
 @router.post("/trees/{tree_id}/attempts",status_code=201)
 def attempt(tree_id:UUID,data:Attempt,user=Depends(current_user),conn=Depends(connection)):
-    reserve_auth("friends:attempt",conn,120)
+    reserve_auth("friends:attempt:"+str(user),conn,120)
     tree=conn.execute("SELECT answers,owner_user_id,theme FROM friend_trees WHERE id=%s AND owner_user_id IS NOT NULL FOR UPDATE",(tree_id,)).fetchone()
     if tree is None: raise HTTPException(404,"Tree not found")
     if tree["owner_user_id"]==user: raise HTTPException(403,"Owner cannot participate")
@@ -157,7 +157,7 @@ def choose_gift(tree_id:UUID,data:GiftVote,user=Depends(current_user),conn=Depen
 def update_avatar(tree_id:UUID,data:AvatarConsent,user=Depends(current_user),conn=Depends(connection)):
     if not avatars_enabled():
         raise HTTPException(503,"Avatars not enabled")
-    reserve_auth("friends:avatar",conn,60)
+    reserve_auth("friends:avatar:"+str(user),conn,60)
     row=conn.execute("UPDATE friend_results SET share_avatar=%s WHERE tree_id=%s AND participant_user_id=%s RETURNING id",(data.share_avatar,tree_id,user)).fetchone()
     if row is None:
         raise HTTPException(404,"Not found")
@@ -166,7 +166,7 @@ def update_avatar(tree_id:UUID,data:AvatarConsent,user=Depends(current_user),con
 
 @router.delete("/trees/{tree_id}",status_code=204)
 def delete_tree(tree_id:UUID,user=Depends(current_user),conn=Depends(connection)):
-    reserve_auth("friends:delete",conn,60)
+    reserve_auth("friends:delete:"+str(user),conn,60)
     row=conn.execute("DELETE FROM friend_trees WHERE id=%s AND owner_user_id=%s RETURNING id",(tree_id,user)).fetchone()
     if row is None: raise HTTPException(404,"Tree not found")
     conn.commit()

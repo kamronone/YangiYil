@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from backend.auth import current_user,recent_user
 from backend.db import connection
+from backend.security import reserve_auth
 
 router=APIRouter(prefix="/api/admin")
 
@@ -27,12 +28,16 @@ def require_admin(user=Depends(recent_user),conn=Depends(connection)):
         raise HTTPException(403,"Admin access denied")
     return user
 
+def admin_budget(user=Depends(require_admin),conn=Depends(connection)):
+    reserve_auth("admin:read:"+str(user),conn,30)
+    return user
+
 @router.get("/access")
 def access(user=Depends(require_admin)):
     return {"allowed":True}
 
 @router.get("/overview")
-def overview(user=Depends(require_admin),conn=Depends(connection)):
+def overview(user=Depends(admin_budget),conn=Depends(connection)):
     counts=conn.execute("""SELECT
       (SELECT count(*) FROM users) AS users,
       (SELECT count(*) FROM users WHERE created_at>=now()-interval '24 hours') AS registrations_24h,
@@ -62,7 +67,7 @@ def overview(user=Depends(require_admin),conn=Depends(connection)):
     return {"counts":counts,"quiz":quiz,"notifications":notifications,"database":"ok","notifications_enabled":os.environ.get("NOTIFICATIONS_ENABLED")=="true","generated_at":datetime.now(timezone.utc)}
 
 @router.get("/registrations")
-def registrations(user=Depends(require_admin),conn=Depends(connection)):
+def registrations(user=Depends(admin_budget),conn=Depends(connection)):
     rows=conn.execute("""WITH days AS (
       SELECT generate_series((now() AT TIME ZONE 'Asia/Tashkent')::date-6,
         (now() AT TIME ZONE 'Asia/Tashkent')::date,interval '1 day')::date AS day

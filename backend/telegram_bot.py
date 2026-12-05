@@ -22,6 +22,7 @@ def tree_id(value):
         return v if str(v)==value[8:].lower() else None
     except ValueError: return None
 def locale(user):
+    if not isinstance(user,dict): return "uz"
     lang=str(user.get("language_code","uz")).split("-")[0]
     return lang if lang in COPY else "uz"
 def config():
@@ -32,8 +33,12 @@ def config():
         host=os.getenv("VERCEL_URL","")
         if re.fullmatch(r"[a-z0-9-]+\.vercel\.app",host):
             origin="https://"+host
-    url=urlsplit(origin)
-    if os.getenv("TELEGRAM_WEBHOOK_ENABLED")!="true" or not SECRET.fullmatch(secret) or not BOT_NAME.fullmatch(bot) or url.scheme!="https" or not url.hostname or url.username or url.password or url.path or url.query or url.fragment:
+    try:
+        url=urlsplit(origin)
+        port=url.port
+    except ValueError:
+        raise HTTPException(503,"Bot not configured") from None
+    if os.getenv("TELEGRAM_WEBHOOK_ENABLED")!="true" or not SECRET.fullmatch(secret) or not BOT_NAME.fullmatch(bot) or url.scheme!="https" or not url.hostname or url.username or url.password or url.path or url.query or url.fragment or port not in (None,443):
         raise HTTPException(503,"Bot not configured")
     return secret,bot,origin
 def deep_link(bot,tid=None):
@@ -58,7 +63,7 @@ COMMANDS={
 }
 def start_reply(message,bot):
     chat=message.get("chat",{})
-    if chat.get("type")!="private" or type(chat.get("id")) is not int: return None
+    if not isinstance(chat,dict) or chat.get("type")!="private" or type(chat.get("id")) is not int or chat["id"]<=0: return None
     text=message.get("text","")
     if not isinstance(text,str): return None
     parts=text.split(maxsplit=1)

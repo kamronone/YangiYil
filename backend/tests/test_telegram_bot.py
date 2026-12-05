@@ -34,3 +34,23 @@ def test_help_and_unknown_commands():
     assert start_reply(m,"YangiYilTestBot") is None
     m["text"]="/unknown"
     assert start_reply(m,"YangiYilTestBot") is None
+
+@pytest.mark.parametrize("bad_chat",[None,[],42,"private",{"type":"private","id":-1}])
+def test_malformed_chat_is_ignored(bad_chat):
+    assert start_reply({"chat":bad_chat,"text":"/start"},"YangiYilTestBot") is None
+
+@pytest.mark.parametrize("bad_user",[None,[],42,"uz"])
+def test_malformed_sender_uses_default_language(bad_user):
+    reply=start_reply({"chat":{"type":"private","id":1},"text":"/start","from":bad_user},"YangiYilTestBot")
+    assert reply["method"]=="sendMessage"
+    assert "Doʻstlaringiz" in reply["text"]
+
+def test_bad_origin_fails_closed(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_ENABLED","true")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET","x"*32)
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME","YangiYilTestBot")
+    for origin in ("https://[broken","https://example.org:invalid","https://example.org:123"):
+        monkeypatch.setenv("YANGIYIL_PUBLIC_ORIGIN",origin)
+        with pytest.raises(HTTPException) as err:
+            config()
+        assert err.value.status_code==503

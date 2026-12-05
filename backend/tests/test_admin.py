@@ -25,3 +25,12 @@ def test_invalid_config():
     assert admin_ids("123,invalid")==set()
     assert admin_ids("123,-4")==set()
     assert admin_ids("123,456")=={123,456}
+
+def test_admin_rate_budget_is_per_user(monkeypatch):
+    from backend import admin
+    calls=[]
+    monkeypatch.setattr(admin,"reserve_auth",lambda scope,conn,limit:calls.append((scope,limit)))
+    a,b=UUID(int=1),UUID(int=2)
+    assert admin.admin_budget(a,None)==a
+    assert admin.admin_budget(b,None)==b
+    assert calls==[("admin:read:"+str(a),30),("admin:read:"+str(b),30)]
