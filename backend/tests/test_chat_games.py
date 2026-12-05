@@ -49,3 +49,49 @@ def test_all_raster_tree_states_are_distinct():
             assert im.format=="PNG" and im.size==(720,760)
     with pytest.raises(ValueError):
         tree_png(11)
+
+
+def test_signed_photo_callback_sends_multipart(monkeypatch):
+    import hashlib,hmac,json,time
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    import httpx
+    from backend import chat_games as g
+    secret="synthetic-relay-secret-"*3
+    monkeypatch.setenv("VERCEL_ENV","production")
+    monkeypatch.setenv("YANGIYIL_CHAT_RELAY_SECRET",secret)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN","synthetic-token")
+    app=FastAPI()
+    app.include_router(g.router)
+    client=TestClient(app)
+    calls=[]
+    class TelegramClient:
+        def __init__(self,**kw):pass
+        async def __aenter__(self):return self
+        async def __aexit__(self,*a):pass
+        async def post(self,url,**kw):
+            calls.append(url.rsplit("/",1)[1])
+            assert calls[-1]=="editMessageMedia"
+            assert kw["data"]["chat_id"]=="12" and kw["data"]["message_id"]=="7"
+            media=json.loads(kw["data"]["media"])
+            assert media["type"]=="photo" and media["media"]=="attach://tree"
+            assert "1/10" in media["caption"]
+            assert kw["files"]["tree"][1].startswith(b"\x89PNG\r\n\x1a\n")
+            return httpx.Response(200,json={"ok":True,"result":{"message_id":7}})
+    monkeypatch.setattr(g.httpx,"AsyncClient",TelegramClient)
+    q=query("tree")
+    q["message"]["photo"]=[{"file_id":"synthetic"}]
+    raw=json.dumps(q).encode()
+    stamp=str(int(time.time()))
+    signature=hmac.new(secret.encode(),stamp.encode()+b"."+raw,hashlib.sha256).hexdigest()
+    headers={"x-yy-time":stamp,"x-yy-signature":signature}
+    path="/api/bot/chat-game-callback"
+    assert client.post(path,content=raw).status_code==403
+    assert client.post(path,content=raw+b" ",headers=headers).status_code==403
+    old=str(int(time.time())-120)
+    old_sig=hmac.new(secret.encode(),old.encode()+b"."+raw,hashlib.sha256).hexdigest()
+    assert client.post(path,content=raw,headers={"x-yy-time":old,"x-yy-signature":old_sig}).status_code==403
+    assert not calls
+    result=client.post(path,content=raw,headers=headers)
+    assert result.status_code==200 and result.json()=={"ok":True}
+    assert calls==["editMessageMedia"]
