@@ -10,6 +10,7 @@ const commands={
  oyinlar:['Yangi yil oʻyinlari','games'],
  help:['Yordam','home']
 }
+const quickCommands=[["🎄 Tilaklar arçasi","🎄 Ёлка желаний","tree"],["🧩 Doʻstlik testi","🧩 Тест для друзей","friends"],["🎁 Qurʼa taşlaş","🎁 Жеребьёвка","santa"],["📅 Kunlik sovğalar","📅 Ежедневные задания","advent"],["🎮 Yangi yil oʻyinlari","🎮 Новогодние игры","games"]]
 export function reply(update){
  const m=update?.message
  if(m?.chat?.type!=='private'||!Number.isSafeInteger(m.chat.id)||typeof m.text!=='string')return {ok:true}
@@ -21,7 +22,13 @@ export function reply(update){
  if(match[1]==='start'&&/^friends_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(arg||''))param=arg
  const url='https://t.me/'+bot+'?startapp'+(param?'='+param:'')
  const text=match[1]==='help'?'YangiYil buyruqlari:\n'+Object.entries(commands).map(([k,v])=>'/'+k+' - '+v[0]).join('\n'):label
- return {method:'sendMessage',chat_id:m.chat.id,text,reply_markup:{inline_keyboard:[[{text:'🎄 Ilovani oçiş',url,style:'success'}]]}}
+ const ru=typeof m.from?.language_code==='string'&&m.from.language_code.split('-')[0]==='ru'
+ const rows=[[{text:ru?'🎄 Открыть приложение':'🎄 Ilovani oçiş',url,style:'success'}]]
+ if(match[1]==='start'&&!arg){
+  const quick=quickCommands.map(([uz,rus,target])=>({text:ru?rus:uz,url:'https://t.me/'+bot+'?startapp=page_'+target}))
+  rows.push(quick.slice(0,2),quick.slice(2,4),quick.slice(4))
+ }
+ return {method:'sendMessage',chat_id:m.chat.id,text,reply_markup:{inline_keyboard:rows}}
 }
 export async function gameCallback(query,fetcher=fetch){
  const id=query?.id

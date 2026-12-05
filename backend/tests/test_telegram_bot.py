@@ -54,3 +54,12 @@ def test_bad_origin_fails_closed(monkeypatch):
         with pytest.raises(HTTPException) as err:
             config()
         assert err.value.status_code==503
+
+@pytest.mark.parametrize("lang",["uz","ru","en"])
+def test_start_quick_buttons(lang):
+    m={"chat":{"type":"private","id":1},"text":"/start","from":{"language_code":lang}}
+    rows=start_reply(m,"YangiYilTestBot")["reply_markup"]["inline_keyboard"]
+    assert [len(row) for row in rows]==[1,2,2,1]
+    assert [b["url"].split("page_")[-1] for row in rows[1:] for b in row]==["tree","friends","santa","advent","games"]
+    m["text"]="/start friends_"+ID
+    assert len(start_reply(m,"YangiYilTestBot")["reply_markup"]["inline_keyboard"])==1

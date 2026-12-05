@@ -3,7 +3,7 @@ const expected='YangiYil202Bot'
 const name='🎄 YangiYil 2027'
 const uz={short:'🎄 Arça bezang, tilak bildiring va doʻstlaringiz bilan Yangi yilni kutib oling! 🎁',description:'🎄 YangiYil 2027\n\nYangi yil sehrini doʻstlaringiz bilan his qiling!\n\n🎄 Şaxsiy arçangizni bezang\n🤝 Doʻstlaringizni taklif qiling\n🎅 Maxfiy Santa oʻynang\n💌 Kelajakka maktub yozing\n🎁 Har kuni yangi topşiriqlarni bajaring\n✨ Tilaklaringizni saqlang\n\n2027-yilni birgalikda kutib olaylik!',start:'YangiYilʼni işga tuşiriş'}
 const profiles={'':uz,uz,ru:{short:'🎄 Украшайте ёлку, загадывайте желания и встречайте Новый год с друзьями! 🎁',description:'🎄 YangiYil 2027\n\nСоздайте новогоднее настроение вместе с друзьями!\n\n🎄 Украшайте свою ёлку\n🤝 Приглашайте друзей\n🎅 Играйте в Тайного Санту\n💌 Пишите письма в будущее\n🎁 Выполняйте ежедневные задания\n✨ Сохраняйте желания\n\nВстретим 2027 год вместе!',start:'Открыть YangiYil'},en:uz}
-const commands=[{command:'start',uz:'YangiYilʼni işga tuşiriş',ru:'Открыть YangiYil'}]
+const commands=[{"command":"start","uz":"YangiYilʼni işga tuşiriş","ru":"Открыть YangiYil"},{"command":"archa","uz":"🎄 Tilaklar arçasi","ru":"🎄 Ёлка желаний"},{"command":"dostlar","uz":"🧩 Doʻstlik testi","ru":"🧩 Тест для друзей"},{"command":"santa","uz":"🎁 Qurʼa taşlaş","ru":"🎁 Жеребьёвка"},{"command":"advent","uz":"📅 Kunlik sovğalar","ru":"📅 Ежедневные задания"},{"command":"oyinlar","uz":"🎮 Yangi yil oʻyinlari","ru":"🎮 Новогодние игры"}]
 async function main(){
  if(process.argv[2]!=='--apply'||process.env.VERCEL_ENV!=='preview')throw new Error('Explicit Preview invocation required')
  const token=process.env.TELEGRAM_BOT_TOKEN
@@ -27,7 +27,7 @@ async function main(){
    if(JSON.stringify(actual.map(c=>({command:c.command,description:c.description})))!==JSON.stringify(desired))throw new Error('Command verification mismatch')
    console.log('COMMANDS_VERIFIED '+(language_code||'default')+' '+actual.length)
   }
-  console.log('BOT_COMMANDS_VERIFIED 1/1 in four language settings; menu URL and webhook unchanged')
+  console.log('BOT_COMMANDS_VERIFIED '+commands.length+'/'+commands.length+' in four language settings; menu URL and webhook unchanged')
   return
  }
  for(const [language_code,p] of Object.entries(profiles)){

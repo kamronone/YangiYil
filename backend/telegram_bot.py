@@ -61,6 +61,8 @@ COMMANDS={
     "oyinlar":("Yangi yil oʻyinlari","Новогодние игры","games"),
     "help":("Yordam","Помощь","home"),
 }
+QUICK_COMMANDS=[["🎄 Tilaklar arçasi","🎄 Ёлка желаний","tree"],["🧩 Doʻstlik testi","🧩 Тест для друзей","friends"],["🎁 Qurʼa taşlaş","🎁 Жеребьёвка","santa"],["📅 Kunlik sovğalar","📅 Ежедневные задания","advent"],["🎮 Yangi yil oʻyinlari","🎮 Новогодние игры","games"]]
+
 def start_reply(message,bot):
     chat=message.get("chat",{})
     if not isinstance(chat,dict) or chat.get("type")!="private" or type(chat.get("id")) is not int or chat["id"]<=0: return None
@@ -81,7 +83,11 @@ def start_reply(message,bot):
         welcome+="\n"+"\n".join("/"+key+" - "+(v[0] if lang=="uz" else v[1]) for key,v in COMMANDS.items())
     elif command!="start":
         welcome=uz if lang=="uz" else ru
-    return {"method":"sendMessage","chat_id":chat["id"],"text":welcome,"reply_markup":{"inline_keyboard":[[{"text":button,"url":link,"style":"success"}]]}}
+    rows=[[{"text":button,"url":link,"style":"success"}]]
+    if command=="start" and len(parts)==1:
+        quick=[{"text":uz_label if lang=="uz" else ru_label,"url":deep_link(bot)+"=page_"+target} for uz_label,ru_label,target in QUICK_COMMANDS]
+        rows.extend([quick[:2],quick[2:4],quick[4:]])
+    return {"method":"sendMessage","chat_id":chat["id"],"text":welcome,"reply_markup":{"inline_keyboard":rows}}
 def lookup_invitation(tid):
     # The public UUID is already a share capability. Only nickname is selected.
     with sync_connection() as conn:

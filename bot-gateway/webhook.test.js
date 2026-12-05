@@ -26,3 +26,10 @@ test('game callback forwards signed payload and acknowledges only after edit',as
   assert.equal(failed.show_alert,true)
  }finally{delete process.env.YANGIYIL_CHAT_RELAY_SECRET}
 })
+
+test('start quick buttons open five existing sections and preserve invitation flow',()=>{
+ const rows=reply(m('/start')).reply_markup.inline_keyboard
+ assert.deepEqual(rows.map(row=>row.length),[1,2,2,1])
+ assert.deepEqual(rows.slice(1).flat().map(b=>b.url.split('page_')[1]),['tree','friends','santa','advent','games'])
+ assert.equal(reply(m('/start friends_12345678-1234-1234-1234-123456789abc')).reply_markup.inline_keyboard.length,1)
+})
