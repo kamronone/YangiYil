@@ -1,0 +1,14 @@
+{
+  "static": {
+    "source": "public",
+    "spa": false,
+    "headers": [
+      {
+        "path": "/*",
+        "set": {
+          "Referrer-Policy": "no-referrer"
+        }
+      }
+    ]
+  }
+}

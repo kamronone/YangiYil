@@ -25,3 +25,19 @@ def test_widget_preview_cannot_send(monkeypatch):
     with pytest.raises(HTTPException) as e:
         send_widget(WidgetRequest(kind="tree"),None,None)
     assert e.value.status_code==503
+
+def test_live_photo_uses_only_configured_telegram_media(monkeypatch):
+    from fastapi import HTTPException
+    monkeypatch.delenv("YANGIYIL_LIVE_VIDEO_FILE_ID",raising=False)
+    with pytest.raises(HTTPException):
+        message_payload(123,"CIYangiYilBot",WidgetRequest(kind="live"))
+    monkeypatch.setenv("YANGIYIL_LIVE_VIDEO_FILE_ID","VideoFileId_12345")
+    monkeypatch.setenv("YANGIYIL_LIVE_PHOTO_FILE_ID","PhotoFileId_12345")
+    method,payload=message_payload(123,"CIYangiYilBot",WidgetRequest(kind="live"))
+    assert method=="sendLivePhoto" and payload["live_photo"]=="VideoFileId_12345"
+    assert payload["photo"]=="PhotoFileId_12345"
+
+def test_emoji_id_config_validation(monkeypatch):
+    from backend.telegram_widgets import holiday_status_ids
+    monkeypatch.setenv("YANGIYIL_HOLIDAY_EMOJI_IDS","123,abc,456,123,https://example.test")
+    assert holiday_status_ids()==["123","456"]

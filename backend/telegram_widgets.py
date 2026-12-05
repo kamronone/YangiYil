@@ -1,6 +1,7 @@
 """Bot API 10.4 widgets: independent, private, user-requested holiday activities."""
 import json
 import os
+import re
 import zlib
 from typing import Literal
 import httpx
@@ -51,12 +52,49 @@ def widget_html(kind,lang):
     return html
 
 class WidgetRequest(BaseModel):
-    kind:Literal["tree","quiz","timer","card","poll"]
+    kind:Literal["tree","quiz","timer","card","poll","live"]
     lang:Literal["uz","ru","en"]="uz"
+
+def live_media():
+    # File IDs are bot-specific and must be obtained from real Telegram uploads.
+    video=os.getenv("YANGIYIL_LIVE_VIDEO_FILE_ID","")
+    photo=os.getenv("YANGIYIL_LIVE_PHOTO_FILE_ID","")
+    if all(re.fullmatch(r"[A-Za-z0-9_-]{10,512}",v) for v in (video,photo)):
+        return video,photo
+    return None
+
+def holiday_status_ids():
+    return list(dict.fromkeys(x for x in os.getenv("YANGIYIL_HOLIDAY_EMOJI_IDS","").split(",")
+        if re.fullmatch(r"[0-9]{1,20}",x)))[:6]
+
+@router.get("/holiday-options",dependencies=[Depends(account_budget)])
+def holiday_options(user=Depends(current_user)):
+    ids=holiday_status_ids()
+    token=os.getenv("TELEGRAM_BOT_TOKEN","")
+    if os.getenv("VERCEL_ENV")!="production":
+        return {"live":False,"emoji":[]}
+    emojis=[]
+    if ids and token:
+        try:
+            r=httpx.post("https://api.telegram.org/bot"+token+"/getCustomEmojiStickers",
+                json={"custom_emoji_ids":ids},timeout=4,follow_redirects=False)
+            result=r.json()
+            if r.status_code==200 and result.get("ok") is True:
+                for sticker in result.get("result",[]):
+                    if sticker.get("custom_emoji_id") in ids and sticker.get("type")=="custom_emoji" and isinstance(sticker.get("emoji"),str):
+                        emojis.append({"id":sticker["custom_emoji_id"],"emoji":sticker["emoji"][:16]})
+        except (httpx.HTTPError,ValueError,AttributeError,TypeError):
+            pass
+    return {"live":live_media() is not None,"emoji":emojis}
 
 def message_payload(chat_id,bot,data):
     t=COPY[data.lang]
     markup={"inline_keyboard":[[{"text":t["open"],"url":"https://t.me/"+bot+"?startapp","style":"success"}]]}
+    if data.kind=="live":
+        media=live_media()
+        if media is None:
+            raise HTTPException(503,"Live photo not configured")
+        return "sendLivePhoto",{"chat_id":chat_id,"live_photo":media[0],"photo":media[1],"caption":t["card"]+" · YangiYil 2027","reply_markup":markup}
     if data.kind=="poll":
         q=QUESTIONS[data.lang][2]
         return "sendPoll",{"chat_id":chat_id,"question":q[0],"options":[{"text":q[2]},{"text":q[1]},{"text":q[3]}],"type":"quiz","correct_option_ids":[1],"is_anonymous":True,"media":{"type":"photo","media":ORIGIN+"/api/share/broadcast-art/newyear"},"reply_markup":markup}
