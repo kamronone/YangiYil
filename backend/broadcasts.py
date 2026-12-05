@@ -22,6 +22,7 @@ class Campaign(BaseModel):
     id: UUID
     body: str=Field(min_length=1,max_length=1000)
     expected_recipients: int=Field(ge=1,le=MAX_RECIPIENTS)
+    recipient_ids: list[UUID] | None=Field(default=None,min_length=1,max_length=500)
 
 @router.get("/broadcast/preferences",dependencies=[Depends(account_budget)])
 def preferences(user=Depends(current_user),conn=Depends(connection)):
@@ -58,13 +59,22 @@ def campaigns(user=Depends(admin_budget),conn=Depends(connection)):
 def create(data:Campaign,user=Depends(admin_budget),conn=Depends(connection)):
     body=data.body.strip()
     if not body or "\x00" in body: raise HTTPException(422,"Invalid message")
+    selected=set(data.recipient_ids) if data.recipient_ids is not None else None
+    if selected is not None and (len(selected)!=len(data.recipient_ids) or len(selected)!=data.expected_recipients):
+        raise HTTPException(422,"Invalid recipient selection")
     # Serialize campaign creation, snapshot the currently consenting audience, and keep retries idempotent.
     conn.execute("SELECT pg_advisory_xact_lock(2027120501)")
     existing=conn.execute("SELECT body,created_by FROM admin_broadcasts WHERE id=%s",(data.id,)).fetchone()
     if existing:
         if existing["body"]!=body or existing["created_by"]!=user: raise HTTPException(409,"Campaign ID already used")
+        existing_ids={r["user_id"] for r in conn.execute("SELECT user_id FROM admin_broadcast_recipients WHERE broadcast_id=%s",(data.id,)).fetchall()}
+        if len(existing_ids)!=data.expected_recipients or (selected is not None and existing_ids!=selected):
+            raise HTTPException(409,"Campaign recipient selection changed")
         return summary(conn,data.id)
-    rows=conn.execute("SELECT id FROM users WHERE broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL ORDER BY id LIMIT %s FOR SHARE",(MAX_RECIPIENTS+1,)).fetchall()
+    if selected is None:
+        rows=conn.execute("SELECT id FROM users WHERE broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL ORDER BY id LIMIT %s FOR SHARE",(MAX_RECIPIENTS+1,)).fetchall()
+    else:
+        rows=conn.execute("SELECT id FROM users WHERE id=ANY(%s::uuid[]) AND broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL ORDER BY id FOR SHARE",(list(selected),)).fetchall()
     if len(rows)!=data.expected_recipients: raise HTTPException(409,"Recipient count changed; refresh first")
     if len(rows)>MAX_RECIPIENTS: raise HTTPException(409,"Recipient limit")
     conn.execute("INSERT INTO admin_broadcasts(id,created_by,body) VALUES (%s,%s,%s)",(data.id,user,body))

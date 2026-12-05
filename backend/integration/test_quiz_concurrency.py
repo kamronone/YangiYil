@@ -145,6 +145,29 @@ def test_concurrent_quiz_and_retry(monkeypatch):
             assert client.post("/api/auth/telegram",json={"init_data":urlencode(fields)}).status_code==401
             assert request(client,"GET","/api/admin/broadcasts",owner_headers)["eligible"]==1
             assert request(client,"GET","/api/admin/broadcasts",owner_headers)["registered"]==N+1
+        # Explicit audience selection must not expand to other eligible recipients.
+        with psycopg.connect(DSN,autocommit=True) as db:
+            db.execute("UPDATE users SET broadcast_opted_in_at=now() WHERE id=%s",(accounts[5][0],))
+        selected_id=str(accounts[2][0])
+        only={"id":str(uuid4()),"body":"CI selected only","expected_recipients":1,"recipient_ids":[selected_id]}
+        chosen=request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=only)
+        assert chosen["total"]==1
+        assert request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=only)==chosen
+        assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**only,"recipient_ids":[str(accounts[5][0])]}).status_code==409
+        assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**only,"id":str(uuid4()),"recipient_ids":[str(accounts[1][0])]}).status_code==409
+        assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**only,"id":str(uuid4()),"recipient_ids":[selected_id,selected_id],"expected_recipients":2}).status_code==422
+        with psycopg.connect(DSN,autocommit=True) as db:
+            rows=db.execute("SELECT user_id FROM admin_broadcast_recipients WHERE broadcast_id=%s",(only["id"],)).fetchall()
+            assert rows==[(accounts[2][0],)]
+        delivered.clear()
+        with monkeypatch.context() as mock:
+            mock.setenv("VERCEL_ENV","production")
+            mock.setenv("TELEGRAM_BOT_TOKEN","ci-fake-token-never-sent")
+            mock.setenv("TELEGRAM_BOT_USERNAME","CIYangiYilBot")
+            mock.setattr(broadcasts,"deliver",lambda client,token,chat_id,text: delivered.append((chat_id,text)) or "sent")
+            sent=request(client,"POST","/api/admin/broadcasts/"+only["id"]+"/send",owner_headers)
+            assert sent["counts"]["sent"]==1 and len(delivered)==1 and delivered[0][0]==9000000002
+        print("CI_SELECTED_RECIPIENTS_OK exclusive=true changed_selection_blocked=true opted_out_blocked=true duplicates_blocked=true")
         print("CI_NATIVE_WRITE_PERMISSION_OK signed=true opt_out_preserved=true tampering_blocked=true")
         print("CI_BROADCAST_DELIVERY_OK mocked=true opt_out_skipped=true duplicates=0")
     print("CI_BROADCAST_PRIVACY_OK admin_only=true consent=true idempotent=true preview_send_blocked=true")
