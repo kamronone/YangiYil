@@ -25,13 +25,13 @@ export default function CloudSanta({lang,session,incomingInvite,legacy,onCount}:
  const active=useRef(false),pending=useRef(false),countRef=useRef(onCount)
  countRef.current=onCount
  async function refresh(){const next=await api<Group[]>('/api/santa/groups',token);if(active.current){setGroups(next);countRef.current(next.length);setRecipient(old=>old&&next.some(g=>g.id===old.groupId&&g.drawn_at)?old:null)}}
- async function run(action:()=>Promise<void>){
+ async function run(action:()=>Promise<void>,quiet=false){
   if(!active.current||pending.current)return
-  pending.current=true;setBusy(true);setError('');setNotice('')
+  pending.current=true;setBusy(true);setError('');if(!quiet)setNotice('')
   try{await action()}catch(e){if(active.current)setError(e instanceof ApiError?(e.status===409?'conflict':e.status===404||e.status===403?'missing':e.status===422?'invalid':'error'):'error')}
   finally{pending.current=false;if(active.current)setBusy(false)}
  }
- useEffect(()=>{active.current=true;const reload=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void run(refresh)};reload();const timer=window.setInterval(reload,60000);document.addEventListener('visibilitychange',reload);window.addEventListener('online',reload);return()=>{active.current=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',reload);window.removeEventListener('online',reload)}},[token])
+ useEffect(()=>{active.current=true;const reload=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void run(refresh,true)};reload();const timer=window.setInterval(reload,60000);document.addEventListener('visibilitychange',reload);window.addEventListener('online',reload);return()=>{active.current=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',reload);window.removeEventListener('online',reload)}},[token])
  function create(e:FormEvent<HTMLFormElement>){
   e.preventDefault();const form=e.currentTarget,data=new FormData(form)
   const name=String(data.get('name')).trim(),budget=Number(data.get('budget'))
