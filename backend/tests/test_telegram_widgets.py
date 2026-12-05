@@ -150,3 +150,29 @@ def test_transport_loggers_disabled():
     import backend.main
     for name in ("httpx","httpcore"):
         assert not logging.getLogger(name).isEnabledFor(logging.CRITICAL)
+
+@pytest.mark.parametrize("has_widget", [True,False])
+def test_native_widget_response_is_verified(monkeypatch,has_widget):
+    import httpx
+    from backend import telegram_widgets as w
+    monkeypatch.setenv("VERCEL_ENV","production")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN","fake-token")
+    monkeypatch.setattr(w,"configured_bot_username",lambda:"CIYangiYilBot")
+    monkeypatch.setattr(w,"reserve_auth",lambda *a:None)
+    class Conn:
+        def execute(self,*a):return self
+        def fetchone(self):return {"telegram_id":123}
+    calls=[]
+    def post(url,**kw):
+        calls.append(url.rsplit("/",1)[1])
+        return httpx.Response(200,json={"ok":True,"result":{"widget":{"html":"<p>Test</p>"}} if has_widget else {"text":"test"}})
+    monkeypatch.setattr(w.httpx,"post",post)
+    result=w.send_widget(w.WidgetRequest(kind="tree"),None,Conn())
+    assert calls==["sendWidget"]
+    assert result==({"status":"sent","format":"widget"} if has_widget else {"status":"uncertain","reason":"telegram_unavailable"})
+
+def test_unavailable_method_is_definitive_only_for_explicit_rejection():
+    import httpx
+    from backend.telegram_widgets import definitive_rejection
+    assert definitive_rejection(httpx.Response(404,json={"ok":False,"error_code":404}))
+    assert not definitive_rejection(httpx.Response(404,text="Not Found"))
