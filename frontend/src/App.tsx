@@ -1,5 +1,9 @@
 import {useState,useEffect,useRef,lazy,Suspense} from 'react'
 import ScreenBoundary from './ScreenBoundary'
+import {routeLoaders,warmRoute} from './routeLoaders'
+import './styles.css'
+import './ui-v3.css'
+import './ux-v4.css'
 import {ScreenLoading} from './ScreenBoundary'
 import {friendLaunch} from './friendLaunch'
 import {commandPage} from './commandPage'
@@ -15,17 +19,17 @@ import {translations} from './i18n'
 import type {TextKey} from './i18n'
 import {loadState,STORAGE_KEY} from './domain'
 import type {State} from './domain'
-const Games=lazy(()=>import('./Games'))
-const Friends=lazy(()=>import('./Friends'))
-const GuestControls=lazy(()=>import('./GuestControls'))
-const Cloud=lazy(()=>import('./Cloud'))
-const AdminPanel=lazy(()=>import('./AdminPanel'))
-const CloudWishTree=lazy(()=>import('./CloudWishTree'))
-const CloudSanta=lazy(()=>import('./CloudSanta'))
-const CloudAdvent=lazy(()=>import('./CloudAdvent'))
-const CloudCapsule=lazy(()=>import('./CloudCapsule'))
-const Settings=lazy(()=>import('./Settings'))
-const Awards=lazy(()=>import('./Settings').then(m=>({default:m.Awards})))
+const Games=lazy(routeLoaders.games)
+const Friends=lazy(routeLoaders.friends)
+const GuestControls=lazy(routeLoaders.guest)
+const Cloud=lazy(routeLoaders.cloud)
+const AdminPanel=lazy(routeLoaders.admin)
+const CloudWishTree=lazy(routeLoaders.tree)
+const CloudSanta=lazy(routeLoaders.santa)
+const CloudAdvent=lazy(routeLoaders.advent)
+const CloudCapsule=lazy(routeLoaders.capsule)
+const Settings=lazy(routeLoaders.settings)
+const Awards=lazy(routeLoaders.awards)
 type Page='friends'|'home'|'santa'|'tree'|'advent'|'capsule'|'games'|'cloud'|'settings'|'awards'|'admin'|'more'
 const sections=['home','tree','friends','more'] as const
 const labels={uz:{storage:'Saqlaş imkonsiz. Oʻzgarişlar vaqtinçalik.',language:'Til',close:'Yopiş'},ru:{storage:'Хранилище недоступно. Изменения временные.',language:'Язык',close:'Закрыть'},en:{storage:'Storage unavailable. Changes are temporary.',language:'Language',close:'Close'}}
@@ -59,8 +63,8 @@ export default function App({session}:{session:TelegramSession}){
  useEffect(()=>{document.documentElement.dataset.motion=preferences.snow?'on':'off'},[preferences.snow])
  useEffect(()=>{const back=telegram()?.BackButton;if(!back)return;const home=goBack;try{if(page==='home'||guestOnly)back.hide();else back.show();back.onClick(home)}catch{}return()=>{try{back.offClick(home);back.hide()}catch{}}},[page,backPage,trail,guestOnly])
  useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: light)');const apply=()=>{document.documentElement.dataset.theme=preferences.theme==='system'?(media.matches?'light':'dark'):preferences.theme;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',document.documentElement.dataset.theme==='light'?'#f6f5ed':'#102c28')};apply();media.addEventListener('change',apply);try{localStorage.setItem('yangiyil-preferences',JSON.stringify(preferences));setPreferencesError(false)}catch{setPreferencesError(true)}return()=>media.removeEventListener('change',apply)},[preferences])
- function navigate(next:Page){if(next===page)return;clearInvites();setTrail(old=>[...old.slice(-7),page]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
- function selectTab(next:Page){clearInvites();setTrail([]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
+ function navigate(next:Page){if(next===page)return;warmRoute(next);clearInvites();setTrail(old=>[...old.slice(-7),page]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
+ function selectTab(next:Page){warmRoute(next);clearInvites();setTrail([]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
  function change(patch:Partial<State>){setState(s=>({...s,...patch}))}
  if(guestOnly)return <div className="wrap app-shell guest-shell"><ScreenBoundary lang={state.lang}><Suspense fallback={null}><GuestControls lang={state.lang} onLanguage={lang=>change({lang})}/></Suspense></ScreenBoundary><main className="app-page page-friends guest-page"><ScreenBoundary lang={state.lang}><Suspense fallback={<ScreenLoading lang={state.lang}/>}><Friends key={incomingFriend} lang={state.lang} invite={incomingFriend} session={session} guestOnly onOwnTree={()=>{setIncomingFriend('');window.scrollTo({top:0,behavior:'auto'})}}/></Suspense></ScreenBoundary></main></div>
  return <><div className={'wrap app-shell '+(page==='home'?'home-wrap':'')}><header className="app-header"><button className="brand brand-button" aria-label="YangiYil" onClick={()=>selectTab('home')}><BrandMark/><span className="brand-word">Yangi<span>Yil</span></span></button>{page==='home'?<span className="app-greeting">2027</span>:!nativeBack&&<button className="ux-back" onClick={goBack} aria-label={t('back')}>‹ <span>{t('back')}</span></button>}</header>
@@ -80,6 +84,6 @@ export default function App({session}:{session:TelegramSession}){
  
  </Suspense></ScreenBoundary>{(storageError||preferencesError)&&<p role="alert" className="error">{labels[state.lang].storage}</p>}
  </main></div>
- <nav className="app-nav" aria-label={t('sections')}>{sections.map(id=><button key={id} className={primaryTab(page)===id?'active':''} aria-current={primaryTab(page)===id?'page':undefined} onClick={()=>selectTab(id)}><NavIcon name={id}/><span className="nav-label">{ux.tabs[id]}</span></button>)}</nav>
+ <nav className="app-nav" aria-label={t('sections')}>{sections.map(id=><button key={id} className={primaryTab(page)===id?'active':''} aria-current={primaryTab(page)===id?'page':undefined} onPointerDown={()=>warmRoute(id)} onClick={()=>selectTab(id)}><NavIcon name={id}/><span className="nav-label">{ux.tabs[id]}</span></button>)}</nav>
  </>
 }

@@ -1,5 +1,6 @@
 import {useEffect,useState,lazy,Suspense} from 'react'
 import ScreenBoundary,{ScreenLoading} from './ScreenBoundary'
+import {initialRouteHints,warmRoute} from './routeLoaders'
 const loadApp=()=>import('./App')
 const App=lazy(loadApp)
 import {api,ApiError,miniAppLink,telegram} from './api'
@@ -30,7 +31,7 @@ export default function TelegramGate(){
  const [failed,setFailed]=useState(false),[retry,setRetry]=useState(0)
  const [bot,setBot]=useState(''),[configFailed,setConfigFailed]=useState(false)
  useEffect(()=>{if(init)return;let live=true;setConfigFailed(false);api<{bot_username:string}>('/api/auth/config').then(v=>{if(live){setBot(v.bot_username);setConfigFailed(!miniAppLink(v.bot_username))}}).catch(()=>{if(live)setConfigFailed(true)});return()=>{live=false}},[init,retry])
- useEffect(()=>{if(!init)return;let live=true;setFailed(false);void loadApp().catch(()=>{});login(init).then(s=>{if(live)setSession(s)}).catch(()=>{if(live)setFailed(true)});return()=>{live=false}},[init,retry])
+ useEffect(()=>{if(!init)return;let live=true;setFailed(false);void loadApp().catch(()=>{});for(const page of initialRouteHints(init,window.location.search))warmRoute(page);login(init).then(s=>{if(live)setSession(s)}).catch(()=>{if(live)setFailed(true)});return()=>{live=false}},[init,retry])
  useEffect(()=>{function expired(){pending=null;try{sessionStorage.removeItem(storage)}catch{}setSession(null);setFailed(true)}window.addEventListener('yangiyil-session-expired',expired);return()=>window.removeEventListener('yangiyil-session-expired',expired)},[])
  if(session&&init)return <ScreenBoundary key={session.user_id} lang={lang}><Suspense fallback={<ScreenLoading lang={lang}/>}><App key={session.user_id} session={session}/></Suspense></ScreenBoundary>
  const url=miniAppLink(bot)

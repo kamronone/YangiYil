@@ -2,7 +2,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 const dir=new URL('../dist/assets/',import.meta.url)
 const entries=readdirSync(dir)
-const limits=[[/^index-.*\.js$/,80000],[/^index-.*\.css$/,22000],[/^App-.*\.js$/,16000],[/^Friends-.*\.js$/,28000]]
+const limits=[[/^index-.*\.js$/,80000],[/^index-.*\.css$/,2500],[/^App-.*\.css$/,22000],[/^App-.*\.js$/,16000],[/^Friends-.*\.js$/,28000]]
 for(const [pattern,limit] of limits){
  const names=entries.filter(n=>pattern.test(n))
  if(names.length!==1)throw Error('Missing or ambiguous build asset: '+pattern)

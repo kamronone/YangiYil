@@ -28,7 +28,7 @@ function FeatureRow({name,label,description,onClick}:{name:typeof extras[number]
 export function HomeGuide({lang,snow,onNavigate}:{lang:Lang;snow:boolean;onNavigate:(p:Destination)=>void}){
  const c=uxCopy[lang],t=translations[lang]
  return <div className="ux-home"><div className="ux-welcome"><h1>{c.title}</h1></div>
- <section className="ux-action-card ux-wish-card"><div className="ux-action-copy"><h2>{c.wish}</h2><p>{c.wishText}</p></div><img src="/wish-header.webp" alt="" width={96} height={96}/><button className="primary ux-main-action" onClick={()=>onNavigate('tree')}>{c.wishAction}<span aria-hidden="true">›</span></button></section>
+ <section className="ux-action-card ux-wish-card"><div className="ux-action-copy"><h2>{c.wish}</h2><p>{c.wishText}</p></div><img src="/wish-header.webp" alt="" width={96} height={96} decoding="async" fetchPriority="high"/><button className="primary ux-main-action" onClick={()=>onNavigate('tree')}>{c.wishAction}<span aria-hidden="true">›</span></button></section>
  <section className="ux-action-card ux-friend-card"><div className="ux-action-copy"><h2>{c.friends}</h2><p>{c.friendsText}</p></div><Mascot name="snowman"/><button className="ux-main-action" onClick={()=>onNavigate('friends')}>{c.friendsAction}<span aria-hidden="true">›</span></button></section>
  <Countdown lang={lang} snow={snow}/><div className="ux-section-heading"><h2>{c.extra}</h2><button onClick={()=>onNavigate('more')}>{c.more} ›</button></div><div className="ux-feature-list">{extras.slice(0,2).map(v=><FeatureRow key={v.id} name={v.id} label={t[v.id]} description={t[v.sub]} onClick={()=>onNavigate(v.id)}/>)}</div>
  </div>
