@@ -48,6 +48,8 @@ def test_custom_photo_private_multipart(monkeypatch):
     Image.new("RGB",(80,80),"green").save(picture,"JPEG",comment=b"private metadata")
     custom=normalize_photo(base64.b64encode(picture.getvalue()).decode())
     assert b"private metadata" not in custom
+    with Image.open(io.BytesIO(custom)) as clean:
+        assert not clean.getexif() and "comment" not in clean.info and "icc_profile" not in clean.info
     def handler(req):
         assert req.url.path=="/botfake-token/sendPhoto"
         assert req.headers["content-type"].startswith("multipart/form-data")

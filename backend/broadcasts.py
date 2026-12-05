@@ -92,6 +92,9 @@ def normalize_photo(encoded):
             source.load()
             im=ImageOps.exif_transpose(source).convert("RGB")
             im.thumbnail((1200,1200))
+            clean=Image.new("RGB",im.size)
+            clean.paste(im)
+            im=clean
             # Re-encode to remove metadata and prevent hidden payloads.
             for quality in (86,74,62,48,35):
                 out=io.BytesIO()

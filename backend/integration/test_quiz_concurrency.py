@@ -174,6 +174,10 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**rich,"button":"Changed"}).status_code==409
         assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**rich,"id":str(uuid4()),"photo":"https://invalid.test"}).status_code==422
         assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**rich,"id":str(uuid4()),"body":"🎄"*401}).status_code==422
+        # Start a new simulated rate-limit window in disposable CI PostgreSQL.
+        # Production still enforces its original admin request budget.
+        with psycopg.connect(DSN,autocommit=True) as db:
+            db.execute("UPDATE auth_rate_buckets SET hits=0 WHERE scope=%s",("admin:read:"+str(accounts[0][0]),))
         import base64,io
         from PIL import Image
         picture=io.BytesIO()
