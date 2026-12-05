@@ -177,7 +177,7 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         # Start a new simulated rate-limit window in disposable CI PostgreSQL.
         # Production still enforces its original admin request budget.
         with psycopg.connect(DSN,autocommit=True) as db:
-            db.execute("UPDATE auth_rate_buckets SET hits=0 WHERE scope=%s",("admin:read:"+str(accounts[0][0]),))
+            db.execute("UPDATE auth_rate_buckets SET hits=1 WHERE scope=%s",("admin:read:"+str(accounts[0][0]),))
         import base64,io
         from PIL import Image
         picture=io.BytesIO()
