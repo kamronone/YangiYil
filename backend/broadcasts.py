@@ -8,9 +8,10 @@ from PIL import Image, ImageOps
 import time
 from uuid import UUID
 from typing import Literal
+from datetime import datetime, timedelta, timezone
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, AwareDatetime
 from backend.auth import current_user, account_budget, configured_bot_username
 from backend.admin import admin_budget
 from backend.db import connection
@@ -34,6 +35,7 @@ class Campaign(MessageContent):
     id: UUID
     expected_recipients: int=Field(ge=1,le=MAX_RECIPIENTS)
     recipient_ids: list[UUID] | None=Field(default=None,min_length=1,max_length=500)
+    scheduled_at: AwareDatetime | None=None
 
 @router.get("/broadcast/preferences",dependencies=[Depends(account_budget)])
 def preferences(user=Depends(current_user),conn=Depends(connection)):
@@ -52,7 +54,7 @@ def recipient_count(conn):
     return conn.execute("SELECT count(*) AS n FROM users WHERE broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL") .fetchone()["n"]
 
 def summary(conn,campaign):
-    row=conn.execute("SELECT id,body,created_at,photo,button,(custom_photo IS NOT NULL) AS has_custom_photo FROM admin_broadcasts WHERE id=%s",(campaign,)).fetchone()
+    row=conn.execute("SELECT id,body,created_at,photo,button,scheduled_at,cancelled_at,(custom_photo IS NOT NULL) AS has_custom_photo FROM admin_broadcasts WHERE id=%s",(campaign,)).fetchone()
     if not row: raise HTTPException(404,"Campaign not found")
     counts=dict.fromkeys(STATUSES,0)
     counts.update({r["status"]:r["n"] for r in conn.execute("SELECT status,count(*) AS n FROM admin_broadcast_recipients WHERE broadcast_id=%s GROUP BY status",(campaign,)).fetchall()})
@@ -122,13 +124,17 @@ def create(data:Campaign,user=Depends(admin_budget),conn=Depends(connection)):
         raise HTTPException(422,"Invalid recipient selection")
     # Serialize campaign creation, snapshot the currently consenting audience, and keep retries idempotent.
     conn.execute("SELECT pg_advisory_xact_lock(2027120501)")
-    existing=conn.execute("SELECT body,created_by,photo,button,custom_photo FROM admin_broadcasts WHERE id=%s",(data.id,)).fetchone()
+    existing=conn.execute("SELECT body,created_by,photo,button,custom_photo,scheduled_at FROM admin_broadcasts WHERE id=%s",(data.id,)).fetchone()
     if existing:
-        if existing["body"]!=body or existing["created_by"]!=user or existing["photo"]!=data.photo or existing["button"]!=button or existing["custom_photo"]!=custom: raise HTTPException(409,"Campaign ID already used")
+        if existing["body"]!=body or existing["created_by"]!=user or existing["photo"]!=data.photo or existing["button"]!=button or existing["custom_photo"]!=custom or existing["scheduled_at"]!=data.scheduled_at: raise HTTPException(409,"Campaign ID already used")
         existing_ids={r["user_id"] for r in conn.execute("SELECT user_id FROM admin_broadcast_recipients WHERE broadcast_id=%s",(data.id,)).fetchall()}
         if len(existing_ids)!=data.expected_recipients or (selected is not None and existing_ids!=selected):
             raise HTTPException(409,"Campaign recipient selection changed")
         return summary(conn,data.id)
+    if data.scheduled_at is not None:
+        now=datetime.now(timezone.utc)
+        if not now<data.scheduled_at<=now+timedelta(days=30):
+            raise HTTPException(422,"Schedule must be within the next 30 days")
     if selected is None:
         rows=conn.execute("SELECT id FROM users WHERE broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL ORDER BY id LIMIT %s FOR SHARE",(MAX_RECIPIENTS+1,)).fetchall()
     else:
@@ -137,7 +143,7 @@ def create(data:Campaign,user=Depends(admin_budget),conn=Depends(connection)):
     if len(rows)>MAX_RECIPIENTS: raise HTTPException(409,"Recipient limit")
     if custom and conn.execute("SELECT count(*) AS n FROM admin_broadcasts WHERE custom_photo IS NOT NULL").fetchone()["n"]>=200:
         raise HTTPException(409,"Photo storage limit")
-    conn.execute("INSERT INTO admin_broadcasts(id,created_by,body,photo,button,custom_photo) VALUES (%s,%s,%s,%s,%s,%s)",(data.id,user,body,data.photo,button,custom))
+    conn.execute("INSERT INTO admin_broadcasts(id,created_by,body,photo,button,custom_photo,scheduled_at) VALUES (%s,%s,%s,%s,%s,%s,%s)",(data.id,user,body,data.photo,button,custom,data.scheduled_at))
     conn.execute("INSERT INTO admin_broadcast_recipients(broadcast_id,user_id) SELECT %s,unnest(%s::uuid[])",(data.id,[r["id"] for r in rows]))
     conn.commit()
     return summary(conn,data.id)
@@ -192,28 +198,81 @@ def test_delivery(data:TestMessage,user=Depends(admin_budget),conn=Depends(conne
         status=deliver_content(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],body,data.photo,button,test=True,custom=custom)
     return {"status":status}
 
+def claim_recipient(conn,campaign):
+    # Serialize cancellation with new claims.
+    state=conn.execute("SELECT cancelled_at,scheduled_at>now() AS future FROM admin_broadcasts WHERE id=%s FOR UPDATE",(campaign,)).fetchone()
+    if not state or state["cancelled_at"] or state["future"]:
+        conn.commit()
+        return None
+    row=conn.execute("""UPDATE admin_broadcast_recipients SET status='sending',claimed_at=now()
+        WHERE (broadcast_id,user_id)=(SELECT broadcast_id,user_id FROM admin_broadcast_recipients
+        WHERE broadcast_id=%s AND status='pending' ORDER BY user_id FOR UPDATE SKIP LOCKED LIMIT 1)
+        RETURNING user_id""",(campaign,)).fetchone()
+    conn.commit()
+    return row
+
+def process_batch(conn,campaign,max_jobs=10,seconds=6):
+    conn.execute("UPDATE admin_broadcast_recipients SET status='uncertain' WHERE broadcast_id=%s AND status='sending' AND claimed_at<now()-interval '5 minutes'",(campaign,))
+    conn.commit()
+    deadline=time.monotonic()+seconds
+    processed=0
+    uncertain=False
+    with httpx.Client(timeout=3,follow_redirects=False) as client:
+        for _ in range(max_jobs):
+            if time.monotonic()>=deadline: break
+            row=claim_recipient(conn,campaign)
+            if not row: break
+            recipient=conn.execute("""SELECT u.telegram_id,b.body,b.photo,b.button,b.custom_photo FROM users u JOIN admin_broadcasts b ON b.id=%s
+                WHERE u.id=%s AND b.cancelled_at IS NULL AND u.broadcast_opted_in_at IS NOT NULL AND u.broadcast_opted_out_at IS NULL AND u.broadcast_opted_in_at<=b.created_at""",(campaign,row["user_id"])).fetchone()
+            status=deliver_content(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],recipient["body"],recipient["photo"],recipient["button"],custom=recipient["custom_photo"]) if recipient else "skipped"
+            conn.execute("UPDATE admin_broadcast_recipients SET status=%s WHERE broadcast_id=%s AND user_id=%s AND status='sending'",(status,campaign,row["user_id"]))
+            conn.commit()
+            processed+=1
+            if status=="uncertain":
+                uncertain=True
+                break
+    return {"processed":processed,"uncertain":uncertain}
+
 @router.post("/admin/broadcasts/{campaign}/send")
 def send_batch(campaign:UUID,user=Depends(admin_budget),conn=Depends(connection)):
     if not sending_enabled(): raise HTTPException(403,"Production delivery only")
     reserve_auth("admin:broadcast:send",conn,6)
-    summary(conn,campaign)
-    # Interrupted delivery is ambiguous, not safe to repeat.
-    conn.execute("UPDATE admin_broadcast_recipients SET status='uncertain' WHERE broadcast_id=%s AND status='sending' AND claimed_at<now()-interval '5 minutes'",(campaign,))
-    conn.commit()
-    deadline=time.monotonic()+6
-    with httpx.Client(timeout=3,follow_redirects=False) as client:
-        for _ in range(10):
-            if time.monotonic()>=deadline: break
-            row=conn.execute("""UPDATE admin_broadcast_recipients SET status='sending',claimed_at=now()
-                WHERE (broadcast_id,user_id)=(SELECT broadcast_id,user_id FROM admin_broadcast_recipients
-                WHERE broadcast_id=%s AND status='pending' ORDER BY user_id FOR UPDATE SKIP LOCKED LIMIT 1)
-                RETURNING user_id""",(campaign,)).fetchone()
-            conn.commit()
-            if not row: break
-            recipient=conn.execute("""SELECT u.telegram_id,b.body,b.photo,b.button,b.custom_photo FROM users u JOIN admin_broadcasts b ON b.id=%s
-                WHERE u.id=%s AND u.broadcast_opted_in_at IS NOT NULL AND u.broadcast_opted_out_at IS NULL AND u.broadcast_opted_in_at<=b.created_at""",(campaign,row["user_id"])).fetchone()
-            status=deliver_content(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],recipient["body"],recipient["photo"],recipient["button"],custom=recipient["custom_photo"]) if recipient else "skipped"
-            conn.execute("UPDATE admin_broadcast_recipients SET status=%s WHERE broadcast_id=%s AND user_id=%s AND status='sending'",(status,campaign,row["user_id"]))
-            conn.commit()
-            if status=="uncertain": break
+    state=summary(conn,campaign)
+    if state["cancelled_at"] or (state["scheduled_at"] and state["scheduled_at"]>datetime.now(timezone.utc)):
+        raise HTTPException(409,"Campaign cancelled or not due")
+    process_batch(conn,campaign)
     return summary(conn,campaign)
+
+@router.post("/admin/broadcasts/{campaign}/cancel")
+def cancel_campaign(campaign:UUID,user=Depends(admin_budget),conn=Depends(connection)):
+    row=conn.execute("SELECT cancelled_at FROM admin_broadcasts WHERE id=%s FOR UPDATE",(campaign,)).fetchone()
+    if not row: raise HTTPException(404,"Campaign not found")
+    if row["cancelled_at"] is None:
+        if not conn.execute("SELECT 1 FROM admin_broadcast_recipients WHERE broadcast_id=%s AND status IN ('pending','sending') LIMIT 1",(campaign,)).fetchone():
+            raise HTTPException(409,"Campaign already finished")
+        conn.execute("UPDATE admin_broadcasts SET cancelled_at=now() WHERE id=%s",(campaign,))
+        conn.execute("UPDATE admin_broadcast_recipients SET status='skipped' WHERE broadcast_id=%s AND status='pending'",(campaign,))
+    conn.commit()
+    return summary(conn,campaign)
+
+def run_scheduled(max_jobs=60,seconds=40):
+    if not sending_enabled():
+        return {"enabled":False,"processed":0}
+    processed=0
+    deadline=time.monotonic()+seconds
+    for conn in connection():
+        # Manual drafts remain untouched.
+        conn.execute("""UPDATE admin_broadcast_recipients r SET status='uncertain'
+            FROM admin_broadcasts b WHERE b.id=r.broadcast_id AND b.scheduled_at IS NOT NULL
+            AND b.scheduled_at<=now() AND r.status='sending' AND r.claimed_at<now()-interval '5 minutes'""")
+        conn.commit()
+        due=conn.execute("""SELECT b.id FROM admin_broadcasts b WHERE b.scheduled_at<=now()
+            AND b.cancelled_at IS NULL AND EXISTS(SELECT 1 FROM admin_broadcast_recipients r
+            WHERE r.broadcast_id=b.id AND r.status='pending') ORDER BY b.scheduled_at,b.id LIMIT 20""").fetchall()
+        for row in due:
+            remaining=deadline-time.monotonic()
+            if remaining<=0 or processed>=max_jobs: break
+            result=process_batch(conn,row["id"],max_jobs=max_jobs-processed,seconds=remaining)
+            processed+=result["processed"]
+            if result["uncertain"]: break
+    return {"enabled":True,"processed":processed}

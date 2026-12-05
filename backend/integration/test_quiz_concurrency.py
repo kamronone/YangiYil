@@ -26,7 +26,7 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert db.execute("SELECT current_database() AS db").fetchone()["db"] == "yy_ci"
         assert db.execute("SELECT count(*) AS n FROM information_schema.tables WHERE table_schema='public'").fetchone()["n"] == 0
         root = Path(__file__).resolve().parents[1] / "migrations"
-        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql", "095_admin_broadcasts.sql", "096_broadcast_opt_out.sql", "097_broadcast_media.sql", "098_broadcast_custom_photo.sql"):
+        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql", "095_admin_broadcasts.sql", "096_broadcast_opt_out.sql", "097_broadcast_media.sql", "098_broadcast_custom_photo.sql", "099_broadcast_schedule.sql"):
             db.execute((root / migration).read_text())
         accounts = []
         for i in range(N + 1):
@@ -203,6 +203,37 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         loaded=request(client,"GET",path,owner_headers)
         assert Image.open(io.BytesIO(base64.b64decode(loaded["jpeg"]))).format=="JPEG"
         assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**custom,"id":str(uuid4()),"photo":"newyear"}).status_code==422
+        from datetime import datetime,timedelta,timezone
+        with psycopg.connect(DSN,autocommit=True) as db:
+            db.execute("UPDATE auth_rate_buckets SET hits=1 WHERE scope=%s",("admin:read:"+str(accounts[0][0]),))
+            db.execute("UPDATE auth_rate_buckets SET hits=1 WHERE scope=%s",("admin:broadcast:send",))
+        scheduled={**only,"id":str(uuid4()),"body":"CI scheduled","scheduled_at":(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()}
+        plan=request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=scheduled)
+        assert plan["scheduled_at"] and not plan["cancelled_at"]
+        assert request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=scheduled)==plan
+        assert client.post("/api/admin/broadcasts/"+scheduled["id"]+"/cancel",headers=guest_headers).status_code==403
+        with monkeypatch.context() as mock:
+            mock.setenv("VERCEL_ENV","production")
+            mock.setenv("TELEGRAM_BOT_TOKEN","ci-fake-token-never-sent")
+            mock.setenv("TELEGRAM_BOT_USERNAME","CIYangiYilBot")
+            mock.setattr(broadcasts,"deliver",lambda client,token,chat_id,text: delivered.append((chat_id,text)) or "sent")
+            delivered.clear()
+            assert client.post("/api/admin/broadcasts/"+scheduled["id"]+"/send",headers=owner_headers).status_code==409
+            assert broadcasts.run_scheduled()["processed"]==0 and not delivered
+            with psycopg.connect(DSN,autocommit=True) as db:
+                db.execute("UPDATE admin_broadcasts SET scheduled_at=now()-interval '1 minute' WHERE id=%s",(scheduled["id"],))
+            assert broadcasts.run_scheduled()["processed"]==1 and len(delivered)==1 and delivered[0][0]==9000000002
+            assert broadcasts.run_scheduled()["processed"]==0
+            pending={**scheduled,"id":str(uuid4())}
+            request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=pending)
+            cancel=request(client,"POST","/api/admin/broadcasts/"+pending["id"]+"/cancel",owner_headers)
+            assert cancel["cancelled_at"] and cancel["counts"]["skipped"]==1
+            assert request(client,"POST","/api/admin/broadcasts/"+pending["id"]+"/cancel",owner_headers)==cancel
+            assert client.post("/api/admin/broadcasts/"+pending["id"]+"/send",headers=owner_headers).status_code==409
+            with psycopg.connect(DSN,autocommit=True) as db:
+                db.execute("UPDATE admin_broadcasts SET scheduled_at=now()-interval '1 minute' WHERE id=%s",(pending["id"],))
+            assert broadcasts.run_scheduled()["processed"]==0 and len(delivered)==1
+        print("CI_SCHEDULED_BROADCAST_OK future_blocked=true automatic_due_only=true manual_drafts_untouched=true cancellation=true duplicates=0")
         print("CI_CUSTOM_PHOTO_OK private=true immutable=true format_checked=true")
         print("CI_BROADCAST_MEDIA_OK stored=true validated=true immutable=true")
         print("CI_SELECTED_RECIPIENTS_OK exclusive=true changed_selection_blocked=true opted_out_blocked=true duplicates_blocked=true")

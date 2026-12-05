@@ -213,6 +213,10 @@
     {
       "path": "/api/internal/notifications",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/internal/broadcasts",
+      "schedule": "0 4 * * *"
     }
   ]
 }
