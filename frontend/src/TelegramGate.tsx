@@ -1,4 +1,5 @@
 import {useEffect,useState,lazy,Suspense} from 'react'
+import ActivityPrivacy from './ActivityPrivacy'
 import ScreenBoundary,{ScreenLoading} from './ScreenBoundary'
 import {initialRouteHints,warmRoute} from './routeLoaders'
 const loadApp=()=>import('./App')
@@ -35,5 +36,5 @@ export default function TelegramGate(){
  useEffect(()=>{function expired(){pending=null;try{sessionStorage.removeItem(storage)}catch{}setSession(null);setFailed(true)}window.addEventListener('yangiyil-session-expired',expired);return()=>window.removeEventListener('yangiyil-session-expired',expired)},[])
  if(session&&init)return <ScreenBoundary key={session.user_id} lang={lang}><Suspense fallback={<ScreenLoading lang={lang}/>}><App key={session.user_id} session={session}/></Suspense></ScreenBoundary>
  const url=miniAppLink(bot)
- return <main className="telegram-gate"><img src="/icon-192.png" width={88} height={88} alt=""/><h1>YangiYil 2027</h1><p role="status">{!init?t.outside:failed?t.error:t.loading}</p>{!init&&url&&<a className="friends-share" href={url}>{t.open}</a>}{!init&&configFailed&&<p role="alert">{t.configError}</p>}{((init&&failed)||(!init&&configFailed))&&<button onClick={()=>setRetry(r=>r+1)}>{t.retry}</button>}</main>
+ return <main className="telegram-gate"><img src="/icon-192.png" width={88} height={88} alt=""/><h1>YangiYil 2027</h1><p role="status">{!init?t.outside:failed?t.error:t.loading}</p>{init&&<ActivityPrivacy lang={lang}/> }{!init&&url&&<a className="friends-share" href={url}>{t.open}</a>}{!init&&configFailed&&<p role="alert">{t.configError}</p>}{((init&&failed)||(!init&&configFailed))&&<button onClick={()=>setRetry(r=>r+1)}>{t.retry}</button>}</main>
 }

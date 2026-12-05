@@ -26,7 +26,7 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert db.execute("SELECT current_database() AS db").fetchone()["db"] == "yy_ci"
         assert db.execute("SELECT count(*) AS n FROM information_schema.tables WHERE table_schema='public'").fetchone()["n"] == 0
         root = Path(__file__).resolve().parents[1] / "migrations"
-        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql", "095_admin_broadcasts.sql", "096_broadcast_opt_out.sql", "097_broadcast_media.sql", "098_broadcast_custom_photo.sql", "099_broadcast_schedule.sql", "100_broadcast_rich.sql"):
+        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql", "095_admin_broadcasts.sql", "096_broadcast_opt_out.sql", "097_broadcast_media.sql", "098_broadcast_custom_photo.sql", "099_broadcast_schedule.sql", "100_broadcast_rich.sql", "101_daily_activity.sql", "102_friend_greetings.sql", "103_shared_trees.sql", "104_shared_tree_ranking.sql"):
             db.execute((root / migration).read_text())
         accounts = []
         for i in range(N + 1):
@@ -56,6 +56,48 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         print("CI_AWARDS_SUMMARY_OK accounts=2 private_payload=counts_only")
         tree = request(client, "POST", "/api/friends/trees", accounts[0][1], 201, json={"nickname":"CI owner","answers":[0]*10})
     base = "/api/friends/trees/" + tree["id"]
+    # Validate new SQL and authorization against disposable PostgreSQL.
+    from uuid import uuid4
+    monkeypatch.setenv("ADMIN_TELEGRAM_IDS", "9000000000")
+    with TestClient(app) as client:
+        owner_headers, guest_headers = accounts[0][1], accounts[1][1]
+        assert client.post(base+"/greetings",headers=owner_headers,json={"body":"self"}).status_code==403
+        assert request(client,"POST",base+"/greetings",guest_headers,201,json={"body":"CI wish"})=={"sent":True}
+        assert request(client,"POST",base+"/greetings",guest_headers,201,json={"body":"duplicate"})=={"sent":True}
+        assert request(client,"GET",base+"/greetings",guest_headers)=={"owner":False,"sent":True,"items":[]}
+        greeting=request(client,"GET",base+"/greetings",owner_headers)["items"][0]
+        assert greeting["body"]=="CI wish" and set(greeting)=={"id","sealed","body"}
+        assert client.delete(base+"/greetings/"+greeting["id"],headers=guest_headers).status_code==403
+        with psycopg.connect(DSN,autocommit=True) as db:
+            db.execute("UPDATE friend_greetings SET unlock_at=now()+interval '1 day' WHERE id=%s",(greeting["id"],))
+        assert request(client,"GET",base+"/greetings",owner_headers)["items"][0]["body"] is None
+        assert client.delete(base+"/greetings/"+greeting["id"],headers=owner_headers).status_code==204
+        payload={"title":"CI shared","request_id":str(uuid4())}
+        shared=request(client,"POST","/api/friends/shared",owner_headers,201,json=payload)
+        assert request(client,"POST","/api/friends/shared",owner_headers,201,json=payload)["id"]==shared["id"]
+        path="/api/friends/shared/"+shared["id"]
+        assert request(client,"GET",path+"/ranking",owner_headers)=={"enabled":False}
+        assert client.put(path+"/ranking",headers=guest_headers,json={"enabled":True}).status_code==404
+        for body in ("first","updated"):
+            result=request(client,"PUT",path+"/ornament",guest_headers,json={"nickname":"CI","kind":"star","body":body})
+            assert len(result["items"])==1 and result["items"][0]["body"]==body
+        assert request(client,"GET","/api/friends/shared-ranking",guest_headers)==[]
+        request(client,"PUT",path+"/ranking",owner_headers,json={"enabled":True})
+        assert request(client,"GET","/api/friends/shared-ranking",guest_headers)==[{"title":"CI shared","ornaments":1}]
+        request(client,"PUT",path+"/ranking",owner_headers,json={"enabled":False})
+        assert request(client,"GET","/api/friends/shared-ranking",guest_headers)==[]
+        assert client.delete(path,headers=guest_headers).status_code==404
+        assert client.delete(path,headers=owner_headers).status_code==204
+        for _ in range(2):
+            assert client.post("/api/activity/visit",headers=guest_headers,json={"section":"friends","source":"friend_invite"}).status_code==204
+        assert client.get("/api/admin/growth",headers=guest_headers).status_code==403
+        growth=request(client,"GET","/api/admin/growth",owner_headers)
+        assert growth["available"] and growth["visitors"]==1 and growth["invited"]==1
+        assert growth["sections"]=={"friends":1} and growth["sources"]=={"friend_invite":1}
+        assert request(client,"GET","/api/awards/collection",owner_headers)["wishes"]==2
+        with psycopg.connect(DSN,autocommit=True) as db:
+            db.execute("DELETE FROM daily_activity")
+        print("CI_NEW_FEATURES_OK greetings shared_tree ranking growth collection")
     # Authorization checks on actual DB records; all identities are disposable CI fixtures.
     monkeypatch.setenv("ADMIN_TELEGRAM_IDS", "9000000000")
     with TestClient(app) as client:
