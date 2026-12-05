@@ -72,7 +72,11 @@ def callback_edit(query):
     elif kind=="card" and action=="open" and n==0: n=1
     elif kind=="timer" and action=="refresh": pass
     else: return None
-    return {"chat_id":cid,"message_id":mid,**game_payload(kind,lang,n,score)}
+    payload={"chat_id":cid,"message_id":mid,**game_payload(kind,lang,n,score)}
+    if kind=="tree" and m.get("photo"):
+        payload["_tree_count"]=n
+        payload["text"]=f"🎄 {COPY[lang][0]} · {n}/10"+("\n🎉 "+COPY[lang][3] if n==10 else "")
+    return payload
 
 @router.post("/chat-game-callback")
 async def chat_game_callback(request:Request):
@@ -89,8 +93,15 @@ async def chat_game_callback(request:Request):
     except (ValueError,TypeError,AttributeError): raise HTTPException(400,"Invalid callback") from None
     if not payload: raise HTTPException(400,"Invalid callback")
     try:
-        async with httpx.AsyncClient(timeout=4,follow_redirects=False) as client:
-            response=await client.post("https://api.telegram.org/bot"+token+"/editMessageText",json=payload)
+        async with httpx.AsyncClient(timeout=5,follow_redirects=False) as client:
+            if "_tree_count" in payload:
+                from backend.chat_game_art import tree_png
+                from starlette.concurrency import run_in_threadpool
+                png=await run_in_threadpool(tree_png,payload.pop("_tree_count"))
+                fields={"chat_id":str(payload["chat_id"]),"message_id":str(payload["message_id"]),"media":json.dumps({"type":"photo","media":"attach://tree","caption":payload["text"]},ensure_ascii=False),"reply_markup":json.dumps(payload["reply_markup"],ensure_ascii=False)}
+                response=await client.post("https://api.telegram.org/bot"+token+"/editMessageMedia",data=fields,files={"tree":("tree.png",png,"image/png")})
+            else:
+                response=await client.post("https://api.telegram.org/bot"+token+"/editMessageText",json=payload)
         body=response.json()
         return {"ok":response.status_code==200 and body.get("ok") is True or response.status_code==400 and "message is not modified" in str(body.get("description","")).lower()}
-    except (httpx.HTTPError,ValueError,AttributeError): return {"ok":False}
+    except (httpx.HTTPError,ValueError,AttributeError,OSError): return {"ok":False}
