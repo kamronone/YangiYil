@@ -19,7 +19,7 @@ function DeferredChatWidgets({lang,token}:{lang:Lang;token:string}){
   observer.observe(ref.current)
   return()=>observer.disconnect()
  },[visible])
- return <div ref={ref}>{visible?<ScreenBoundary lang={lang}><Suspense fallback={<ScreenLoading lang={lang}/>}><ChatWidgets lang={lang} token={token}/></Suspense></ScreenBoundary>:<div className="panel" style={{minHeight:72}}><button type="button" onClick={()=>setVisible(true)}>{({ru:'Праздничные игры в Telegram',uz:'Telegramʼdagi bayram oʻyinlari',en:'Holiday games in Telegram'})[lang]}</button></div>}</div>
+ return <div ref={ref} style={{marginTop:12}}>{visible?<ScreenBoundary lang={lang}><Suspense fallback={<ScreenLoading lang={lang}/>}><ChatWidgets lang={lang} token={token}/></Suspense></ScreenBoundary>:<div className="panel" style={{minHeight:72}}><button type="button" onClick={()=>setVisible(true)}>{({ru:'Праздничные игры в Telegram',uz:'Telegramʼdagi bayram oʻyinlari',en:'Holiday games in Telegram'})[lang]}</button></div>}</div>
 }
 export default function Games({lang,token}:{lang:Lang;token:string}){
  const t=copy[lang]
