@@ -267,3 +267,21 @@
 .owner-review-list label>span{font-size:13px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}
 .owner-review-list select{width:100%;min-width:0;min-height:38px;font-size:14px}
 @media(min-width:720px){.owner-review-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Keep the festive scene readable without motion, including Telegram's guest flow. */
+:root[data-motion=off] .climb-player{transition:none}
+:root[data-motion=off] .climb-player img,
+:root[data-motion=off] .climb-feedback,
+:root[data-motion=off] .finale-celebration strong,
+:root[data-motion=off] .finale-ornament,
+:root[data-motion=off] .finale-star,
+:root[data-motion=off] .finale-meter span,
+:root[data-motion=off] .app-page .friends-bauble.ux-my-ornament{animation:none!important}
+:root[data-motion=off] .finale-celebration i,
+:root[data-motion=off] .quiz-confetti{display:none}
+
+/* Long localized answers must not stretch the two-column quiz beyond the screen. */
+.climb-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+.app-page .climb-choices button{min-width:0;overflow-wrap:anywhere}
+.climb-choices button strong,.climb-choices .friends-answer-label{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.climb-feedback,.guest-shell .climb-feedback{max-width:calc(100% - 16px);white-space:normal;text-align:center;overflow-wrap:anywhere}
