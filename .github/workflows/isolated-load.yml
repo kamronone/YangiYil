@@ -1,0 +1,40 @@
+name: Isolated PostgreSQL load
+on:
+  push:
+    branches: [develop]
+    paths: ['backend/integration/load_quiz.py','.github/workflows/isolated-load.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  load:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: yy_ci
+          POSTGRES_PASSWORD: yy_ci_local_only
+          POSTGRES_DB: yy_ci
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U yy_ci -d yy_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version-file: '.python-version'
+      - run: python3 -m pip install -r requirements.txt
+      - name: 100, 250 and 500 virtual users
+        env:
+          YANGIYIL_CI_LOAD: '1'
+          YANGIYIL_CI_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: python3 -m backend.integration.load_quiz
