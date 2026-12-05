@@ -92,7 +92,7 @@ jobs:
         if: success() || failure()
         run: |
           python3 -m venv /tmp/yy-audit
-          /tmp/yy-audit/bin/python -m pip install --disable-pip-version-check pip-audit
+          /tmp/yy-audit/bin/python -m pip install --disable-pip-version-check pip-audit==2.10.1
           /tmp/yy-audit/bin/pip-audit -r requirements.txt --progress-spinner off
 
   preview-deploy:
