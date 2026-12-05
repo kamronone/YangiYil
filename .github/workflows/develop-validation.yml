@@ -73,9 +73,31 @@ jobs:
       - name: Concurrent quiz and retry against disposable PostgreSQL
         run: python3 -m pytest backend/integration/test_quiz_concurrency.py -q -s
 
+  dependency-audit:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version-file: '.python-version'
+      - name: Audit npm dependencies (including build tools)
+        run: |
+          npm --prefix frontend install --ignore-scripts --no-audit --no-fund
+          npm --prefix frontend audit --audit-level=high
+      - name: Audit Python dependencies
+        if: success() || failure()
+        run: |
+          python3 -m venv /tmp/yy-audit
+          /tmp/yy-audit/bin/python -m pip install --disable-pip-version-check pip-audit
+          /tmp/yy-audit/bin/pip-audit -r requirements.txt --progress-spinner off
+
   preview-deploy:
     if: github.ref == 'refs/heads/develop' && vars.ENABLE_PREVIEW_DEPLOY == 'true'
-    needs: [frontend, backend, postgres-concurrency]
+    needs: [frontend, backend, postgres-concurrency, dependency-audit]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: preview-deploy
