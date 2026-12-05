@@ -36,12 +36,12 @@ export default function AdminPanel({lang,token,onBack}:{lang:Lang;token:string;o
   }catch(e){if(live.current){setData(null);setDays(null);setError(e instanceof ApiError&&(e.status===403||e.status===401)?'denied':'error')}}
   finally{pending.current=false;if(live.current)setBusy(false)}
  }
- useEffect(()=>{live.current=true;setData(null);setDays(null);void refresh();return()=>{live.current=false}},[token])
+ useEffect(()=>{live.current=true;setData(null);setDays(null);const reload=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void refresh()};reload();const timer=window.setInterval(reload,60000);document.addEventListener('visibilitychange',reload);window.addEventListener('online',reload);return()=>{live.current=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',reload);window.removeEventListener('online',reload)}},[token])
  const peak=Math.max(1,...(days??[]).map(d=>d.total))
  function metric(index:number){return <div className="dashboard-metric" key={keys[index]}><HolidayIcon name={icons[index]}/><strong>{fmt(data?.counts[keys[index]])}</strong><small>{t.metrics[index]}</small></div>}
- return <><div className="dashboard-header"><div><h1>{t.title}</h1>{data&&<small>{t.updated}: {new Date(data.generated_at).toLocaleString(lang,{timeZone:'Asia/Tashkent'})}</small>}</div><button type="button" onClick={()=>void refresh()} disabled={busy||error==='denied'}>{t.refresh}</button></div>
+ return <><div className="dashboard-header"><div><h1>{t.title}</h1>{data&&<small>{t.updated}: {new Date(data.generated_at).toLocaleString(lang,{timeZone:'Asia/Tashkent'})}</small>}</div></div>
  {busy&&<p role="status" className="dashboard-loading">{t.loading}</p>}
- {error&&<section className="panel stack"><p className="error" role="alert">{t[error]}</p>{error==='error'&&<button onClick={()=>void refresh()}>{t.refresh}</button>}<button onClick={onBack}>{t.back}</button></section>}
+ {error&&<section className="panel stack"><p className="error" role="alert">{t[error]}</p><button onClick={onBack}>{t.back}</button></section>}
  {data&&<><section className="panel dashboard-section"><h2>{t.people}</h2><div className="dashboard-metrics audience">{[0,1,2].map(metric)}</div><p className="dashboard-hint">{detail.session}</p></section>
  <AdminAnalytics lang={lang} token={token}/>
  <section className="panel dashboard-section"><div className="dashboard-title"><h2>{t.registration}</h2><strong>{days?fmt(chartTotal(days)):'—'}</strong></div>{days===null?<p className="dashboard-hint" role="status">{detail.partial}</p>:days.length===0?<p className="dashboard-hint">{detail.empty}</p>:<div className="dashboard-chart" aria-label={t.registration}>{days.map(d=><div className="dashboard-day" key={d.day}><span>{fmt(d.total)}</span><div className="dashboard-bar-track"><div style={{height:chartHeight(d.total,peak)+'%'}}/></div><small>{d.day.slice(8,10)}.{d.day.slice(5,7)}</small></div>)}</div>}</section>
