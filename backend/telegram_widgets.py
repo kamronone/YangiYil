@@ -252,11 +252,22 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
     if direct_game:
         from backend.chat_games import game_payload
         method,payload="sendMessage",{"chat_id":row["telegram_id"],**game_payload(data.kind,data.lang)}
+        if data.kind=="tree":
+            method="sendPhoto"
+            payload["caption"]="🎄 "+COPY[data.lang]["tree"]+" · 0/10"
+            payload.pop("text")
     else:
         method,payload=("sendMessage",standard_message(row["telegram_id"],bot,data)) if data.standard else message_payload(row["telegram_id"],bot,data)
     try:
         url="https://api.telegram.org/bot"+token+"/"+method
-        if method=="sendLivePhoto" and payload["live_photo"]=="attach://video":
+        if method=="sendPhoto" and direct_game:
+            from backend.chat_game_art import tree_png
+            fields={k:json.dumps(v,ensure_ascii=False) if isinstance(v,dict) else str(v) for k,v in payload.items()}
+            r=httpx.post(url,data=fields,files={"photo":("tree.png",tree_png(0),"image/png")},timeout=8,follow_redirects=False)
+            if definitive_rejection(r) and rejection_category(r)!="permission":
+                from backend.chat_games import game_payload
+                r=httpx.post("https://api.telegram.org/bot"+token+"/sendMessage",json={"chat_id":row["telegram_id"],**game_payload(data.kind,data.lang)},timeout=4,follow_redirects=False)
+        elif method=="sendLivePhoto" and payload["live_photo"]=="attach://video":
             assets=local_live_media()
             if not assets:
                 return {"status":"failed"}
