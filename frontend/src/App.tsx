@@ -4,6 +4,7 @@ import {routeLoaders,warmRoute} from './routeLoaders'
 import './styles.css'
 import './ui-v3.css'
 import './ux-v4.css'
+import './ui-v5.css'
 import {ScreenLoading} from './ScreenBoundary'
 import {friendLaunch} from './friendLaunch'
 import {commandPage} from './commandPage'
@@ -51,7 +52,7 @@ export default function App({session}:{session:TelegramSession}){
  const t=(k:TextKey)=>translations[state.lang][k]
  const ux=uxCopy[state.lang]
  const backPage=backDestination(page,trail) as Page
- const nativeBack=Boolean(telegram()?.BackButton)
+ const [nativeBack,setNativeBack]=useState(false)
  const guestOnly=Boolean(incomingFriend&&page==='friends')
  const fullscreenRequested=useRef(false)
  useEffect(()=>{if(guestOnly){if(!fullscreenRequested.current)fullscreenRequested.current=openGuestFullscreen(telegram())}else if(fullscreenRequested.current){fullscreenRequested.current=false;try{telegram()?.exitFullscreen?.()}catch{}}},[guestOnly])
@@ -61,10 +62,10 @@ export default function App({session}:{session:TelegramSession}){
  useEffect(()=>{document.documentElement.lang=state.lang},[state.lang])
  useEffect(()=>{if(page!=='awards')return;let alive=true;api<{wish_count:number;santa_count:number;capsule_count:number;opened:number[]}>('/api/awards/summary',session.access_token).then(v=>{if(alive){setCloudWishCount(v.wish_count);setCloudSantaCount(v.santa_count);setCloudCapsuleCount(v.capsule_count);setCloudOpened(v.opened)}}).catch(()=>{});return()=>{alive=false}},[page,session.access_token])
  useEffect(()=>{document.documentElement.dataset.motion=preferences.snow?'on':'off'},[preferences.snow])
- useEffect(()=>{const back=telegram()?.BackButton;if(!back)return;const home=goBack;try{if(page==='home'||guestOnly)back.hide();else back.show();back.onClick(home)}catch{}return()=>{try{back.offClick(home);back.hide()}catch{}}},[page,backPage,trail,guestOnly])
+ useEffect(()=>{const back=telegram()?.BackButton;setNativeBack(false);if(!back||page==='home'||guestOnly){try{back?.hide()}catch{}return}const home=goBack;try{back.onClick(home);back.show();setNativeBack(true)}catch{try{back.offClick(home);back.hide()}catch{}}return()=>{try{back.offClick(home);back.hide()}catch{}}},[page,backPage,trail,guestOnly])
  useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: light)');const apply=()=>{document.documentElement.dataset.theme=preferences.theme==='system'?(media.matches?'light':'dark'):preferences.theme;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',document.documentElement.dataset.theme==='light'?'#f6f5ed':'#102c28')};apply();media.addEventListener('change',apply);try{localStorage.setItem('yangiyil-preferences',JSON.stringify(preferences));setPreferencesError(false)}catch{setPreferencesError(true)}return()=>media.removeEventListener('change',apply)},[preferences])
  function navigate(next:Page){if(next===page)return;warmRoute(next);clearInvites();setTrail(old=>[...old.slice(-7),page]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
- function selectTab(next:Page){warmRoute(next);clearInvites();setTrail([]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
+ function selectTab(next:Page){if(next===page&&!incomingFriend&&!incomingInvite){window.scrollTo({top:0,behavior:'auto'});return}warmRoute(next);clearInvites();setTrail([]);setPage(next);window.scrollTo({top:0,behavior:'auto'})}
  function change(patch:Partial<State>){setState(s=>({...s,...patch}))}
  if(guestOnly)return <div className="wrap app-shell guest-shell"><ScreenBoundary lang={state.lang}><Suspense fallback={null}><GuestControls lang={state.lang} onLanguage={lang=>change({lang})}/></Suspense></ScreenBoundary><main className="app-page page-friends guest-page"><ScreenBoundary lang={state.lang}><Suspense fallback={<ScreenLoading lang={state.lang}/>}><Friends key={incomingFriend} lang={state.lang} invite={incomingFriend} session={session} guestOnly onOwnTree={()=>{setIncomingFriend('');window.scrollTo({top:0,behavior:'auto'})}}/></Suspense></ScreenBoundary></main></div>
  return <><div className={'wrap app-shell '+(page==='home'?'home-wrap':'')}><header className="app-header"><button className="brand brand-button" aria-label="YangiYil" onClick={()=>selectTab('home')}><BrandMark/><span className="brand-word">Yangi<span>Yil</span></span></button>{page==='home'?<span className="app-greeting">2027</span>:!nativeBack&&<button className="ux-back" onClick={goBack} aria-label={t('back')}>‹ <span>{t('back')}</span></button>}</header>

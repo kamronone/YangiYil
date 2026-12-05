@@ -5,3 +5,8 @@ describe('simple navigation',()=>{it('groups all secondary pages under more',()=
 describe('back navigation',()=>{it('returns to the screen the user came from',()=>{expect(backDestination('santa',['home'])).toBe('home');expect(backDestination('santa',['more'])).toBe('more');expect(backDestination('cloud',['home','more','settings'])).toBe('settings')});it('has safe fallback for direct launches',()=>{expect(backDestination('friends',[])).toBe('home');expect(backDestination('advent',[])).toBe('more');expect(backDestination('admin',[])).toBe('cloud')})})
 
 it('describes only available settings in every language',()=>{expect(uxCopy.ru.settingsSub).toBe('Язык, тема и аккаунт');expect(uxCopy.uz.settingsSub).toBe('Til, mavzu va hisob');expect(uxCopy.en.settingsSub).toBe('Language, theme and account')})
+
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+import {HomeGuide,MoreMenu} from './SimpleHome'
+it('renders distinct full-card actions and keeps games directly reachable',()=>{for(const lang of ['ru','uz','en'] as const){const html=renderToStaticMarkup(createElement(HomeGuide,{lang,snow:false,onNavigate:()=>{}}));expect(html.match(/ux-feature-action/g)).toHaveLength(2);expect(html).toContain(uxCopy[lang].wishAction);expect(html).toContain(uxCopy[lang].friendsAction);expect(html.match(/ux-feature-row/g)).toHaveLength(2);expect(html).toContain('ux-feature-row');const more=renderToStaticMarkup(createElement(MoreMenu,{lang,onNavigate:()=>{}}));expect(more.match(/ux-feature-row/g)).toHaveLength(6);expect(more).toContain(uxCopy[lang].settingsSub)}})

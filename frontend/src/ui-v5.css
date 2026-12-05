@@ -1,0 +1,24 @@
+/* UI 5: one compact standard, isolated from fullscreen guest quizzes. */
+.app-shell:not(.guest-shell){--ui-space:10px;--ui-radius:14px;--ui-small-radius:11px;--ui-control:44px;max-width:520px}
+.app-shell:not(.guest-shell) .app-header{min-height:44px;gap:10px;margin-bottom:10px}
+.app-shell:not(.guest-shell) .app-page .panel{padding:12px;margin-block:10px;box-shadow:none}
+.app-shell:not(.guest-shell) .app-page .panel:first-child{margin-top:0}
+.app-shell:not(.guest-shell) .app-page .panel:last-child{margin-bottom:0}
+.app-shell:not(.guest-shell) .app-page .section-intro{min-height:82px;grid-template-columns:minmax(0,1fr) 68px;padding:12px;margin-bottom:10px;border-radius:14px;box-shadow:none}
+.app-shell:not(.guest-shell) .section-intro .section-artwork,.app-shell:not(.guest-shell) .section-intro .wish-header-art{width:68px;height:68px;object-fit:contain}
+.app-shell:not(.guest-shell) .app-page .section-intro h1{font-size:21px;overflow-wrap:anywhere}
+.app-shell:not(.guest-shell) .app-page .section-intro p{font-size:13px;line-height:1.4}
+.ux-page-heading{margin:0 0 12px;min-width:0}.ux-page-heading h1{margin:0;font-size:23px;overflow-wrap:anywhere}.ux-page-heading p{margin:5px 0 0;color:var(--muted);font-size:13px}
+.ux-icon-heading{display:flex;align-items:center;gap:10px;min-height:44px}.ux-icon-heading>.holiday-icon{width:34px;height:34px;flex:none}
+.app-page .ux-home{gap:10px}.app-page .ux-home .ux-feature-action{display:grid;width:100%;grid-template-columns:minmax(0,1fr) 70px;align-items:center;gap:8px;padding:12px;text-align:left;min-height:110px;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--text);box-shadow:none}
+.app-page .ux-home .ux-wish-card{border-color:#81976d}.ux-feature-action .ux-action-copy{display:grid;gap:5px}.ux-feature-action .ux-action-copy>strong{font-size:16px;line-height:1.25;overflow-wrap:anywhere}.ux-action-description{color:var(--muted);font-size:13px;line-height:1.35;font-weight:400}.ux-action-link{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--gold);font-weight:750}.ux-action-link>span{font-size:19px;line-height:1}
+.app-page .ux-home .ux-feature-action img,.app-page .ux-home .ux-feature-action .mascot{width:70px;height:70px}
+.app-page .ux-feature-list .ux-feature-row,.app-page .ux-game-picker button{min-height:60px;gap:10px;padding:9px 10px}.ux-feature-row .holiday-icon,.ux-game-picker .holiday-icon{width:34px;height:34px}
+.app-page .ux-feature-row .ux-row-text small,.ux-game-picker small{font-size:12px;line-height:1.35}
+.app-page .ux-language-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.app-page .ux-language-options button{position:relative;justify-content:center;font-size:13px;min-height:44px;padding:8px 4px;min-width:0}.app-page .ux-language-options button[aria-pressed=true]{background:var(--ui-control-bg);padding-inline-end:17px}.ux-language-check{position:absolute;inset-inline-end:5px;font-size:11px}
+.ux-profile-summary{display:flex;align-items:center;gap:10px;margin-bottom:12px}.ux-profile-summary>div{min-width:0}.ux-profile-summary small{color:var(--muted);font-size:12px}.ux-profile-summary h2{margin:2px 0 0;overflow-wrap:anywhere}.ux-profile-avatar{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--ui-control-bg);border:1px solid var(--line);color:var(--gold);font-size:20px;font-weight:750}
+.app-nav button,.app-nav button.active{min-height:52px;gap:3px;border-radius:11px}.app-nav .ux-nav-icon{width:22px;height:22px}.app-nav button .nav-label{font-size:11px}.app-nav button.active{background:var(--ui-control-bg)}
+.app-shell:not(.guest-shell) .app-page .stack{gap:9px}.app-shell:not(.guest-shell) .app-page .listrow{min-width:0;align-items:center}.app-shell:not(.guest-shell) .app-page .listrow>div{min-width:0;overflow-wrap:anywhere}
+.app-shell:not(.guest-shell) .app-page .settings-account{padding:0}
+.app-shell:not(.guest-shell) .app-page .chat-widget-grid button{min-height:48px;padding:8px;font-size:13px}
+@media(max-width:360px){.app-page .ux-home .ux-feature-action{grid-template-columns:minmax(0,1fr) 58px;padding:10px}.app-page .ux-home .ux-feature-action img,.app-page .ux-home .ux-feature-action .mascot{width:58px;height:58px}.app-page .ux-language-options button{font-size:12px}.app-shell:not(.guest-shell) .app-page .section-intro{grid-template-columns:minmax(0,1fr) 56px}.app-shell:not(.guest-shell) .section-intro .section-artwork,.app-shell:not(.guest-shell) .section-intro .wish-header-art{width:56px;height:56px}.app-nav button .nav-label{font-size:10px}}
