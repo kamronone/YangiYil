@@ -51,13 +51,15 @@ class ApiPrivacyMiddleware:
                 event={**event,"headers":headers+[(b"cache-control",policy),(b"x-content-type-options",b"nosniff")]}
             await send(event)
         if scope["method"] in ("POST","PUT","PATCH","DELETE"):
+            # Only the two admin composer endpoints accept a bounded encoded JPEG.
+            max_body=300000 if scope["method"]=="POST" and scope["path"] in ("/api/admin/broadcasts","/api/admin/broadcasts/test") else self.max_body
             body=bytearray()
             while True:
                 event=await receive()
                 if event["type"]=="http.disconnect":
                     return
                 body.extend(event.get("body",b""))
-                if len(body)>self.max_body:
+                if len(body)>max_body:
                     await JSONResponse({"detail":"Request too large"},status_code=413)(scope,receive,private_send)
                     return
                 if not event.get("more_body",False):

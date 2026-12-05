@@ -1,5 +1,10 @@
 """Admin service announcements; verified Telegram write permission or explicit opt-in, persistent opt-out."""
 import os
+import base64
+import binascii
+import io
+import json
+from PIL import Image, ImageOps
 import time
 from uuid import UUID
 from typing import Literal
@@ -22,6 +27,7 @@ class Consent(BaseModel):
 class MessageContent(BaseModel):
     body: str=Field(min_length=1,max_length=1000)
     photo: Literal["newyear","gifts"] | None=None
+    custom_photo: str | None=Field(default=None,min_length=4,max_length=240000)
     button: str | None=Field(default=None,min_length=1,max_length=40)
 
 class Campaign(MessageContent):
@@ -46,7 +52,7 @@ def recipient_count(conn):
     return conn.execute("SELECT count(*) AS n FROM users WHERE broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL") .fetchone()["n"]
 
 def summary(conn,campaign):
-    row=conn.execute("SELECT id,body,created_at,photo,button FROM admin_broadcasts WHERE id=%s",(campaign,)).fetchone()
+    row=conn.execute("SELECT id,body,created_at,photo,button,(custom_photo IS NOT NULL) AS has_custom_photo FROM admin_broadcasts WHERE id=%s",(campaign,)).fetchone()
     if not row: raise HTTPException(404,"Campaign not found")
     counts=dict.fromkeys(STATUSES,0)
     counts.update({r["status"]:r["n"] for r in conn.execute("SELECT status,count(*) AS n FROM admin_broadcast_recipients WHERE broadcast_id=%s GROUP BY status",(campaign,)).fetchall()})
@@ -65,21 +71,57 @@ def checked_content(data):
     button=data.button.strip() if data.button is not None else None
     if not body or "\x00" in body or (button is not None and (not button or any(ord(c)<32 for c in button))):
         raise HTTPException(422,"Invalid message")
-    if data.photo and len(body.encode("utf-16-le"))//2>800:
+    if data.photo and data.custom_photo:
+        raise HTTPException(422,"Choose only one photo")
+    if (data.photo or data.custom_photo) and len(body.encode("utf-16-le"))//2>800:
         raise HTTPException(422,"Photo caption exceeds 800 UTF-16 units")
     return body,button
+
+MAX_PHOTO_BYTES=180000
+
+def normalize_photo(encoded):
+    if encoded is None:
+        return None
+    try:
+        raw=base64.b64decode(encoded,validate=True)
+        if not raw or len(raw)>MAX_PHOTO_BYTES:
+            raise ValueError()
+        with Image.open(io.BytesIO(raw)) as source:
+            if source.format!="JPEG" or max(source.size)>1600 or min(source.size)<1 or max(source.size)/min(source.size)>20:
+                raise ValueError()
+            source.load()
+            im=ImageOps.exif_transpose(source).convert("RGB")
+            im.thumbnail((1200,1200))
+            # Re-encode to remove metadata and prevent hidden payloads.
+            for quality in (86,74,62,48,35):
+                out=io.BytesIO()
+                im.save(out,"JPEG",quality=quality,optimize=True)
+                result=out.getvalue()
+                if len(result)<=MAX_PHOTO_BYTES:
+                    return result
+        raise ValueError()
+    except (ValueError,OSError,binascii.Error,Image.DecompressionBombError):
+        raise HTTPException(422,"Invalid or oversized JPEG photo") from None
+
+@router.get("/admin/broadcasts/{campaign}/photo")
+def campaign_photo(campaign:UUID,user=Depends(admin_budget),conn=Depends(connection)):
+    row=conn.execute("SELECT custom_photo FROM admin_broadcasts WHERE id=%s",(campaign,)).fetchone()
+    if not row or not row["custom_photo"]:
+        raise HTTPException(404,"Photo not found")
+    return {"jpeg":base64.b64encode(row["custom_photo"]).decode("ascii")}
 
 @router.post("/admin/broadcasts",status_code=201)
 def create(data:Campaign,user=Depends(admin_budget),conn=Depends(connection)):
     body,button=checked_content(data)
+    custom=normalize_photo(data.custom_photo)
     selected=set(data.recipient_ids) if data.recipient_ids is not None else None
     if selected is not None and (len(selected)!=len(data.recipient_ids) or len(selected)!=data.expected_recipients):
         raise HTTPException(422,"Invalid recipient selection")
     # Serialize campaign creation, snapshot the currently consenting audience, and keep retries idempotent.
     conn.execute("SELECT pg_advisory_xact_lock(2027120501)")
-    existing=conn.execute("SELECT body,created_by,photo,button FROM admin_broadcasts WHERE id=%s",(data.id,)).fetchone()
+    existing=conn.execute("SELECT body,created_by,photo,button,custom_photo FROM admin_broadcasts WHERE id=%s",(data.id,)).fetchone()
     if existing:
-        if existing["body"]!=body or existing["created_by"]!=user or existing["photo"]!=data.photo or existing["button"]!=button: raise HTTPException(409,"Campaign ID already used")
+        if existing["body"]!=body or existing["created_by"]!=user or existing["photo"]!=data.photo or existing["button"]!=button or existing["custom_photo"]!=custom: raise HTTPException(409,"Campaign ID already used")
         existing_ids={r["user_id"] for r in conn.execute("SELECT user_id FROM admin_broadcast_recipients WHERE broadcast_id=%s",(data.id,)).fetchall()}
         if len(existing_ids)!=data.expected_recipients or (selected is not None and existing_ids!=selected):
             raise HTTPException(409,"Campaign recipient selection changed")
@@ -90,7 +132,9 @@ def create(data:Campaign,user=Depends(admin_budget),conn=Depends(connection)):
         rows=conn.execute("SELECT id FROM users WHERE id=ANY(%s::uuid[]) AND broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL ORDER BY id FOR SHARE",(list(selected),)).fetchall()
     if len(rows)!=data.expected_recipients: raise HTTPException(409,"Recipient count changed; refresh first")
     if len(rows)>MAX_RECIPIENTS: raise HTTPException(409,"Recipient limit")
-    conn.execute("INSERT INTO admin_broadcasts(id,created_by,body,photo,button) VALUES (%s,%s,%s,%s,%s)",(data.id,user,body,data.photo,button))
+    if custom and conn.execute("SELECT count(*) AS n FROM admin_broadcasts WHERE custom_photo IS NOT NULL").fetchone()["n"]>=200:
+        raise HTTPException(409,"Photo storage limit")
+    conn.execute("INSERT INTO admin_broadcasts(id,created_by,body,photo,button,custom_photo) VALUES (%s,%s,%s,%s,%s,%s)",(data.id,user,body,data.photo,button,custom))
     conn.execute("INSERT INTO admin_broadcast_recipients(broadcast_id,user_id) SELECT %s,unnest(%s::uuid[])",(data.id,[r["id"] for r in rows]))
     conn.commit()
     return summary(conn,data.id)
@@ -101,16 +145,19 @@ class TestMessage(MessageContent):
 def broadcast_text(body):
     return body+"\n\nYangiYil · Sozlamalar / Настройки: https://t.me/"+configured_bot_username()+"?startapp"
 
-def deliver_content(client,token,chat_id,body,photo=None,button=None,test=False):
+def deliver_content(client,token,chat_id,body,photo=None,button=None,test=False,custom=None):
     text=("🧪 TEST · YangiYil\n\n" if test else "")+broadcast_text(body)
-    if not photo and not button:
+    if not photo and not button and not custom:
         return deliver(client,token,chat_id,text)
     # No arbitrary external URLs, file paths or parse_mode.
-    if photo not in (None,"newyear","gifts"):
+    if photo not in (None,"newyear","gifts") or (photo and custom):
         return "failed"
     payload={"chat_id":chat_id}
     method="sendMessage"
-    if photo:
+    if custom:
+        method="sendPhoto"
+        payload["caption"]=text
+    elif photo:
         method="sendPhoto"
         payload.update(photo="https://yangiyil-preview.vercel.app/api/share/broadcast-art/"+photo,caption=text)
     else:
@@ -118,7 +165,12 @@ def deliver_content(client,token,chat_id,body,photo=None,button=None,test=False)
     if button:
         payload["reply_markup"]={"inline_keyboard":[[{"text":button,"url":"https://t.me/"+configured_bot_username()+"?startapp"}]]}
     try:
-        response=client.post("https://api.telegram.org/bot"+token+"/"+method,json=payload)
+        url="https://api.telegram.org/bot"+token+"/"+method
+        if custom:
+            fields={k:json.dumps(v,ensure_ascii=False) if isinstance(v,dict) else str(v) for k,v in payload.items()}
+            response=client.post(url,data=fields,files={"photo":("yangiyil.jpg",custom,"image/jpeg")})
+        else:
+            response=client.post(url,json=payload)
         if response.status_code>=500 or response.status_code==429: return "uncertain"
         if response.status_code!=200: return "failed"
         return "sent" if response.json().get("ok") is True else "failed"
@@ -129,11 +181,12 @@ def deliver_content(client,token,chat_id,body,photo=None,button=None,test=False)
 def test_delivery(data:TestMessage,user=Depends(admin_budget),conn=Depends(connection)):
     if not sending_enabled(): raise HTTPException(403,"Production delivery only")
     body,button=checked_content(data)
+    custom=normalize_photo(data.custom_photo)
     recipient=conn.execute("SELECT telegram_id FROM users WHERE id=%s",(user,)).fetchone()
     if not recipient: raise HTTPException(403,"Admin access denied")
     reserve_auth("admin:broadcast:test:"+str(user),conn,1)
     with httpx.Client(timeout=3,follow_redirects=False) as client:
-        status=deliver_content(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],body,data.photo,button,test=True)
+        status=deliver_content(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],body,data.photo,button,test=True,custom=custom)
     return {"status":status}
 
 @router.post("/admin/broadcasts/{campaign}/send")
@@ -154,9 +207,9 @@ def send_batch(campaign:UUID,user=Depends(admin_budget),conn=Depends(connection)
                 RETURNING user_id""",(campaign,)).fetchone()
             conn.commit()
             if not row: break
-            recipient=conn.execute("""SELECT u.telegram_id,b.body,b.photo,b.button FROM users u JOIN admin_broadcasts b ON b.id=%s
+            recipient=conn.execute("""SELECT u.telegram_id,b.body,b.photo,b.button,b.custom_photo FROM users u JOIN admin_broadcasts b ON b.id=%s
                 WHERE u.id=%s AND u.broadcast_opted_in_at IS NOT NULL AND u.broadcast_opted_out_at IS NULL AND u.broadcast_opted_in_at<=b.created_at""",(campaign,row["user_id"])).fetchone()
-            status=deliver_content(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],recipient["body"],recipient["photo"],recipient["button"]) if recipient else "skipped"
+            status=deliver_content(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],recipient["body"],recipient["photo"],recipient["button"],custom=recipient["custom_photo"]) if recipient else "skipped"
             conn.execute("UPDATE admin_broadcast_recipients SET status=%s WHERE broadcast_id=%s AND user_id=%s AND status='sending'",(status,campaign,row["user_id"]))
             conn.commit()
             if status=="uncertain": break

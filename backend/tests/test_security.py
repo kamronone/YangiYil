@@ -58,3 +58,15 @@ def test_theme_cache_denies_errors_non_images_and_cookies(status,media,cookie):
         if cookie: response.set_cookie("session","example")
         return response
     assert TestClient(app).get("/api/share/theme-art/newyear").headers["cache-control"]=="no-store"
+
+def test_only_broadcast_composer_has_larger_body_limit():
+    app=FastAPI()
+    app.add_middleware(ApiPrivacyMiddleware)
+    @app.post("/api/{path:path}")
+    def receive(path:str):
+        return {"ok":True}
+    client=TestClient(app)
+    for path in ("/api/admin/broadcasts","/api/admin/broadcasts/test"):
+        assert client.post(path,content=b"x"*40000).status_code==200
+        assert client.post(path,content=b"x"*300001).status_code==413
+    assert client.post("/api/admin/broadcasts/other",content=b"x"*40000).status_code==413

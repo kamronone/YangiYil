@@ -24,7 +24,7 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert db.execute("SELECT current_database() AS db").fetchone()["db"] == "yy_ci"
         assert db.execute("SELECT count(*) AS n FROM information_schema.tables WHERE table_schema='public'").fetchone()["n"] == 0
         root = Path(__file__).resolve().parents[1] / "migrations"
-        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql", "095_admin_broadcasts.sql", "096_broadcast_opt_out.sql", "097_broadcast_media.sql"):
+        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql", "095_admin_broadcasts.sql", "096_broadcast_opt_out.sql", "097_broadcast_media.sql", "098_broadcast_custom_photo.sql"):
             db.execute((root / migration).read_text())
         accounts = []
         for i in range(N + 1):
@@ -174,6 +174,22 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**rich,"button":"Changed"}).status_code==409
         assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**rich,"id":str(uuid4()),"photo":"https://invalid.test"}).status_code==422
         assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**rich,"id":str(uuid4()),"body":"🎄"*401}).status_code==422
+        import base64,io
+        from PIL import Image
+        picture=io.BytesIO()
+        Image.new("RGB",(100,100),"green").save(picture,"JPEG")
+        encoded=base64.b64encode(picture.getvalue()).decode("ascii")
+        custom={**only,"id":str(uuid4()),"body":"CI custom image","custom_photo":encoded}
+        saved=request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=custom)
+        assert saved["has_custom_photo"] is True and "custom_photo" not in saved
+        assert request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=custom)==saved
+        path="/api/admin/broadcasts/"+custom["id"]+"/photo"
+        assert client.get(path,headers=guest_headers).status_code==403
+        assert client.get(path).status_code==401
+        loaded=request(client,"GET",path,owner_headers)
+        assert Image.open(io.BytesIO(base64.b64decode(loaded["jpeg"]))).format=="JPEG"
+        assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**custom,"id":str(uuid4()),"photo":"newyear"}).status_code==422
+        print("CI_CUSTOM_PHOTO_OK private=true immutable=true format_checked=true")
         print("CI_BROADCAST_MEDIA_OK stored=true validated=true immutable=true")
         print("CI_SELECTED_RECIPIENTS_OK exclusive=true changed_selection_blocked=true opted_out_blocked=true duplicates_blocked=true")
         print("CI_NATIVE_WRITE_PERMISSION_OK signed=true opt_out_preserved=true tampering_blocked=true")

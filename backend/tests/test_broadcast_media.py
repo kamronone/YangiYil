@@ -39,3 +39,27 @@ def test_public_art_jpeg(theme):
     with Image.open(io.BytesIO(broadcast_art(theme))) as im:
         assert im.format=="JPEG" and im.mode=="RGB"
         assert max(im.size)<=1200 and max(im.size)/min(im.size)<=20
+
+def test_custom_photo_private_multipart(monkeypatch):
+    import base64
+    from backend.broadcasts import normalize_photo
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME","CIYangiYilBot")
+    picture=io.BytesIO()
+    Image.new("RGB",(80,80),"green").save(picture,"JPEG",comment=b"private metadata")
+    custom=normalize_photo(base64.b64encode(picture.getvalue()).decode())
+    assert b"private metadata" not in custom
+    def handler(req):
+        assert req.url.path=="/botfake-token/sendPhoto"
+        assert req.headers["content-type"].startswith("multipart/form-data")
+        assert b'filename="yangiyil.jpg"' in req.content and custom in req.content
+        assert b"TEST" in req.content and b"startapp" in req.content
+        return httpx.Response(200,json={"ok":True})
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        assert deliver_content(client,"fake-token",123,"CI custom",button="Open",test=True,custom=custom)=="sent"
+
+@pytest.mark.parametrize("value",["not base64","YWJjZA=="])
+def test_invalid_custom_photo(value):
+    from backend.broadcasts import normalize_photo
+    with pytest.raises(HTTPException) as err:
+        normalize_photo(value)
+    assert err.value.status_code==422
