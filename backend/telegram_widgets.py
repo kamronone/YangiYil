@@ -1,5 +1,6 @@
 """Bot API 10.4 widgets: independent, private, user-requested holiday activities."""
 import json
+import logging
 import os
 import re
 import zlib
@@ -15,6 +16,7 @@ from backend.db import connection
 from backend.security import reserve_auth
 
 router=APIRouter(prefix="/api/telegram")
+logger=logging.getLogger(__name__)
 ORIGIN="https://yangiyil-preview.vercel.app"
 COPY={
  "uz":{"tree":"Arçani bezang","quiz":"Bayram testi","timer":"Yangi yilga qoldi","card":"Yangi yilingiz muborak!","poll":"Qişki savol","open":"Ilovani oçiş","reset":"Qayta boşlaş","next":"Keyingi","finish":"Natija","days":"kun","hours":"soat","minutes":"daqiqa","seconds":"soniya","question":"Savol","correct":"Toʻğri!","wrong":"Notoʻğri","local":"Mahalliy oʻyin, umumiy reytingsiz","gift":"Sovğani oçing"},
@@ -219,6 +221,10 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
                 r=httpx.post(url,data=fields,files={"video":("holiday.mp4",video,"video/mp4"),"still":("holiday.jpg",photo,"image/jpeg")},timeout=10,follow_redirects=False)
         else:
             r=httpx.post(url,json=payload,timeout=8,follow_redirects=False)
-        return delivery_result(r)
-    except (httpx.HTTPError,ValueError,AttributeError,OSError):
+        result=delivery_result(r)
+        if result["status"]!="sent":
+            logger.warning("Telegram self-send: method=%s status=%s reason=%s",method,r.status_code,result.get("reason","unknown"))
+        return result
+    except (httpx.HTTPError,ValueError,AttributeError,OSError) as exc:
+        logger.warning("Telegram self-send: method=%s error=%s",method,type(exc).__name__)
         return {"status":"uncertain","reason":"telegram_unavailable"}

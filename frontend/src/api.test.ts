@@ -32,3 +32,5 @@ describe('in-flight reads',()=>{
   expect(await api('/api/wishes','a')).toEqual({ok:true});expect(fetch).toHaveBeenCalledTimes(2)
  })
 })
+
+it('invalidates reads begun during a write once the write finishes',async()=>{const write=deferred(),old=deferred();const fetch=vi.fn().mockReturnValueOnce(write.promise).mockReturnValueOnce(old.promise).mockResolvedValueOnce(response({n:2}));vi.stubGlobal('fetch',fetch);const w=api('/api/wishes','a','POST',{body:'new'});const a=api('/api/wishes','a');write.resolve(response({ok:true}));await w;expect(await api('/api/wishes','a')).toEqual({n:2});old.resolve(response({n:1}));await a;expect(fetch).toHaveBeenCalledTimes(3)})

@@ -8,7 +8,7 @@ export async function api<T>(path:string,token?:string,method='GET',body?:unknow
  if(!path.startsWith('/api/'))throw new Error('Invalid API path')
  if(method!=='GET'||body!==undefined){
   for(const [key,entry] of pendingReads)if(entry.token===token)pendingReads.delete(key)
-  return request<T>(path,token,method,body,notifyExpired)
+  try{return await request<T>(path,token,method,body,notifyExpired)}finally{for(const [key,entry] of pendingReads)if(entry.token===token)pendingReads.delete(key)}
  }
  const key=JSON.stringify([path,token??null,notifyExpired])
  const existing=pendingReads.get(key)
