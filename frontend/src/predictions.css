@@ -1,0 +1,7 @@
+.yy-predictions{min-width:0}
+.yy-prediction-card{display:grid;justify-items:center;gap:12px;min-height:210px;padding:20px 16px;border:1px solid #bfa16c;border-radius:16px;background:linear-gradient(145deg,#214f40,#102e29);color:#fff9e9;text-align:center}
+.yy-prediction-card .holiday-icon{width:64px;height:64px}
+.yy-prediction-card>strong{font:750 38px/1.1 system-ui;color:#f9d996}
+.yy-prediction-card p{margin:0;font-size:18px;line-height:1.5;overflow-wrap:anywhere}
+.yy-predictions .friends-share{text-align:center}
+.yy-prediction-note{color:var(--muted);font-size:12px;line-height:1.5}

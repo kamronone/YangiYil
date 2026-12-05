@@ -61,6 +61,7 @@ COMMANDS={
     "oyinlar":("Yangi yil oʻyinlari","Новогодние игры","games"),
     "tabrik":("Tabriknoma yaratiş","Создать открытку","cards"),
     "card":("Tabriknoma yaratiş","Создать открытку","cards"),
+    "bashorat":("2027-yil başorati","Предсказание на 2027 год","predictions"),
     "help":("Yordam","Помощь","home"),
 }
 QUICK_COMMANDS=[["🎄 Tilaklar arçasi","🎄 Ёлка желаний","tree"],["🧩 Doʻstlik testi","🧩 Тест для друзей","friends"],["🎁 Qurʼa taşlaş","🎁 Жеребьёвка","santa"],["📅 Kunlik sovğalar","📅 Ежедневные задания","advent"],["💌 Tabriknoma yaratiş","💌 Создать открытку","cards"]]

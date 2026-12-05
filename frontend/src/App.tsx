@@ -20,6 +20,7 @@ import {translations} from './i18n'
 import type {TextKey} from './i18n'
 import {loadState,STORAGE_KEY} from './domain'
 import type {State} from './domain'
+const Predictions=lazy(routeLoaders.predictions)
 const Postcards=lazy(routeLoaders.cards)
 const Games=lazy(routeLoaders.games)
 const Friends=lazy(routeLoaders.friends)
@@ -32,7 +33,7 @@ const CloudAdvent=lazy(routeLoaders.advent)
 const CloudCapsule=lazy(routeLoaders.capsule)
 const Settings=lazy(routeLoaders.settings)
 const Awards=lazy(routeLoaders.awards)
-type Page='cards'|'friends'|'home'|'santa'|'tree'|'advent'|'capsule'|'games'|'cloud'|'settings'|'awards'|'admin'|'more'
+type Page='predictions'|'cards'|'friends'|'home'|'santa'|'tree'|'advent'|'capsule'|'games'|'cloud'|'settings'|'awards'|'admin'|'more'
 const sections=['home','tree','friends','more'] as const
 const labels={uz:{storage:'Saqlaş imkonsiz. Oʻzgarişlar vaqtinçalik.',language:'Til',close:'Yopiş'},ru:{storage:'Хранилище недоступно. Изменения временные.',language:'Язык',close:'Закрыть'},en:{storage:'Storage unavailable. Changes are temporary.',language:'Language',close:'Close'}}
 export default function App({session}:{session:TelegramSession}){
@@ -77,6 +78,7 @@ export default function App({session}:{session:TelegramSession}){
  {page==='tree'&&<CloudWishTree key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} legacy={state.wishes} onCount={setCloudWishCount} onImported={values=>setState(old=>old.wishes.length===values.length&&old.wishes.every((v,i)=>v===values[i])?{...old,wishes:[]}:old)}/>}
  {page==='advent'&&<CloudAdvent key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} legacy={state.opened} onOpened={setCloudOpened} onImported={days=>setState(old=>({...old,opened:old.opened.filter(day=>!days.includes(day))}))}/>}
  {page==='capsule'&&<CloudCapsule key={session.user_id+':'+session.access_token} lang={state.lang} token={session.access_token} legacy={state.capsules} onCount={setCloudCapsuleCount} onImported={values=>setState(old=>old.capsules.length===values.length&&old.capsules.every((v,i)=>v.date===values[i].date&&v.letter===values[i].letter)?{...old,capsules:[]}:old)}/>}
+ {page==='predictions'&&<Predictions key={session.user_id} lang={state.lang} bot={session.bot_username} userId={session.user_id}/>}
  {page==='cards'&&<Postcards lang={state.lang} bot={session.bot_username}/>}
  {page==='games'&&<Games lang={state.lang} token={session.access_token}/>}
  {page==='friends'&&<Friends key={incomingFriend||'own'} lang={state.lang} invite={incomingFriend} session={session} onOwnTree={()=>{setIncomingFriend('');window.scrollTo({top:0,behavior:'auto'})}}/>}

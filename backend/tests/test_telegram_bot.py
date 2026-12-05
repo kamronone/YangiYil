@@ -22,7 +22,7 @@ def test_disabled_by_default(monkeypatch):
     with pytest.raises(HTTPException) as e: config()
     assert e.value.status_code==503
 
-@pytest.mark.parametrize("command,page",[("archa","tree"),("dostlar","friends"),("santa","santa"),("advent","advent"),("kapsula","capsule"),("oyinlar","games"),("tabrik","cards"),("card","cards")])
+@pytest.mark.parametrize("command,page",[("archa","tree"),("dostlar","friends"),("santa","santa"),("advent","advent"),("kapsula","capsule"),("oyinlar","games"),("tabrik","cards"),("card","cards"),("bashorat","predictions")])
 def test_section_commands(command,page):
     reply=start_reply({"chat":{"type":"private","id":1},"text":"/"+command,"from":{"language_code":"en"}},"YangiYilTestBot")
     assert reply["reply_markup"]["inline_keyboard"][0][0]["url"]=="https://t.me/YangiYilTestBot?startapp=page_"+page

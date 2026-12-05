@@ -10,6 +10,7 @@ const commands={
  oyinlar:['Yangi yil oʻyinlari','games'],
  tabrik:['Tabriknoma yaratiş','cards'],
  card:['Tabriknoma yaratiş','cards'],
+ bashorat:['2027-yil başorati','predictions'],
  help:['Yordam','home']
 }
 const quickCommands=[["🎄 Tilaklar arçasi","🎄 Ёлка желаний","tree"],["🧩 Doʻstlik testi","🧩 Тест для друзей","friends"],["🎁 Qurʼa taşlaş","🎁 Жеребьёвка","santa"],["📅 Kunlik sovğalar","📅 Ежедневные задания","advent"],["💌 Tabriknoma yaratiş","💌 Создать открытку","cards"]]

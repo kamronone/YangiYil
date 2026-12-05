@@ -4,7 +4,7 @@ import Countdown from './Countdown'
 import {HolidayIcon,Mascot} from './HolidayArt'
 import './home-v6.css'
 type Tab='home'|'tree'|'friends'|'more'
-type Destination=Tab|'cards'|'santa'|'advent'|'capsule'|'games'|'awards'|'settings'
+type Destination=Tab|'predictions'|'cards'|'santa'|'advent'|'capsule'|'games'|'awards'|'settings'
 export function primaryTab(page:string):Tab{
  return page==='home'||page==='tree'||page==='friends'?page:'more'
 }
@@ -30,6 +30,10 @@ function CardRow({lang,onClick}:{lang:Lang;onClick:()=>void}){
  const c={uz:['Tabriknoma yaratiş','Yaqinlaringizni tabriklang'],ru:['Создать открытку','Поздравьте близких'],en:['Create a greeting card','Send holiday wishes']}[lang]
  return <FeatureRow name="capsule" label={c[0]} description={c[1]} onClick={onClick}/>
 }
+function PredictionRow({lang,onClick}:{lang:Lang;onClick:()=>void}){
+ const c={uz:['2027-yil başorati','Bugungi bayram tilagini oçing'],ru:['Предсказание на 2027 год','Откройте пожелание дня'],en:['2027 prediction','Reveal your daily holiday wish']}[lang]
+ return <FeatureRow name="awards" label={c[0]} description={c[1]} onClick={onClick}/>
+}
 export const homeActions=['tree','friends','cards','santa'] as const
 export const homeActionCopy={
  uz:{tree:['Arça bezaş','Tilaklaringizni yozing'],friends:['Doʻstlik testi','Kim sizni yaxşi biladi?'],cards:['Tabriknoma','Yaqinlaringizni tabriklang'],santa:['Qurʼa taşlaş','Maxfiy Qorbobo']},
@@ -45,10 +49,10 @@ export function HomeGuide({lang,snow,onNavigate}:{lang:Lang;snow:boolean;onNavig
  <span className="yy-home-action-copy"><strong>{actions[id][0]}</strong><small>{actions[id][1]}</small></span><span className="yy-home-arrow" aria-hidden="true">›</span>
  </button>)}</div>
  <div className="ux-section-heading"><h2>{c.extra}</h2><button type="button" onClick={()=>onNavigate('more')}>{c.more} ›</button></div>
- <div className="ux-feature-list">{extras.filter(v=>v.id==='advent'||v.id==='games').map(v=><FeatureRow key={v.id} name={v.id} label={t[v.id]} description={t[v.sub]} onClick={()=>onNavigate(v.id)}/>)}</div>
+ <div className="ux-feature-list"><PredictionRow lang={lang} onClick={()=>onNavigate('predictions')}/>{extras.filter(v=>v.id==='advent'||v.id==='games').map(v=><FeatureRow key={v.id} name={v.id} label={t[v.id]} description={t[v.sub]} onClick={()=>onNavigate(v.id)}/>)}</div>
  </div>
 }
 export function MoreMenu({lang,onNavigate}:{lang:Lang;onNavigate:(p:Destination)=>void}){
  const c=uxCopy[lang],t=translations[lang]
- return <><div className="ux-page-heading"><h1 className="ux-page-title">{c.moreTitle}</h1><p>{c.moreSub}</p></div><div className="ux-feature-list"><CardRow lang={lang} onClick={()=>onNavigate('cards')}/>{extras.map(v=><FeatureRow key={v.id} name={v.id} label={t[v.id]} description={t[v.sub]} onClick={()=>onNavigate(v.id)}/>)}</div><div className="ux-feature-list ux-settings-list"><FeatureRow name="settings" label={t.settings} description={c.settingsSub} onClick={()=>onNavigate('settings')}/></div></>
+ return <><div className="ux-page-heading"><h1 className="ux-page-title">{c.moreTitle}</h1><p>{c.moreSub}</p></div><div className="ux-feature-list"><CardRow lang={lang} onClick={()=>onNavigate('cards')}/><PredictionRow lang={lang} onClick={()=>onNavigate('predictions')}/>{extras.map(v=><FeatureRow key={v.id} name={v.id} label={t[v.id]} description={t[v.sub]} onClick={()=>onNavigate(v.id)}/>)}</div><div className="ux-feature-list ux-settings-list"><FeatureRow name="settings" label={t.settings} description={c.settingsSub} onClick={()=>onNavigate('settings')}/></div></>
 }
