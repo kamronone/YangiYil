@@ -24,7 +24,7 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert db.execute("SELECT current_database() AS db").fetchone()["db"] == "yy_ci"
         assert db.execute("SELECT count(*) AS n FROM information_schema.tables WHERE table_schema='public'").fetchone()["n"] == 0
         root = Path(__file__).resolve().parents[1] / "migrations"
-        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql", "095_admin_broadcasts.sql"):
+        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql", "095_admin_broadcasts.sql", "096_broadcast_opt_out.sql"):
             db.execute((root / migration).read_text())
         accounts = []
         for i in range(N + 1):
@@ -80,8 +80,8 @@ def test_concurrent_quiz_and_retry(monkeypatch):
     with TestClient(app) as client:
         from uuid import uuid4
         owner_headers, guest_headers = accounts[0][1], accounts[1][1]
-        assert request(client,"GET","/api/broadcast/preferences",guest_headers)=={"enabled":False}
-        assert request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":True})=={"enabled":True}
+        assert request(client,"GET","/api/broadcast/preferences",guest_headers)=={"enabled":False,"opted_out":False}
+        assert request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":True})=={"enabled":True,"opted_out":False}
         assert client.get("/api/admin/users",headers=guest_headers).status_code==403
         assert client.get("/api/admin/broadcasts",headers=guest_headers).status_code==403
         with psycopg.connect(DSN,autocommit=True) as db:
@@ -123,6 +123,29 @@ def test_concurrent_quiz_and_retry(monkeypatch):
             assert request(client,"POST","/api/admin/broadcasts/"+fresh["id"]+"/send",owner_headers)["counts"]["sent"]==1
             assert len(delivered)==1 and delivered[0][0]==9000000001
             request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":False})
+        # Telegram-signed write permission enables service messages without a separate in-app opt-in.
+        import hashlib,hmac,json,time
+        from urllib.parse import urlencode
+        def signed_login(telegram_id, allow, nonce):
+            fields={"auth_date":str(int(time.time())),"query_id":nonce,"user":json.dumps({"id":telegram_id,"first_name":"CI guest","allows_write_to_pm":allow})}
+            secret=hmac.new(b"WebAppData",b"ci-native-permission-token",hashlib.sha256).digest()
+            fields["hash"]=hmac.new(secret,"\n".join(f"{k}={v}" for k,v in sorted(fields.items())).encode(),hashlib.sha256).hexdigest()
+            return fields
+        with monkeypatch.context() as mock:
+            mock.setenv("TELEGRAM_BOT_TOKEN","ci-native-permission-token")
+            for index,allow,expected in [(2,True,True),(3,False,False),(1,True,False)]:
+                fields=signed_login(9000000000+index,allow,"native-"+str(index))
+                login=client.post("/api/auth/telegram",json={"init_data":urlencode(fields)})
+                assert login.status_code==200,login.text
+                headers={"Authorization":"Bearer "+login.json()["access_token"]}
+                pref=request(client,"GET","/api/broadcast/preferences",headers)
+                assert pref["enabled"] is expected and pref["opted_out"] is (index==1)
+            fields=signed_login(9000000004,False,"tampered")
+            fields["user"]=json.dumps({"id":9000000004,"first_name":"CI guest","allows_write_to_pm":True})
+            assert client.post("/api/auth/telegram",json={"init_data":urlencode(fields)}).status_code==401
+            assert request(client,"GET","/api/admin/broadcasts",owner_headers)["eligible"]==1
+            assert request(client,"GET","/api/admin/broadcasts",owner_headers)["registered"]==N+1
+        print("CI_NATIVE_WRITE_PERMISSION_OK signed=true opt_out_preserved=true tampering_blocked=true")
         print("CI_BROADCAST_DELIVERY_OK mocked=true opt_out_skipped=true duplicates=0")
     print("CI_BROADCAST_PRIVACY_OK admin_only=true consent=true idempotent=true preview_send_blocked=true")
     print("CI_ACCOUNT_ISOLATION_OK unauthorized_mutations=blocked private_capsule=blocked admin_allowlist=verified stale_session=blocked")

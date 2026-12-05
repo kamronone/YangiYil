@@ -1,4 +1,4 @@
-"""Explicit admin campaigns; separate consent, no automatic or preview delivery."""
+"""Admin service announcements; verified Telegram write permission or explicit opt-in, persistent opt-out."""
 import os
 import time
 from uuid import UUID
@@ -25,16 +25,19 @@ class Campaign(BaseModel):
 
 @router.get("/broadcast/preferences",dependencies=[Depends(account_budget)])
 def preferences(user=Depends(current_user),conn=Depends(connection)):
-    return {"enabled":conn.execute("SELECT broadcast_opted_in_at IS NOT NULL AS enabled FROM users WHERE id=%s",(user,)).fetchone()["enabled"]}
+    row=conn.execute("""SELECT (broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL) AS enabled,
+        broadcast_opted_out_at IS NOT NULL AS opted_out FROM users WHERE id=%s""",(user,)).fetchone()
+    return dict(row)
 
 @router.put("/broadcast/preferences",dependencies=[Depends(account_budget)])
 def consent(data:Consent,user=Depends(current_user),conn=Depends(connection)):
-    conn.execute("""UPDATE users SET broadcast_opted_in_at=CASE WHEN %s THEN coalesce(broadcast_opted_in_at,now()) ELSE NULL END WHERE id=%s""",(data.enabled,user))
+    conn.execute("""UPDATE users SET broadcast_opted_in_at=CASE WHEN %s THEN coalesce(broadcast_opted_in_at,now()) ELSE NULL END,
+        broadcast_opted_out_at=CASE WHEN %s THEN NULL ELSE now() END WHERE id=%s""",(data.enabled,data.enabled,user))
     conn.commit()
-    return {"enabled":data.enabled}
+    return {"enabled":data.enabled,"opted_out":not data.enabled}
 
 def recipient_count(conn):
-    return conn.execute("SELECT count(*) AS n FROM users WHERE broadcast_opted_in_at IS NOT NULL") .fetchone()["n"]
+    return conn.execute("SELECT count(*) AS n FROM users WHERE broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL") .fetchone()["n"]
 
 def summary(conn,campaign):
     row=conn.execute("SELECT id,body,created_at FROM admin_broadcasts WHERE id=%s",(campaign,)).fetchone()
@@ -49,7 +52,7 @@ def sending_enabled():
 @router.get("/admin/broadcasts")
 def campaigns(user=Depends(admin_budget),conn=Depends(connection)):
     ids=conn.execute("SELECT id FROM admin_broadcasts ORDER BY created_at DESC,id DESC LIMIT 10").fetchall()
-    return {"eligible":recipient_count(conn),"can_send":sending_enabled(),"campaigns":[summary(conn,r["id"]) for r in ids]}
+    return {"eligible":recipient_count(conn),"registered":conn.execute("SELECT count(*) AS n FROM users").fetchone()["n"],"can_send":sending_enabled(),"campaigns":[summary(conn,r["id"]) for r in ids]}
 
 @router.post("/admin/broadcasts",status_code=201)
 def create(data:Campaign,user=Depends(admin_budget),conn=Depends(connection)):
@@ -61,7 +64,7 @@ def create(data:Campaign,user=Depends(admin_budget),conn=Depends(connection)):
     if existing:
         if existing["body"]!=body or existing["created_by"]!=user: raise HTTPException(409,"Campaign ID already used")
         return summary(conn,data.id)
-    rows=conn.execute("SELECT id FROM users WHERE broadcast_opted_in_at IS NOT NULL ORDER BY id LIMIT %s FOR SHARE",(MAX_RECIPIENTS+1,)).fetchall()
+    rows=conn.execute("SELECT id FROM users WHERE broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL ORDER BY id LIMIT %s FOR SHARE",(MAX_RECIPIENTS+1,)).fetchall()
     if len(rows)!=data.expected_recipients: raise HTTPException(409,"Recipient count changed; refresh first")
     if len(rows)>MAX_RECIPIENTS: raise HTTPException(409,"Recipient limit")
     conn.execute("INSERT INTO admin_broadcasts(id,created_by,body) VALUES (%s,%s,%s)",(data.id,user,body))
@@ -106,7 +109,7 @@ def send_batch(campaign:UUID,user=Depends(admin_budget),conn=Depends(connection)
             conn.commit()
             if not row: break
             recipient=conn.execute("""SELECT u.telegram_id,b.body FROM users u JOIN admin_broadcasts b ON b.id=%s
-                WHERE u.id=%s AND u.broadcast_opted_in_at IS NOT NULL AND u.broadcast_opted_in_at<=b.created_at""",(campaign,row["user_id"])).fetchone()
+                WHERE u.id=%s AND u.broadcast_opted_in_at IS NOT NULL AND u.broadcast_opted_out_at IS NULL AND u.broadcast_opted_in_at<=b.created_at""",(campaign,row["user_id"])).fetchone()
             status=deliver(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],broadcast_text(recipient["body"])) if recipient else "skipped"
             conn.execute("UPDATE admin_broadcast_recipients SET status=%s WHERE broadcast_id=%s AND user_id=%s AND status='sending'",(status,campaign,row["user_id"]))
             conn.commit()

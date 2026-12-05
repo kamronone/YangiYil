@@ -90,6 +90,11 @@ def telegram_login(data: TelegramLogin, conn=Depends(connection)):
         raise HTTPException(401,"Authorization already used; reopen Telegram")
     name = user["first_name"].strip()[:100] or "Telegram"
     row = conn.execute("INSERT INTO users(telegram_id,display_name,telegram_username) VALUES (%s,%s,%s) ON CONFLICT(telegram_id) DO UPDATE SET display_name=EXCLUDED.display_name,telegram_username=EXCLUDED.telegram_username RETURNING id", (user["id"],name,safe_telegram_username(user.get("username")))).fetchone()
+    # Only the verified, Telegram-signed flag grants native write access.
+    # An explicit in-app opt-out persists across later logins.
+    if user.get("allows_write_to_pm") is True:
+        conn.execute("""UPDATE users SET broadcast_opted_in_at=coalesce(broadcast_opted_in_at,now())
+            WHERE id=%s AND broadcast_opted_out_at IS NULL""",(row["id"],))
     if avatars_enabled():
         conn.execute("UPDATE users SET telegram_photo_url=%s WHERE id=%s",(safe_photo_url(user.get("photo_url")),row["id"]))
     token = secrets.token_urlsafe(32)

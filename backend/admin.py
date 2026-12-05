@@ -82,7 +82,7 @@ def registrations(user=Depends(admin_budget),conn=Depends(connection)):
 def users(q: str=Query("",max_length=100),offset: int=Query(0,ge=0,le=1000000),user=Depends(admin_budget),conn=Depends(connection)):
     query=q.strip().removeprefix("@").lower()
     rows=conn.execute("""SELECT id,display_name,telegram_username,created_at,
-        (broadcast_opted_in_at IS NOT NULL) AS subscribed
+        (broadcast_opted_in_at IS NOT NULL AND broadcast_opted_out_at IS NULL) AS subscribed
         FROM users WHERE %s='' OR strpos(lower(coalesce(telegram_username,'')),%s)>0
         OR strpos(lower(display_name),%s)>0
         ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET %s""",(query,query,query,offset)).fetchall()
