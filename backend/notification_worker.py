@@ -9,7 +9,7 @@ ENQUEUE=[
 """INSERT INTO notification_outbox(user_id,kind,event_key)
  SELECT t.owner_user_id,\'friends\',r.id::text FROM friend_results r JOIN friend_trees t ON t.id=r.tree_id
  JOIN notification_preferences p ON p.user_id=t.owner_user_id
- WHERE r.participant_user_id IS NOT NULL AND r.participant_user_id<>t.owner_user_id
+ WHERE t.theme='gifts' AND r.participant_user_id IS NOT NULL AND r.participant_user_id<>t.owner_user_id
  AND p.enabled AND p.friends AND r.created_at>=p.updated_at AND r.created_at>=now()-interval \'24 hours\'
  ON CONFLICT DO NOTHING""",
 """INSERT INTO notification_outbox(user_id,kind,event_key)
@@ -93,7 +93,7 @@ def run_once(max_jobs=20,seconds=40):
                 if eligible and row["kind"]=="friends":
                     eligible=bool(conn.execute("""SELECT 1 FROM friend_results r JOIN friend_trees t ON t.id=r.tree_id
                         JOIN notification_preferences p ON p.user_id=t.owner_user_id
-                        WHERE r.id::text=%s AND t.owner_user_id=%s AND r.participant_user_id IS NOT NULL
+                        WHERE r.id::text=%s AND t.owner_user_id=%s AND t.theme='gifts' AND r.participant_user_id IS NOT NULL
                         AND p.enabled AND p.friends AND r.created_at>=p.updated_at AND r.created_at>=now()-interval '24 hours'""",
                         (row["event_key"],row["user_id"])).fetchone())
                 if eligible and row["kind"]=="advent":
