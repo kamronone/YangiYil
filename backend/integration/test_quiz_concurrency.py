@@ -99,6 +99,8 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert client.post("/api/admin/broadcasts/"+payload["id"]+"/send",headers=owner_headers).status_code==403
         assert request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":False})=={"enabled":False}
         assert request(client,"GET","/api/admin/broadcasts",owner_headers)["eligible"]==0
+        assert client.post("/api/admin/broadcasts/test",headers=guest_headers,json={"body":"test"}).status_code==403
+        assert client.post("/api/admin/broadcasts/test",headers=owner_headers,json={"body":"test"}).status_code==403
         # Simulate Telegram delivery with an in-process stub; no external HTTP calls.
         from backend import broadcasts
         delivered=[]
@@ -107,6 +109,10 @@ def test_concurrent_quiz_and_retry(monkeypatch):
             mock.setenv("TELEGRAM_BOT_TOKEN","ci-fake-token-never-sent")
             mock.setenv("TELEGRAM_BOT_USERNAME","CIYangiYilBot")
             mock.setattr(broadcasts,"deliver",lambda client,token,chat_id,text: delivered.append((chat_id,text)) or "sent")
+            assert request(client,"POST","/api/admin/broadcasts/test",owner_headers,json={"body":"self test","chat_id":9000000001})=={"status":"sent"}
+            assert len(delivered)==1 and delivered[0][0]==9000000000 and "TEST" in delivered[0][1]
+            assert client.post("/api/admin/broadcasts/test",headers=owner_headers,json={"body":"second"}).status_code==429
+            delivered.clear()
             skipped=request(client,"POST","/api/admin/broadcasts/"+payload["id"]+"/send",owner_headers)
             assert skipped["counts"]["skipped"]==1 and delivered==[]
             request(client,"PUT","/api/broadcast/preferences",guest_headers,json={"enabled":True})

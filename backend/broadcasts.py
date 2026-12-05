@@ -69,6 +69,24 @@ def create(data:Campaign,user=Depends(admin_budget),conn=Depends(connection)):
     conn.commit()
     return summary(conn,data.id)
 
+class TestMessage(BaseModel):
+    body: str=Field(min_length=1,max_length=1000)
+
+def broadcast_text(body):
+    return body+"\n\nYangiYil · Sozlamalar / Настройки: https://t.me/"+configured_bot_username()+"?startapp"
+
+@router.post("/admin/broadcasts/test")
+def test_delivery(data:TestMessage,user=Depends(admin_budget),conn=Depends(connection)):
+    if not sending_enabled(): raise HTTPException(403,"Production delivery only")
+    body=data.body.strip()
+    if not body or "\x00" in body: raise HTTPException(422,"Invalid message")
+    recipient=conn.execute("SELECT telegram_id FROM users WHERE id=%s",(user,)).fetchone()
+    if not recipient: raise HTTPException(403,"Admin access denied")
+    reserve_auth("admin:broadcast:test:"+str(user),conn,1)
+    with httpx.Client(timeout=3,follow_redirects=False) as client:
+        status=deliver(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],"🧪 TEST · YangiYil\n\n"+broadcast_text(body))
+    return {"status":status}
+
 @router.post("/admin/broadcasts/{campaign}/send")
 def send_batch(campaign:UUID,user=Depends(admin_budget),conn=Depends(connection)):
     if not sending_enabled(): raise HTTPException(403,"Production delivery only")
@@ -89,7 +107,7 @@ def send_batch(campaign:UUID,user=Depends(admin_budget),conn=Depends(connection)
             if not row: break
             recipient=conn.execute("""SELECT u.telegram_id,b.body FROM users u JOIN admin_broadcasts b ON b.id=%s
                 WHERE u.id=%s AND u.broadcast_opted_in_at IS NOT NULL AND u.broadcast_opted_in_at<=b.created_at""",(campaign,row["user_id"])).fetchone()
-            status=deliver(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],recipient["body"]+"\n\nYangiYil · Sozlamalar / Настройки: https://t.me/"+configured_bot_username()+"?startapp") if recipient else "skipped"
+            status=deliver(client,os.environ["TELEGRAM_BOT_TOKEN"],recipient["telegram_id"],broadcast_text(recipient["body"])) if recipient else "skipped"
             conn.execute("UPDATE admin_broadcast_recipients SET status=%s WHERE broadcast_id=%s AND user_id=%s AND status='sending'",(status,campaign,row["user_id"]))
             conn.commit()
             if status=="uncertain": break
