@@ -35,6 +35,8 @@ from backend.telegram_bot import router as bot_router
 app.include_router(bot_router)
 from backend.telegram_widgets import router as widgets_router
 app.include_router(widgets_router)
+from backend.chat_games import router as chat_games_router
+app.include_router(chat_games_router)
 from backend.cron import router as cron_router
 app.include_router(cron_router)
 
