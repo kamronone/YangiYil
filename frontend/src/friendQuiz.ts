@@ -108,3 +108,12 @@ export function replaceReviewedAnswer(answers:number[],index:number,choice:numbe
  if(!Number.isInteger(index)||index<0||index>=answers.length||!Number.isInteger(choice)||choice<0||choice>3)return answers
  return answers.map((value,i)=>i===index?choice:value)
 }
+
+// The server supplies the best saved result and controls retry eligibility.
+// Keep both attempt values in their original order, including a zero or a worse retry.
+export function quizAttemptSummary(score:number,attempts:readonly number[],serverAllowsRetry:boolean){
+ const valid=attempts.filter(v=>Number.isInteger(v)&&v>=0&&v<=10).slice(0,2)
+ const history=valid.length?valid:[scoreSummary(score).correct]
+ const best=Math.max(...history)
+ return {attempts:history,best,canRetry:serverAllowsRetry&&history.length===1&&best<10&&score<10}
+}

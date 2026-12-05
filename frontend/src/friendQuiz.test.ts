@@ -43,3 +43,15 @@ it('edits any reviewed answer without discarding later answers or mutating the o
  expect(replaceReviewedAnswer(next,-1,2)).toBe(next);expect(replaceReviewedAnswer(next,10,2)).toBe(next)
  expect(replaceReviewedAnswer(next,0,4)).toBe(next);expect(replaceReviewedAnswer(next,0,NaN)).toBe(next)
 })
+
+import {quizAttemptSummary} from './friendQuiz'
+it('preserves a lower second score and disables a third attempt',()=>{
+ expect(quizAttemptSummary(8,[8,3],true)).toEqual({attempts:[8,3],best:8,canRetry:false})
+})
+it('handles a zero, a perfect score and the server retry flag',()=>{
+ expect(quizAttemptSummary(0,[0],true)).toEqual({attempts:[0],best:0,canRetry:true})
+ expect(quizAttemptSummary(10,[10],true).canRetry).toBe(false)
+ expect(quizAttemptSummary(6,[6],false).canRetry).toBe(false)
+ expect(quizAttemptSummary(10,[4,10],true).best).toBe(10)
+ expect(quizAttemptSummary(7,[],true).attempts).toEqual([7])
+})

@@ -287,3 +287,18 @@
 .climb-feedback,.guest-shell .climb-feedback{max-width:calc(100% - 16px);white-space:normal;text-align:center;overflow-wrap:anywhere}
 /* Seven final raster choices, 4 x 2 square atlas without embedded text. */
 .friends-answer-art.friends-answer-premium-final{background-image:url('/quiz-premium/winter-final.webp');background-size:400% 200%;border-radius:10px}
+
+/* Compact results with explicit attempt history and equally accessible actions. */
+.finale-metrics>div{min-width:0;overflow-wrap:anywhere}
+.finale-metrics strong{font-variant-numeric:tabular-nums}
+.quiz-attempt-history{border-color:var(--line);gap:7px}
+.quiz-attempt-history>div{align-items:center}
+.quiz-attempt-history>div>span{min-width:0;overflow-wrap:anywhere}
+.quiz-attempt-history>div>strong{flex:none;font-variant-numeric:tabular-nums}
+.quiz-best-label{font-size:11px;font-weight:600}
+.finale-actions{display:grid;gap:8px}
+.app-page .finale-actions button{min-height:44px;width:100%;white-space:normal;overflow-wrap:anywhere;font-size:14px}
+.app-page .finale-actions .finale-retry{color:inherit;background:transparent;border:1px solid currentColor}
+.guest-shell .quiz-attempt-history{border-color:#ffffff33}
+.friends-rank-name{min-width:0;overflow-wrap:anywhere}
+.friends-rank>strong{flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums}
