@@ -18,7 +18,7 @@ export default function CloudWishTree({lang,token,legacy,onImported,onCount}:{la
  const [items,setItems]=useState<Wish[]|null>(null),[page,setPage]=useState(0)
  const [busy,setBusy]=useState(false),[error,setError]=useState<''|'failed'|'limit'|'invalid'|'offline'>('')
  const [selected,setSelected]=useState<Wish|null>(null),[fresh,setFresh]=useState('')
- const [draft,setDraft]=useState('')
+ const [draft,setDraft]=useState(''),[listOpen,setListOpen]=useState(false)
  const [online,setOnline]=useState(()=>navigator.onLine)
  const active=useRef(false),pending=useRef(false),dialog=useRef<HTMLDialogElement>(null)
  const request=useRef<{body:string;id:string}|null>(null)
@@ -90,7 +90,7 @@ export default function CloudWishTree({lang,token,legacy,onImported,onCount}:{la
   {error&&<button className="cloud-wish-refresh" type="button" disabled={busy||!online} onClick={()=>void run(fetchTree)}>{c.retry}</button>}
   {busy&&<p className="wish-tree-hint" role="status">{c.loading}</p>}{!online&&<p className="error" role="status">{c.offline}</p>}{error&&<p className="error" role="alert">{c[error]}</p>}
  </section>
- {items&&items.length>0&&<details className="panel ux-disclosure"><summary>{ux.list} · {items.length}</summary><div className="ux-wish-list">{items.map(w=><button key={w.id} onClick={()=>setSelected(w)}><img src={ornamentSrc(w.id)} alt="" width={26} height={32}/><span>{w.body}</span><span aria-hidden="true">›</span></button>)}</div></details>}
+ {items&&items.length>0&&<details className="panel ux-disclosure" onToggle={e=>setListOpen(e.currentTarget.open)}><summary>{ux.list} · {items.length}</summary>{listOpen&&<div className="ux-wish-list">{items.map(w=><button key={w.id} onClick={()=>setSelected(w)}><img src={ornamentSrc(w.id)} alt="" width={26} height={32} loading="lazy" decoding="async"/><span>{w.body}</span><span aria-hidden="true">›</span></button>)}</div>}</details>}
  {legacy.length>0&&<section className="panel stack"><p>{c.transferHint}: {legacy.length}</p><button type="button" disabled={busy||!online||items===null} onClick={transfer}>{c.transfer}</button></section>}
  <dialog ref={dialog} className="wish-dialog" onClose={()=>setSelected(null)} aria-labelledby="cloud-wish-title" aria-describedby="message">{selected&&<img className="wish-dialog-art" src={ornamentSrc(selected.id)} alt="" width={80} height={96}/>}<h2 id="cloud-wish-title">{t.wish}</h2><div id="message">{selected?.body}</div><div className="dialog-actions"><button className="wish-delete" disabled={busy||!online} onClick={()=>selected&&remove(selected)}>{t.remove}</button><button className="message-close" onClick={()=>setSelected(null)}>{c.close}</button></div></dialog></>
 }
