@@ -59,6 +59,21 @@ def theme_art_image(theme:Literal["newyear","gifts"]):
     # Public deterministic artwork; no account data or database access.
     return Response(public_theme_art(theme),media_type="image/webp",headers={"Cache-Control":"public, max-age=3600"})
 
+@lru_cache(maxsize=2)
+def broadcast_art(theme):
+    with Image.open(io.BytesIO(public_theme_art(theme))) as source:
+        image=source.convert("RGBA")
+        canvas=Image.new("RGB",image.size,(18,35,42) if theme=="newyear" else (63,19,31))
+        canvas.paste(image,mask=image.getchannel("A"))
+        canvas.thumbnail((1200,1200))
+        out=io.BytesIO()
+        canvas.save(out,"JPEG",quality=90,optimize=True)
+        return out.getvalue()
+
+@router.get("/broadcast-art/{theme}")
+def broadcast_art_image(theme:Literal["newyear","gifts"]):
+    return Response(broadcast_art(theme),media_type="image/jpeg",headers={"Cache-Control":"public, max-age=3600"})
+
 def draw_ornament(d,px,py,i,theme):
     d.line((px,py-26,px,py-13),fill="#e5c98a",width=3)
     if theme=="gifts":
