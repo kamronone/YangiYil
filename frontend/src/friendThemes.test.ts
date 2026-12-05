@@ -37,6 +37,6 @@ it('uses raster artwork for every winter answer and preserves travel and health 
   expect(art).not.toBeNull()
   expect(art?.kind).toMatch(/^(premium-|set-)/)
  }
- expect(themeAnswerArtwork('newyear',9,0)).toEqual(themeAnswerArtwork('classic',9,0))
- expect(themeAnswerArtwork('newyear',9,2)).toEqual(themeAnswerArtwork('classic',9,2))
+ expect(themeAnswerArtwork('newyear',9,0)).toEqual(themeAnswerArtwork('classic',9,2))
+ expect(themeAnswerArtwork('newyear',9,2)).toEqual(themeAnswerArtwork('classic',9,0))
 })

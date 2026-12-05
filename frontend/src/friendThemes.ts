@@ -56,7 +56,7 @@ export function validGifts(values:string[]){const a=normalizeGifts(values);retur
 
 // Art is keyed by stable answer indices, never by translated text.
 const festiveFinalCells:Record<number,readonly (number|null)[]>={5:[null,0,1,2],6:[3,null,4,5],8:[6,null,null,null]}
-const festiveReused:Record<number,readonly (string|null)[]>={5:['c:5',null,null,null],6:[null,'c:4',null,null],8:[null,'b:4','a:8','a:3'],9:['c:8','c:9','c:10','c:11']}
+const festiveReused:Record<number,readonly (string|null)[]>={5:['c:5',null,null,null],6:[null,'c:4',null,null],8:[null,'b:4','a:8','a:3'],9:['c:10','c:9','c:8','c:11']}
 export function themeAnswerArtwork(theme:TreeTheme,question:number,choice:number){
  if(theme==='classic')return answerArtwork(question,choice)
  if(theme!=='newyear'||!Number.isInteger(question)||!Number.isInteger(choice)||choice<0||choice>3||question<0||question>9)return null
