@@ -50,7 +50,7 @@ def invitation(bot,origin,tid,nickname,lang):
     return {"type":"article","id":str(tid),"title":title,"description":suffix,
         "thumbnail_url":origin+"/icon-192.png","thumbnail_width":192,"thumbnail_height":192,
         "input_message_content":{"message_text":nickname+" "+suffix,"link_preview_options":{"is_disabled":True}},
-        "reply_markup":{"inline_keyboard":[[{"text":button,"url":link}]]}}
+        "reply_markup":{"inline_keyboard":[[{"text":button,"url":link,"style":"success"}]]}}
 COMMANDS={
     "start":("YangiYilʼni işga tuşiriş","Открыть YangiYil","home"),
     "archa":("Tilaklar arçasini bezaş","Украсить ёлку желаний","tree"),
@@ -81,7 +81,7 @@ def start_reply(message,bot):
         welcome+="\n"+"\n".join("/"+key+" - "+(v[0] if lang=="uz" else v[1]) for key,v in COMMANDS.items())
     elif command!="start":
         welcome=uz if lang=="uz" else ru
-    return {"method":"sendMessage","chat_id":chat["id"],"text":welcome,"reply_markup":{"inline_keyboard":[[{"text":button,"url":link}]]}}
+    return {"method":"sendMessage","chat_id":chat["id"],"text":welcome,"reply_markup":{"inline_keyboard":[[{"text":button,"url":link,"style":"success"}]]}}
 def lookup_invitation(tid):
     # The public UUID is already a share capability. Only nickname is selected.
     gen=connection()

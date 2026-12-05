@@ -65,3 +65,31 @@ def test_invalid_custom_photo(value):
     with pytest.raises(HTTPException) as err:
         normalize_photo(value)
     assert err.value.status_code==422
+
+def test_rich_message_uses_structured_blocks(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME","CIYangiYilBot")
+    def handler(req):
+        assert req.url.path=="/botfake-token/sendRichMessage"
+        payload=json.loads(req.content)
+        blocks=payload["rich_message"]["blocks"]
+        assert blocks[0]["type"]=="heading"
+        assert blocks[1]["type"]=="photo"
+        assert blocks[2]["text"]=="<literal>"
+        assert blocks[-2]["buttons"][0]["style"]=="success"
+        assert blocks[-1]["text"]["url"]=="https://t.me/CIYangiYilBot?startapp"
+        return httpx.Response(200,json={"ok":True})
+    with httpx.Client(transport=httpx.MockTransport(handler)) as c:
+        assert deliver_content(c,"fake-token",123,"<literal>","newyear","Open",rich=True,button_style="success")=="sent"
+
+def test_rich_multipart(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME","CIYangiYilBot")
+    def handler(req):
+        assert req.url.path=="/botfake-token/sendRichMessage"
+        assert b"attach://photo" in req.content and b"image/jpeg" in req.content
+        return httpx.Response(200,json={"ok":True})
+    with httpx.Client(transport=httpx.MockTransport(handler)) as c:
+        assert deliver_content(c,"fake-token",123,"CI",custom=b"test photo",rich=True)=="sent"
+
+def test_color_button_without_label_rejected():
+    with pytest.raises(HTTPException):
+        checked_content(MessageContent(body="CI",button_style="success"))

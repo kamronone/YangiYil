@@ -21,7 +21,7 @@ export function reply(update){
  if(match[1]==='start'&&/^friends_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(arg||''))param=arg
  const url='https://t.me/'+bot+'?startapp'+(param?'='+param:'')
  const text=match[1]==='help'?'YangiYil buyruqlari:\n'+Object.entries(commands).map(([k,v])=>'/'+k+' - '+v[0]).join('\n'):label
- return {method:'sendMessage',chat_id:m.chat.id,text,reply_markup:{inline_keyboard:[[{text:'🎄 Ilovani oçiş',url}]]}}
+ return {method:'sendMessage',chat_id:m.chat.id,text,reply_markup:{inline_keyboard:[[{text:'🎄 Ilovani oçiş',url,style:'success'}]]}}
 }
 export default function handler(req,res){
  res.setHeader('Cache-Control','no-store')

@@ -122,7 +122,7 @@ def photo_result(bot,tid,name,lang,url,theme='classic'):
     return {"type":"photo","id":uuid4().hex,"photo_url":url,"thumbnail_url":url,
       "photo_width":900,"photo_height":1125,"title":heading,
       "caption":f"🎄 {clean_name(name)} · {heading}\n{question}\n{challenge}",
-      "reply_markup":{"inline_keyboard":[[{"text":button,"url":f"https://t.me/{bot}?startapp=friends_{tid}"}]]}}
+      "reply_markup":{"inline_keyboard":[[{"text":button,"url":f"https://t.me/{bot}?startapp=friends_{tid}","style":"success"}]]}}
 
 def card_font(size):
     for name in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf","DejaVuSans-Bold.ttf"):

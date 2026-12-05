@@ -26,7 +26,7 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         assert db.execute("SELECT current_database() AS db").fetchone()["db"] == "yy_ci"
         assert db.execute("SELECT count(*) AS n FROM information_schema.tables WHERE table_schema='public'").fetchone()["n"] == 0
         root = Path(__file__).resolve().parents[1] / "migrations"
-        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql", "095_admin_broadcasts.sql", "096_broadcast_opt_out.sql", "097_broadcast_media.sql", "098_broadcast_custom_photo.sql", "099_broadcast_schedule.sql"):
+        for migration in ("001_initial.sql", "004_security.sql", "005_friends.sql", "006_telegram_only.sql", "091_friend_avatars.sql", "092_friend_game.sql", "093_friend_themes.sql", "094_friend_quiz_retries.sql", "095_admin_broadcasts.sql", "096_broadcast_opt_out.sql", "097_broadcast_media.sql", "098_broadcast_custom_photo.sql", "099_broadcast_schedule.sql", "100_broadcast_rich.sql"):
             db.execute((root / migration).read_text())
         accounts = []
         for i in range(N + 1):
@@ -233,6 +233,14 @@ def test_concurrent_quiz_and_retry(monkeypatch):
             with psycopg.connect(DSN,autocommit=True) as db:
                 db.execute("UPDATE admin_broadcasts SET scheduled_at=now()-interval '1 minute' WHERE id=%s",(pending["id"],))
             assert broadcasts.run_scheduled()["processed"]==0 and len(delivered)==1
+        with psycopg.connect(DSN,autocommit=True) as db:
+            db.execute("UPDATE auth_rate_buckets SET hits=1 WHERE scope=%s",("admin:read:"+str(accounts[0][0]),))
+        rich_message={**only,"id":str(uuid4()),"body":"CI Rich","rich":True,"button":"Open","button_style":"success"}
+        rich_saved=request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=rich_message)
+        assert rich_saved["rich"] is True and rich_saved["button_style"]=="success"
+        assert request(client,"POST","/api/admin/broadcasts",owner_headers,201,json=rich_message)==rich_saved
+        assert client.post("/api/admin/broadcasts",headers=owner_headers,json={**rich_message,"button_style":"danger"}).status_code==409
+        print("CI_RICH_BROADCAST_OK immutable=true styles=true")
         print("CI_SCHEDULED_BROADCAST_OK future_blocked=true automatic_due_only=true manual_drafts_untouched=true cancellation=true duplicates=0")
         print("CI_CUSTOM_PHOTO_OK private=true immutable=true format_checked=true")
         print("CI_BROADCAST_MEDIA_OK stored=true validated=true immutable=true")
