@@ -231,3 +231,9 @@
 .friends-answer-premium-hug{background-image:url('/quiz-premium/hug.webp')}
 .friends-answer-premium-call{background-image:url('/quiz-premium/call.webp')}
 .friends-answer-premium-fireworks{background-image:url('/quiz-premium/fireworks.webp')}
+
+/* Four original WebP atlases: four equal square cells per question. */
+.friends-answer-art.friends-answer-premium-row-1{background-image:url('/quiz-premium/winter-row-1.webp');background-size:400% 100%}
+.friends-answer-art.friends-answer-premium-row-2{background-image:url('/quiz-premium/winter-row-2.webp');background-size:400% 100%}
+.friends-answer-art.friends-answer-premium-row-3{background-image:url('/quiz-premium/winter-row-3.webp');background-size:400% 100%}
+.friends-answer-art.friends-answer-premium-row-4{background-image:url('/quiz-premium/winter-row-4.webp');background-size:400% 100%}

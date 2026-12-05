@@ -19,3 +19,7 @@ it('shows distinct illustrations for all four answers in every winter and classi
 it('maps all eight premium raster illustrations to their correct answer indices',()=>{
  for(const [q,names] of [[0,['olivier','plov','mandarins','cake']],[7,['wish','hug','call','fireworks']]] as const)names.forEach((n,i)=>expect(themeAnswerArtwork('newyear',q,i)).toEqual({kind:'premium-'+n,position:'50% 50%'}))
 })
+
+it('maps the sixteen winter atlas choices to their own cells',()=>{
+ for(let q=1;q<=4;q++)for(let i=0;i<4;i++)expect(themeAnswerArtwork('newyear',q,i)).toEqual({kind:'premium-row-'+q,position:(i/3*100)+'% 50%'})
+})
