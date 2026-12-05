@@ -54,6 +54,30 @@ def test_concurrent_quiz_and_retry(monkeypatch):
         print("CI_AWARDS_SUMMARY_OK accounts=2 private_payload=counts_only")
         tree = request(client, "POST", "/api/friends/trees", accounts[0][1], 201, json={"nickname":"CI owner","answers":[0]*10})
     base = "/api/friends/trees/" + tree["id"]
+    # Authorization checks on actual DB records; all identities are disposable CI fixtures.
+    monkeypatch.setenv("ADMIN_TELEGRAM_IDS", "9000000000")
+    with TestClient(app) as client:
+        owner_headers, guest_headers = accounts[0][1], accounts[1][1]
+        own_wishes = request(client,"GET","/api/wishes",owner_headers)
+        own_capsules = request(client,"GET","/api/capsules",owner_headers)
+        assert len(own_wishes) == 2 and len(own_capsules) == 1
+        assert client.delete("/api/wishes/"+own_wishes[0]["id"],headers=guest_headers).status_code == 404
+        assert client.get("/api/capsules/"+own_capsules[0]["id"],headers=guest_headers).status_code == 404
+        assert client.get("/api/capsules/"+own_capsules[0]["id"],headers=owner_headers).status_code == 403
+        assert client.delete(base,headers=guest_headers).status_code == 404
+        assert client.post(base+"/game/start",headers=owner_headers,json={"nickname":"Owner"}).status_code == 403
+        assert request(client,"GET","/api/admin/access",owner_headers) == {"allowed":True}
+        assert client.get("/api/admin/access",headers=guest_headers).status_code == 403
+        assert client.get("/api/admin/access").status_code == 401
+        assert client.get("/api/wishes",headers={"Authorization":"Bearer "+secrets.token_urlsafe(32)}).status_code == 401
+        # A stale admin session cannot access even the admin access probe.
+        with psycopg.connect(DSN,autocommit=True) as db:
+            token = secrets.token_urlsafe(32)
+            db.execute("INSERT INTO sessions(token_hash,user_id,expires_at,telegram_authenticated,authenticated_at) VALUES (%s,%s,now()+interval '1 hour',true,now()-interval '30 minutes')",(digest(token),accounts[0][0]))
+        assert client.get("/api/admin/access",headers={"Authorization":"Bearer "+token}).status_code == 403
+        assert len(request(client,"GET","/api/wishes",owner_headers)) == 2
+        assert request(client,"GET",base,owner_headers)["is_owner"]
+    print("CI_ACCOUNT_ISOLATION_OK unauthorized_mutations=blocked private_capsule=blocked admin_allowlist=verified stale_session=blocked")
     barrier = Barrier(N, timeout=45)
 
     def play(i):

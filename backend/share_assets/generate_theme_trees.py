@@ -12,7 +12,7 @@ def recolor(source,winter):
     # Keep the luminance/detail of every original needle, while tuning only foliage.
     out=source.copy()
     pixels=[]
-    for r,g,b,a in out.getdata():
+    for r,g,b,a in (out.get_flattened_data() if hasattr(out,'get_flattened_data') else out.getdata()):
         green=max(0,min(1,(g-b)/48))*max(0,min(1,(g-r+16)/28))
         if winter:
             rr=r*.88+g*.035

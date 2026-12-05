@@ -31,6 +31,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version-file: '.python-version'
       - name: Install backend dependencies
         run: python3 -m pip install -r requirements.txt
       - name: Backend tests without live credentials
@@ -62,6 +65,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version-file: '.python-version'
       - name: Install backend dependencies
         run: python3 -m pip install -r requirements.txt
       - name: Concurrent quiz and retry against disposable PostgreSQL
