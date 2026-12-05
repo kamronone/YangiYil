@@ -302,3 +302,24 @@
 .guest-shell .quiz-attempt-history{border-color:#ffffff33}
 .friends-rank-name{min-width:0;overflow-wrap:anywhere}
 .friends-rank>strong{flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums}
+
+/* Respect Telegram content insets on the normal shell as well as guest quizzes. */
+:root {
+ --yy-safe-top:max(env(safe-area-inset-top,0px),calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)));
+ --yy-safe-bottom:max(env(safe-area-inset-bottom,0px),calc(var(--tg-safe-area-inset-bottom,0px) + var(--tg-content-safe-area-inset-bottom,0px)));
+ --yy-safe-left:max(env(safe-area-inset-left,0px),calc(var(--tg-safe-area-inset-left,0px) + var(--tg-content-safe-area-inset-left,0px)));
+ --yy-safe-right:max(env(safe-area-inset-right,0px),calc(var(--tg-safe-area-inset-right,0px) + var(--tg-content-safe-area-inset-right,0px)));
+}
+.app-shell:not(.guest-shell),.app-shell.home-wrap:not(.guest-shell){
+ padding-top:calc(10px + var(--yy-safe-top));
+ padding-bottom:calc(80px + var(--yy-safe-bottom));
+ padding-left:max(12px,var(--yy-safe-left));
+ padding-right:max(12px,var(--yy-safe-right));
+}
+.app-nav{padding-bottom:calc(5px + var(--yy-safe-bottom));padding-left:max(6px,var(--yy-safe-left));padding-right:max(6px,var(--yy-safe-right))}
+.app-nav button .nav-label{max-width:100%;overflow-wrap:anywhere}
+.telegram-gate{padding-top:calc(24px + var(--yy-safe-top));padding-bottom:calc(24px + var(--yy-safe-bottom))}
+.page-cloud .ux-settings-panel p{overflow-wrap:anywhere}
+@media(min-width:720px){
+ .app-shell:not(.guest-shell),.app-shell.home-wrap:not(.guest-shell){padding-inline:max(22px,var(--yy-safe-left)) max(22px,var(--yy-safe-right))}
+}

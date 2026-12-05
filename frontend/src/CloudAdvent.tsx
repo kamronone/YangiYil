@@ -32,11 +32,12 @@ export default function CloudAdvent({lang,token,legacy,onImported,onOpened}:{lan
  }
  useEffect(()=>{
   active.current=true
-  const reload=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void run(refresh,true)}
+  const reload=()=>{if(document.visibilityState!=='visible')return;if(navigator.onLine)void run(refresh,true);else setError('offline')}
+  const offline=()=>setError('offline')
   reload()
   const timer=window.setInterval(reload,60000)
-  document.addEventListener('visibilitychange',reload);window.addEventListener('online',reload)
-  return()=>{active.current=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',reload);window.removeEventListener('online',reload)}
+  document.addEventListener('visibilitychange',reload);window.addEventListener('online',reload);window.addEventListener('offline',offline)
+  return()=>{active.current=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',reload);window.removeEventListener('online',reload);window.removeEventListener('offline',offline)}
  },[token])
  useEffect(()=>{const d=dialog.current;if(!d)return;if(selected!==null&&!d.open)d.showModal();else if(selected===null&&d.open)d.close()},[selected])
  const unlocked=new Set(snapshot?availableDays(snapshot.today):[])
