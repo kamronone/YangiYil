@@ -1,3 +1,5 @@
+import type {TreeTheme} from './friendThemes'
+import {quizDecorations} from './quizDecorations'
 import type {Lang} from './i18n'
 const labels={
  ru:{result:'Мой результат',invite:'Кто знает меня лучше всех?',challenge:'Пройди тест и укрась ёлку!',matched:'Совпадений',friend:'Ёлка друга'},
@@ -16,3 +18,6 @@ export function friendCardText(lang:Lang,owner:string,score?:number){
 export function friendTelegramShare(link:string,text:string){
  return 'https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(text)
 }
+
+// Result artwork reflects the participant's score, never the number of friends.
+export function resultCardDecorations(score:number|undefined,theme:TreeTheme){return quizDecorations(score??0,theme)}
