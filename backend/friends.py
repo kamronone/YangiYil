@@ -322,3 +322,96 @@ def delete_greeting(tree_id:UUID,greeting_id:UUID,user=Depends(current_user),con
     if not row:
         raise HTTPException(404,"Greeting not found")
     conn.commit()
+
+
+# Shared trees are separate from quizzes and personal wishes.
+class SharedTreeCreate(BaseModel):
+    title:Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=60)]
+    request_id:UUID
+
+class SharedOrnament(BaseModel):
+    nickname:Nickname
+    kind:Literal["bauble","star","heart"]
+    body:Annotated[str,StringConstraints(strip_whitespace=True,max_length=160)]=""
+
+def shared_ready(conn):
+    row=conn.execute("SELECT to_regclass('public.shared_trees') IS NOT NULL AND to_regclass('public.shared_tree_ornaments') IS NOT NULL AS ready").fetchone()
+    if not row or not row["ready"]:
+        raise HTTPException(503,"Shared trees unavailable")
+
+def shared_tree_row(conn,tid,user,lock=False):
+    row=conn.execute("SELECT id,title,owner_user_id=%s AS owner FROM shared_trees WHERE id=%s"+(" FOR UPDATE" if lock else ""),(user,tid)).fetchone()
+    if not row:
+        raise HTTPException(404,"Tree not found")
+    return row
+
+def read_shared_tree(conn,tid,user):
+    row=shared_tree_row(conn,tid,user)
+    items=conn.execute("""SELECT id,nickname,kind,body,participant_user_id=%s AS mine
+        FROM shared_tree_ornaments WHERE tree_id=%s ORDER BY created_at,id LIMIT 100""",(user,tid)).fetchall()
+    return {**row,"items":items}
+
+@router.get("/shared")
+def list_shared(user=Depends(current_user),conn=Depends(connection)):
+    shared_ready(conn)
+    return conn.execute("""SELECT t.id,t.title,t.owner_user_id=%s AS owner
+        FROM shared_trees t WHERE t.owner_user_id=%s OR EXISTS(
+        SELECT 1 FROM shared_tree_ornaments o WHERE o.tree_id=t.id AND o.participant_user_id=%s)
+        ORDER BY t.created_at DESC,t.id LIMIT 100""",(user,user,user)).fetchall()
+
+@router.post("/shared",status_code=201)
+def create_shared(data:SharedTreeCreate,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("shared:create:"+str(user),conn,8)
+    shared_ready(conn)
+    conn.execute("SELECT id FROM users WHERE id=%s FOR UPDATE",(user,))
+    existing=conn.execute("SELECT id FROM shared_trees WHERE owner_user_id=%s AND request_id=%s",(user,data.request_id)).fetchone()
+    if existing:
+        return read_shared_tree(conn,existing["id"],user)
+    count=conn.execute("SELECT count(*) AS n FROM shared_trees WHERE owner_user_id=%s",(user,)).fetchone()["n"]
+    if count>=5:
+        raise HTTPException(409,"Tree limit reached")
+    row=conn.execute("INSERT INTO shared_trees(owner_user_id,title,request_id) VALUES (%s,%s,%s) RETURNING id",(user,data.title,data.request_id)).fetchone()
+    conn.commit()
+    return read_shared_tree(conn,row["id"],user)
+
+@router.get("/shared/{tid}")
+def get_shared(tid:UUID,user=Depends(current_user),conn=Depends(connection)):
+    shared_ready(conn)
+    return read_shared_tree(conn,tid,user)
+
+@router.put("/shared/{tid}/ornament")
+def put_shared_ornament(tid:UUID,data:SharedOrnament,user=Depends(current_user),conn=Depends(connection)):
+    reserve_auth("shared:ornament:"+str(user),conn,15)
+    shared_ready(conn)
+    shared_tree_row(conn,tid,user,lock=True)
+    exists=conn.execute("SELECT id FROM shared_tree_ornaments WHERE tree_id=%s AND participant_user_id=%s",(tid,user)).fetchone()
+    if not exists:
+        count=conn.execute("SELECT count(*) AS n FROM shared_tree_ornaments WHERE tree_id=%s",(tid,)).fetchone()["n"]
+        if count>=100:
+            raise HTTPException(409,"Tree is full")
+        joined=conn.execute("SELECT count(*) AS n FROM shared_tree_ornaments WHERE participant_user_id=%s",(user,)).fetchone()["n"]
+        if joined>=95:
+            raise HTTPException(409,"Membership limit reached")
+    conn.execute("""INSERT INTO shared_tree_ornaments(tree_id,participant_user_id,nickname,kind,body)
+        VALUES (%s,%s,%s,%s,%s) ON CONFLICT(tree_id,participant_user_id) DO UPDATE
+        SET nickname=excluded.nickname,kind=excluded.kind,body=excluded.body""",(tid,user,data.nickname,data.kind,data.body))
+    conn.commit()
+    return read_shared_tree(conn,tid,user)
+
+@router.delete("/shared/{tid}/ornaments/{oid}",status_code=204)
+def delete_shared_ornament(tid:UUID,oid:UUID,user=Depends(current_user),conn=Depends(connection)):
+    shared_ready(conn)
+    row=conn.execute("""DELETE FROM shared_tree_ornaments o USING shared_trees t
+        WHERE o.id=%s AND o.tree_id=%s AND t.id=o.tree_id AND
+        (o.participant_user_id=%s OR t.owner_user_id=%s) RETURNING o.id""",(oid,tid,user,user)).fetchone()
+    if not row:
+        raise HTTPException(404,"Ornament not found")
+    conn.commit()
+
+@router.delete("/shared/{tid}",status_code=204)
+def delete_shared(tid:UUID,user=Depends(current_user),conn=Depends(connection)):
+    shared_ready(conn)
+    row=conn.execute("DELETE FROM shared_trees WHERE id=%s AND owner_user_id=%s RETURNING id",(tid,user)).fetchone()
+    if not row:
+        raise HTTPException(404,"Tree not found")
+    conn.commit()

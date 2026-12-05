@@ -1,0 +1,42 @@
+import {useEffect,useRef,useState} from 'react'
+import type {Lang} from './i18n'
+import {api,telegram,miniAppLink,ApiError} from './api'
+import {sharedTreeLaunch,sharedSlots,ornamentKinds} from './sharedTreeModel'
+import type {OrnamentKind} from './sharedTreeModel'
+import './shared-trees.css'
+type Entry={id:string;title:string;owner:boolean}
+type Item={id:string;nickname:string;kind:OrnamentKind;body:string;mine:boolean}
+type Tree=Entry&{items:Item[]}
+const copy={
+ uz:{title:'Birgalikdagi arça',intro:'Oila va doʻstlar bilan arçani bezang.',name:'Arça nomi',create:'Arça yaratiş',mine:'Mening arçalarim',empty:'Hali arça yoʻq.',back:'Barça arçalar',share:'Doʻstlarni taklif qiliş',invite:'Arçamizni birga bezaylik!',nickname:'Ism yoki taxallus',wish:'Tilak (ixtiyoriy)',add:'Bezak qoʻşiş',edit:'Bezakni saqlaş',count:'Bezaklar',remove:'Oʻçiriş',confirm:'Haqiqatan ham oʻçirasizmi?',privacy:'Havolasi borlar arça va tilaklarni koʻradi. Şaxsiy maʼlumot yozmang.',error:'Soʻrov bajarilmadi. Qayta urining.',unavailable:'Boʻlim hozirça mavjud emas.',loading:'Yuklanmoqda…',kinds:['Şar','Yulduz','Yurak']},
+ ru:{title:'Совместная ёлка',intro:'Украшайте ёлку с семьёй и друзьями.',name:'Название ёлки',create:'Создать ёлку',mine:'Мои ёлки',empty:'Пока нет ёлок.',back:'Все ёлки',share:'Пригласить друзей',invite:'Давайте украсим нашу ёлку вместе!',nickname:'Имя или псевдоним',wish:'Пожелание (необязательно)',add:'Добавить игрушку',edit:'Сохранить игрушку',count:'Украшения',remove:'Удалить',confirm:'Действительно удалить?',privacy:'Ёлку и пожелания увидят все, у кого есть ссылка. Не указывайте личные данные.',error:'Не удалось выполнить запрос. Попробуйте снова.',unavailable:'Раздел пока недоступен.',loading:'Загрузка…',kinds:['Шар','Звезда','Сердце']},
+ en:{title:'Shared tree',intro:'Decorate a tree with family and friends.',name:'Tree name',create:'Create a tree',mine:'My trees',empty:'No trees yet.',back:'All trees',share:'Invite friends',invite:'Let’s decorate our tree together!',nickname:'Name or nickname',wish:'Wish (optional)',add:'Add ornament',edit:'Save ornament',count:'Ornaments',remove:'Delete',confirm:'Delete this item?',privacy:'Anyone with the link can see the tree and wishes. Do not include personal information.',error:'Request failed. Try again.',unavailable:'This section is not available yet.',loading:'Loading…',kinds:['Bauble','Star','Heart']}
+}
+const base='/api/friends/shared'
+export default function SharedTrees({lang,token,bot,launch}:{lang:Lang;token:string;bot:string;launch?:string}){
+ const t=copy[lang], [id,setId]=useState(()=>sharedTreeLaunch(launch)),[tree,setTree]=useState<Tree|null>(null),[list,setList]=useState<Entry[]|null>(null)
+ const [title,setTitle]=useState(''),[nickname,setNickname]=useState(''),[body,setBody]=useState(''),[kind,setKind]=useState<OrnamentKind>('bauble'),[page,setPage]=useState(0)
+ const [error,setError]=useState(''),[busy,setBusy]=useState(false)
+ const pending=useRef(false),epoch=useRef(0),request=useRef<{title:string;id:string}|null>(null)
+ useEffect(()=>{
+  let active=true,running=false
+  setTree(null);setPage(0);setError('')
+  async function load(){if(!active||running||pending.current||document.visibilityState!=='visible')return;running=true;const v=epoch.current
+   try{if(id){const next=await api<Tree>(base+'/'+id,token);if(active&&v===epoch.current)setTree(next)}else{const next=await api<Entry[]>(base,token);if(active&&v===epoch.current)setList(next)}if(active&&v===epoch.current)setError('')}
+   catch(e){if(active&&v===epoch.current)setError(e instanceof ApiError&&e.status===503?'unavailable':'error')}finally{running=false}
+  }
+  void load();const timer=window.setInterval(()=>void load(),30000);document.addEventListener('visibilitychange',load);window.addEventListener('online',load)
+  return()=>{active=false;epoch.current++;window.clearInterval(timer);document.removeEventListener('visibilitychange',load);window.removeEventListener('online',load)}
+ },[id,token])
+ useEffect(()=>{setNickname('');setBody('');setKind('bauble')},[id])
+ const mine=tree?.items.find(v=>v.mine)
+ useEffect(()=>{if(mine){setNickname(mine.nickname);setBody(mine.body);setKind(mine.kind)}},[mine?.id])
+ async function run(action:()=>Promise<void>){if(pending.current)return;pending.current=true;epoch.current++;setBusy(true);setError('');try{await action()}catch(e){setError(e instanceof ApiError&&e.status===503?'unavailable':'error')}finally{pending.current=false;setBusy(false)}}
+ function create(){const name=title.trim();if(!name)return;if(request.current?.title!==name)request.current={title:name,id:crypto.randomUUID()};const requestId=request.current.id;void run(async()=>{const next=await api<Tree>(base,token,'POST',{title:name,request_id:requestId});request.current=null;setTitle('');setId(next.id)})}
+ function save(){if(!nickname.trim())return;void run(async()=>setTree(await api<Tree>(base+'/'+id+'/ornament',token,'PUT',{nickname:nickname.trim(),body:body.trim(),kind})))}
+ function remove(oid?:string){if(!window.confirm(t.confirm))return;void run(async()=>{await api(base+'/'+id+(oid?'/ornaments/'+oid:''),token,'DELETE');if(oid)setTree(await api<Tree>(base+'/'+id,token));else{setList(null);setId('')}})}
+ const link=miniAppLink(bot,'shared_'+id)||miniAppLink('YangiYil202Bot','shared_'+id)
+ const share='https://t.me/share/url?'+new URLSearchParams({url:link,text:'🎄 '+t.invite})
+ const pages=Math.max(1,Math.ceil((tree?.items.length??0)/sharedSlots.length)),p=Math.min(page,pages-1)
+ return <div className="stack yy-shared"><div className="ux-page-heading"><h1 className="ux-page-title">{t.title}</h1><p>{t.intro}</p></div>{id?<><button type="button" disabled={busy} onClick={()=>{setList(null);setId('')}}>‹ {t.back}</button>{tree&&<section className="panel stack"><h2>{tree.title}</h2><div className="wish-tree-toolbar"><span>{t.count}</span><strong>{tree.items.length}/100</strong></div><div className="tree wish-tree-scene"><img className="wish-tree-image" src="/wish-tree-empty.webp" alt={t.title} width={420} height={388}/>{tree.items.slice(p*sharedSlots.length,(p+1)*sharedSlots.length).map((v,i)=><span key={v.id} className="yy-shared-ornament" style={{left:sharedSlots[i][0]+'%',top:sharedSlots[i][1]+'%'}}><img src={'/ornaments/'+v.kind+'.svg'} width={32} height={38} alt=""/></span>)}</div>{pages>1&&<div className="wish-pagination"><button type="button" disabled={p===0} onClick={()=>setPage(p-1)}>‹</button><span>{p+1}/{pages}</span><button type="button" disabled={p===pages-1} onClick={()=>setPage(p+1)}>›</button></div>}<a className="friends-share" href={share} target="_blank" rel="noopener noreferrer" onClick={e=>{const tg=telegram();if(tg?.openTelegramLink){e.preventDefault();tg.openTelegramLink(share)}}}>{t.share}</a><label>{t.nickname}<input maxLength={40} value={nickname} onChange={e=>setNickname(e.target.value)}/></label><label>{t.wish}<textarea maxLength={160} rows={2} value={body} onChange={e=>setBody(e.target.value)}/></label><div className="yy-shared-kinds">{ornamentKinds.map((v,i)=><button type="button" key={v} aria-pressed={kind===v} onClick={()=>setKind(v)}><img src={'/ornaments/'+v+'.svg'} alt="" width={28} height={34}/>{t.kinds[i]}</button>)}</div><p className="friends-privacy">{t.privacy}</p><button className="primary" type="button" disabled={busy||!nickname.trim()} onClick={save}>{mine?t.edit:t.add}</button>{tree.items.map(v=><div key={v.id} className="yy-shared-item"><img src={'/ornaments/'+v.kind+'.svg'} width={28} height={34} alt=""/><div><strong>{v.nickname}</strong>{v.body&&<p>{v.body}</p>}</div>{(v.mine||tree.owner)&&<button type="button" disabled={busy} onClick={()=>remove(v.id)} aria-label={t.remove}>×</button>}</div>)}{tree.owner&&<button type="button" className="friends-delete" disabled={busy} onClick={()=>remove()}>{t.remove}</button>}</section>}</>:<><section className="panel stack"><label>{t.name}<input maxLength={60} value={title} onChange={e=>setTitle(e.target.value)}/></label><button type="button" className="primary" disabled={busy||!title.trim()||list===null} onClick={create}>{t.create}</button></section><section className="panel stack"><h2>{t.mine}</h2>{list?.length===0&&<p>{t.empty}</p>}{list?.map(v=><button type="button" key={v.id} onClick={()=>setId(v.id)}>{v.title} ›</button>)}</section></>}{!error&&(id?!tree:list===null)&&<p role="status">{t.loading}</p>}{error&&<p role="alert" className="error">{error==='unavailable'?t.unavailable:t.error}</p>}</div>
+}
