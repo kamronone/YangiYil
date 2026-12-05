@@ -3,6 +3,9 @@ import json
 import os
 import re
 import zlib
+import time
+from pathlib import Path
+from threading import Lock
 from typing import Literal
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -28,8 +31,8 @@ SHELL="""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" 
 const cfg=CONFIG, t=cfg.t, root=document.getElementById('root'), note=document.getElementById('note');
 document.getElementById('title').textContent=t[cfg.kind];
 let state={n:0,q:0,score:0,open:false};
-try{const s=JSON.parse(localStorage.getItem('yy6')||'null');if(s&&Number.isInteger(s.n)&&s.n>=0&&s.n<=10&&Number.isInteger(s.q)&&s.q>=0&&s.q<=10&&Number.isInteger(s.score)&&s.score>=0&&s.score<=s.q)state=s}catch(e){}
-function save(){try{localStorage.setItem('yy6',JSON.stringify(state))}catch(e){}}
+try{const s=JSON.parse(localStorage.getItem('yy6:'+cfg.kind+':'+cfg.lang)||'null');if(s&&Number.isInteger(s.n)&&s.n>=0&&s.n<=10&&Number.isInteger(s.q)&&s.q>=0&&s.q<=10&&Number.isInteger(s.score)&&s.score>=0&&s.score<=s.q)state=s}catch(e){}
+function save(){try{localStorage.setItem('yy6:'+cfg.kind+':'+cfg.lang,JSON.stringify(state))}catch(e){}}
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function btn(text,fn){const b=el('button',text);b.addEventListener('click',fn);return b}
 function reset(){state={n:0,q:0,score:0,open:false};save();draw()}
@@ -44,7 +47,7 @@ if(typeof TelegramWidget!=='undefined'&&typeof TelegramWidget.ready==='function'
 </script></body></html>"""
 
 def widget_html(kind,lang):
-    config=json.dumps({"kind":kind,"t":COPY[lang],"questions":QUESTIONS[lang] if kind=="quiz" else []},ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
+    config=json.dumps({"kind":kind,"lang":lang,"t":COPY[lang],"questions":QUESTIONS[lang] if kind=="quiz" else []},ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
     html=SHELL.replace("CONFIG",config)
     raw=html.encode("utf-8")
     if not 1<=len(raw)<=32768 or len(zlib.compress(raw,9))>4096:
@@ -63,29 +66,76 @@ def live_media():
         return video,photo
     return None
 
+ASSET_DIR=Path(__file__).parent/"share_assets"
+def local_live_media():
+    video=ASSET_DIR/"holiday-live.mp4"
+    photo=ASSET_DIR/"holiday-live.jpg"
+    try:
+        if 0<video.stat().st_size<=10_000_000 and 0<photo.stat().st_size<=1_000_000:
+            return video,photo
+    except OSError:
+        pass
+    return None
+
 def holiday_status_ids():
     return list(dict.fromkeys(x for x in os.getenv("YANGIYIL_HOLIDAY_EMOJI_IDS","").split(",")
         if re.fullmatch(r"[0-9]{1,20}",x)))[:6]
 
+# Public Telegram sticker packs, not a user's stickers or account information.
+HOLIDAY_PACKS=("HolidayKitByEmoji_Statuses","Emoji4Christmas","ChristmasThemeEmoji")
+HOLIDAY_EMOJIS=("🎄","🎁","❄","☃","⭐","🌟","🎅","🔔","🎉","🦌","🕯","🧑")
+_emoji_cache=(0,(),[])
+_emoji_lock=Lock()
+
+def available_emojis(token):
+    global _emoji_cache
+    ids=holiday_status_ids()
+    key=tuple(ids)
+    with _emoji_lock:
+        now=time.monotonic()
+        if _emoji_cache[0]>now and _emoji_cache[1]==key:
+            return _emoji_cache[2]
+        out=[]
+        def collect(stickers,filter_holiday):
+            for sticker in stickers:
+                if not isinstance(sticker,dict) or sticker.get("type")!="custom_emoji":
+                    continue
+                emoji=sticker.get("emoji")
+                cid=sticker.get("custom_emoji_id")
+                if not isinstance(emoji,str) or not isinstance(cid,str) or not re.fullmatch(r"[0-9]{1,20}",cid):
+                    continue
+                if (filter_holiday and not any(x in emoji for x in HOLIDAY_EMOJIS)) or (ids and cid not in ids):
+                    continue
+                if cid not in {v["id"] for v in out}:
+                    out.append({"id":cid,"emoji":emoji[:16]})
+                if len(out)>=6:
+                    break
+        if token:
+            try:
+                with httpx.Client(timeout=2,follow_redirects=False) as client:
+                    if ids:
+                        r=client.post("https://api.telegram.org/bot"+token+"/getCustomEmojiStickers",json={"custom_emoji_ids":ids})
+                        body=r.json()
+                        if r.status_code==200 and body.get("ok") is True:
+                            collect(body.get("result",[]),False)
+                    else:
+                        for name in HOLIDAY_PACKS:
+                            r=client.post("https://api.telegram.org/bot"+token+"/getStickerSet",json={"name":name})
+                            body=r.json()
+                            if r.status_code==200 and body.get("ok") is True and body.get("result",{}).get("sticker_type")=="custom_emoji":
+                                collect(body["result"].get("stickers",[]),True)
+                            if len(out)>=6 or r.status_code==429: break
+            except (httpx.HTTPError,ValueError,AttributeError,TypeError):
+                pass
+        _emoji_cache=(now+(3600 if out else 120),key,out)
+        return out
+
 @router.get("/holiday-options",dependencies=[Depends(account_budget)])
 def holiday_options(user=Depends(current_user)):
-    ids=holiday_status_ids()
     token=os.getenv("TELEGRAM_BOT_TOKEN","")
-    if os.getenv("VERCEL_ENV")!="production":
+    if os.getenv("VERCEL_ENV")!="production" or not token:
         return {"live":False,"emoji":[]}
-    emojis=[]
-    if ids and token:
-        try:
-            r=httpx.post("https://api.telegram.org/bot"+token+"/getCustomEmojiStickers",
-                json={"custom_emoji_ids":ids},timeout=4,follow_redirects=False)
-            result=r.json()
-            if r.status_code==200 and result.get("ok") is True:
-                for sticker in result.get("result",[]):
-                    if sticker.get("custom_emoji_id") in ids and sticker.get("type")=="custom_emoji" and isinstance(sticker.get("emoji"),str):
-                        emojis.append({"id":sticker["custom_emoji_id"],"emoji":sticker["emoji"][:16]})
-        except (httpx.HTTPError,ValueError,AttributeError,TypeError):
-            pass
-    return {"live":live_media() is not None,"emoji":emojis}
+    return {"live":bool(live_media() or local_live_media()),"emoji":available_emojis(token)}
 
 def message_payload(chat_id,bot,data):
     t=COPY[data.lang]
@@ -93,7 +143,9 @@ def message_payload(chat_id,bot,data):
     if data.kind=="live":
         media=live_media()
         if media is None:
-            raise HTTPException(503,"Live photo not configured")
+            if not local_live_media():
+                raise HTTPException(503,"Live photo not configured")
+            media=("attach://video","attach://still")
         return "sendLivePhoto",{"chat_id":chat_id,"live_photo":media[0],"photo":media[1],"caption":t["card"]+" · YangiYil 2027","reply_markup":markup}
     if data.kind=="poll":
         q=QUESTIONS[data.lang][2]
@@ -111,11 +163,20 @@ def send_widget(data:WidgetRequest,user=Depends(current_user),conn=Depends(conne
     reserve_auth("telegram:widget:"+str(user),conn,3)
     method,payload=message_payload(row["telegram_id"],bot,data)
     try:
-        r=httpx.post("https://api.telegram.org/bot"+token+"/"+method,json=payload,timeout=8,follow_redirects=False)
+        url="https://api.telegram.org/bot"+token+"/"+method
+        if method=="sendLivePhoto" and payload["live_photo"]=="attach://video":
+            assets=local_live_media()
+            if not assets:
+                return {"status":"failed"}
+            with assets[0].open("rb") as video,assets[1].open("rb") as photo:
+                fields={k:json.dumps(v,ensure_ascii=False) if isinstance(v,dict) else str(v) for k,v in payload.items()}
+                r=httpx.post(url,data=fields,files={"video":("holiday.mp4",video,"video/mp4"),"still":("holiday.jpg",photo,"image/jpeg")},timeout=10,follow_redirects=False)
+        else:
+            r=httpx.post(url,json=payload,timeout=8,follow_redirects=False)
         if r.status_code==200 and r.json().get("ok") is True:
             return {"status":"sent"}
         if r.status_code==429 or r.status_code>=500:
             return {"status":"uncertain"}
         return {"status":"failed"}
-    except (httpx.HTTPError,ValueError,AttributeError):
+    except (httpx.HTTPError,ValueError,AttributeError,OSError):
         return {"status":"uncertain"}

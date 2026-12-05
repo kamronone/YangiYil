@@ -7,3 +7,5 @@ LivePhoto requires valid bot-specific Telegram video and photo file IDs (video <
 Story sharing prepares an owner-only signed card URL and opens the native story editor on a second tap; publication remains user's decision.
 Serverless lab lives under experiments/telegram-serverless and must use a separate test bot.
 No real Telegram messages should be sent during CI.
+
+LivePhoto supports bundled H.264 video and JPEG as a multipart upload, with configured file IDs as an optional optimization. Public festive sticker sets are resolved through getStickerSet if no explicit emoji IDs are configured. The API caches only public sticker metadata, never user data.

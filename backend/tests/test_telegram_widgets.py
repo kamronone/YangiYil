@@ -28,6 +28,8 @@ def test_widget_preview_cannot_send(monkeypatch):
 
 def test_live_photo_uses_only_configured_telegram_media(monkeypatch):
     from fastapi import HTTPException
+    from backend import telegram_widgets
+    monkeypatch.setattr(telegram_widgets,"local_live_media",lambda:None)
     monkeypatch.delenv("YANGIYIL_LIVE_VIDEO_FILE_ID",raising=False)
     with pytest.raises(HTTPException):
         message_payload(123,"CIYangiYilBot",WidgetRequest(kind="live"))
@@ -41,3 +43,52 @@ def test_emoji_id_config_validation(monkeypatch):
     from backend.telegram_widgets import holiday_status_ids
     monkeypatch.setenv("YANGIYIL_HOLIDAY_EMOJI_IDS","123,abc,456,123,https://example.test")
     assert holiday_status_ids()==["123","456"]
+
+def test_bundled_live_photo_multipart(monkeypatch,tmp_path):
+    import json
+    from backend import telegram_widgets as w
+    video=tmp_path/"holiday-live.mp4";photo=tmp_path/"holiday-live.jpg"
+    video.write_bytes(b"video");photo.write_bytes(b"photo")
+    monkeypatch.setattr(w,"ASSET_DIR",tmp_path)
+    monkeypatch.setattr(w,"live_media",lambda:None)
+    monkeypatch.setattr(w,"configured_bot_username",lambda:"CIYangiYilBot")
+    monkeypatch.setattr(w,"reserve_auth",lambda *a:None)
+    monkeypatch.setenv("VERCEL_ENV","production")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN","fake-token")
+    class Conn:
+        def execute(self,*a):return self
+        def fetchone(self):return {"telegram_id":123}
+    class Response:
+        status_code=200
+        def json(self):return {"ok":True}
+    def post(url,**kw):
+        assert url.endswith("/sendLivePhoto")
+        assert kw["data"]["chat_id"]=="123" and kw["data"]["live_photo"]=="attach://video"
+        assert kw["files"]["video"][1].read()==b"video"
+        assert kw["files"]["still"][1].read()==b"photo"
+        return Response()
+    monkeypatch.setattr(w.httpx,"post",post)
+    assert w.send_widget(w.WidgetRequest(kind="live"),None,Conn())=={"status":"sent"}
+
+def test_public_emoji_pack_is_filtered_and_cached(monkeypatch):
+    from backend import telegram_widgets as w
+    import httpx
+    monkeypatch.delenv("YANGIYIL_HOLIDAY_EMOJI_IDS",raising=False)
+    monkeypatch.setattr(w,"_emoji_cache",(0,(),[]))
+    calls=[]
+    class Client:
+        def __init__(self,**kw):pass
+        def __enter__(self):return self
+        def __exit__(self,*a):pass
+        def post(self,url,json):
+            calls.append(json)
+            assert url.endswith("/getStickerSet")
+            return httpx.Response(200,json={"ok":True,"result":{"sticker_type":"custom_emoji","stickers":[
+              {"type":"custom_emoji","custom_emoji_id":"123","emoji":"🎄"},
+              {"type":"custom_emoji","custom_emoji_id":"456","emoji":"💩"},
+              {"type":"regular","custom_emoji_id":"789","emoji":"🎄"},
+              {"type":"custom_emoji","custom_emoji_id":"invalid","emoji":"🎁"}]}})
+    monkeypatch.setattr(w.httpx,"Client",Client)
+    assert w.available_emojis("fake-token")==[{"id":"123","emoji":"🎄"}]
+    assert len(calls)==3
+    assert w.available_emojis("fake-token")==[{"id":"123","emoji":"🎄"}] and len(calls)==3

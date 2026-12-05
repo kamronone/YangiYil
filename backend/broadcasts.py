@@ -163,7 +163,7 @@ def rich_blocks(body,photo,button,custom,test,style):
     blocks=[{"type":"heading","size":2,"text":"🧪 TEST · YangiYil" if test else "🎄 YangiYil 2027"}]
     if photo or custom:
         blocks.append({"type":"photo","photo":{"type":"photo","media":"attach://photo" if custom else "https://yangiyil-preview.vercel.app/api/share/broadcast-art/"+photo}})
-    blocks.extend({"type":"paragraph","text":line} for line in body.splitlines() if line.strip())
+    blocks.append({"type":"paragraph","text":body})
     blocks.append({"type":"divider"})
     if button:
         item={"text":button,"url":url}
@@ -183,7 +183,7 @@ def deliver_content(client,token,chat_id,body,photo=None,button=None,test=False,
     method="sendMessage"
     if rich:
         method="sendRichMessage"
-        payload["rich_message"]={"blocks":rich_blocks(body,photo,button,custom,test,button_style)}
+        payload["rich_message"]={"blocks":rich_blocks(body,photo,button,custom,test,button_style),"skip_entity_detection":True}
     elif custom:
         method="sendPhoto"
         payload["caption"]=text

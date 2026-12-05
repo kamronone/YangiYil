@@ -1,0 +1,37 @@
+name: Build public LivePhoto assets
+on:
+  push:
+    branches: [develop]
+    paths: ['scripts/generate-live-photo.py','.github/workflows/live-photo-assets.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version-file: '.python-version'
+      - run: |
+          python3 -m pip install Pillow==13.0.0
+          command -v ffmpeg
+          python3 scripts/generate-live-photo.py
+          ffprobe -v error -show_entries stream=codec_name,pix_fmt,width,height:format=duration,size -of json backend/share_assets/holiday-live.mp4
+      - name: Export public generated assets for review
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib
+          from pathlib import Path
+          for n in ('holiday-live.jpg','holiday-live.mp4'):
+              data=(Path('backend/share_assets')/n).read_bytes()
+              encoded=base64.b64encode(data).decode()
+              print('PUBLIC_ASSET_BEGIN',n,len(data),hashlib.sha256(data).hexdigest())
+              for i in range(0,len(encoded),2000):print('PUBLIC_ASSET_CHUNK',n,i//2000,encoded[i:i+2000])
+              print('PUBLIC_ASSET_END',n)
+          PY
