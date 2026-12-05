@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import time
@@ -11,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 router=APIRouter(prefix="/api/bot")
 PREFIX="yyg:"
+logger=logging.getLogger(__name__)
 COPY={
  "uz":("Arçani bezang","Oʻyinçoq qoʻşiş","Qayta boşlaş","Arça tayyor!","Sovğani oçing","Yangi yilingiz muborak!","Yangi yilga qoldi","Yangila","Natija"),
  "ru":("Укрась ёлку","Добавить игрушку","Заново","Ёлка готова!","Открыть подарок","С Новым годом!","До Нового года","Обновить","Результат"),
@@ -103,5 +105,11 @@ async def chat_game_callback(request:Request):
             else:
                 response=await client.post("https://api.telegram.org/bot"+token+"/editMessageText",json=payload)
         body=response.json()
-        return {"ok":response.status_code==200 and body.get("ok") is True or response.status_code==400 and "message is not modified" in str(body.get("description","")).lower()}
-    except (httpx.HTTPError,ValueError,AttributeError,OSError): return {"ok":False}
+        unchanged=response.status_code==400 and "message is not modified" in str(body.get("description","")).lower()
+        ok=(response.status_code==200 and body.get("ok") is True) or unchanged
+        if not ok:
+            logger.warning("Chat game edit rejected: status=%s",response.status_code)
+        return {"ok":ok}
+    except (httpx.HTTPError,ValueError,AttributeError,OSError) as exc:
+        logger.warning("Chat game edit failed: error=%s",type(exc).__name__)
+        return {"ok":False}
