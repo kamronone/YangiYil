@@ -1,0 +1,9 @@
+.yy-advent-summary{display:grid;gap:10px;min-width:0}
+.yy-advent-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.yy-advent-stats>div{display:grid;gap:3px;min-width:0;padding:10px 7px;border:1px solid var(--line);border-radius:12px;text-align:center;background:var(--ui-control-bg,var(--panel))}
+.yy-advent-stats strong{font-size:24px;line-height:1.2;color:var(--gold);font-variant-numeric:tabular-nums}
+.yy-advent-stats small{font-size:12px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
+.yy-advent-summary p{margin:0;font-size:13px;color:var(--muted);text-align:center}
+.yy-advent-summary>button{min-height:44px;font-size:13px}
+.yy-advent-dialog-share{display:grid;gap:8px;margin:12px 0}
+.yy-advent-dialog-share button{min-height:44px;font-size:14px;overflow-wrap:anywhere}
